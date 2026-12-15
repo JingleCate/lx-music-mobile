@@ -76,9 +76,9 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
       theme['c-primary-alpha-200'],
       1,
     ] as const : [
-      theme['c-350'],
-      theme['c-300'],
-      0.6,
+      theme['c-font'],
+      theme['c-font-label'],
+      0.72,
     ] as const
   }, [activeLine, lineNum, theme])
 
