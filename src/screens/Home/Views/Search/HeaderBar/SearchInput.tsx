@@ -1,3 +1,4 @@
+import { useI18n } from '@/lang'
 import { useCallback, useRef, forwardRef, useImperativeHandle, useState } from 'react'
 // import { StyleSheet } from 'react-native'
 import Input, { type InputType, type InputProps } from '@/components/common/Input'
@@ -18,6 +19,7 @@ export interface SearchInputType {
 
 export default forwardRef<SearchInputType, SearchInputProps>(({ onChangeText, onSubmit, onBlur, onTouchStart }, ref) => {
   // const theme = useTheme()
+  const t = useI18n()
   const [text, setText] = useState('')
   const inputRef = useRef<InputType>(null)
 
@@ -43,18 +45,21 @@ export default forwardRef<SearchInputType, SearchInputProps>(({ onChangeText, on
 
   const handleClearText = useCallback(() => {
     setText('')
-    onChangeText('')
     onSubmit('')
-  }, [onChangeText, onSubmit])
+  }, [onSubmit])
 
   const handleSubmit = useCallback<NonNullable<InputProps['onSubmitEditing']>>(({ nativeEvent: { text } }) => {
-    onSubmit(text)
+    onSubmit(text.trim())
   }, [onSubmit])
 
   return (
     <Input
       ref={inputRef}
-      placeholder="Search for something..."
+      placeholder={t('nav_search')}
+      accessibilityLabel={t('nav_search')}
+      returnKeyType="search"
+      size={16}
+      style={{ height: 44 }}
       value={text}
       onChangeText={handleChangeText}
       // style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
@@ -62,7 +67,7 @@ export default forwardRef<SearchInputType, SearchInputProps>(({ onChangeText, on
       onSubmitEditing={handleSubmit}
       onClearText={handleClearText}
       onTouchStart={onTouchStart}
-      clearBtn
+      clearBtn={text.length > 0}
     />
   )
 })

@@ -9,11 +9,11 @@ import searchState, { type InitState as SearchState } from '@/store/search/state
 import { setSearchText, setTipList, setTipListInfo } from '@/core/search/search'
 import { debounce } from '@/utils'
 
-export const ITEM_HEIGHT = scaleSizeH(36)
+export const ITEM_HEIGHT = scaleSizeH(48)
 
 export const debounceTipSearch = debounce((keyword: string, source: SearchState['temp_source'], callback: (list: string[]) => void) => {
   // console.log(reslutList)
-  void musicSdk[source].tipSearch.search(keyword).then(callback)
+  void Promise.resolve().then(async() => musicSdk[source].tipSearch.search(keyword)).then(callback, () => { callback([]) })
 }, 200)
 
 
@@ -33,6 +33,7 @@ export default forwardRef<TipListType, TipListProps>(({ onSearch }, ref) => {
   const searchTipListRef = useRef<SearchTipListType>(null)
   const [visible, setVisible] = useState(false)
   const visibleListRef = useRef(false)
+  const revision = useRef(0)
   const isUnmountedRef = useRef(false)
 
   useEffect(() => {
@@ -45,19 +46,19 @@ export default forwardRef<TipListType, TipListProps>(({ onSearch }, ref) => {
   const handleSearch = (keyword: string, height: number) => {
     searchTipListRef.current?.setHeight(height)
     setSearchText(keyword)
-    if (keyword) {
-      setTipListInfo(keyword, searchState.temp_source)
-      debounceTipSearch(keyword, searchState.temp_source, (list) => {
-        if (keyword != searchState.tipListInfo.text) return
-        setTipList(list)
-        if (!visibleListRef.current || isUnmountedRef.current) return
-        searchTipListRef.current?.setList(list)
-      })
-    } else {
-      setTipListInfo(keyword, searchState.temp_source)
-      setTipList([])
-      searchTipListRef.current?.setList([])
-    }
+    const request = ++revision.current
+    const source = searchState.temp_source
+    setTipListInfo(keyword, source)
+    setTipList([])
+    searchTipListRef.current?.setList([])
+    if (!keyword) return
+    debounceTipSearch(keyword, source, (list) => {
+      if (isUnmountedRef.current || request !== revision.current ||
+          source !== searchState.temp_source || keyword !== searchState.tipListInfo.text) return
+      const suggestions = [...new Set(list.filter(item => typeof item === 'string').map(item => item.trim()).filter(Boolean))]
+      setTipList(suggestions)
+      if (visibleListRef.current) searchTipListRef.current?.setList(suggestions)
+    })
   }
 
   const handleShowList = (height: number) => {
@@ -70,13 +71,8 @@ export default forwardRef<TipListType, TipListProps>(({ onSearch }, ref) => {
 
   useImperativeHandle(ref, () => ({
     search(keyword, height) {
-      if (visible) handleSearch(keyword, height)
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          handleSearch(keyword, height)
-        })
-      }
+      if (!visible) setVisible(true)
+      handleSearch(keyword, height)
     },
     show(height) {
       visibleListRef.current = true
@@ -84,14 +80,14 @@ export default forwardRef<TipListType, TipListProps>(({ onSearch }, ref) => {
       else {
         setVisible(true)
         requestAnimationFrame(() => {
-          handleShowList(height)
+          if (!isUnmountedRef.current && visibleListRef.current) handleShowList(height)
         })
       }
     },
     hide() {
+      visibleListRef.current = false
       requestAnimationFrame(() => {
-        visibleListRef.current = false
-        searchTipListRef.current?.setList([])
+        if (!visibleListRef.current) searchTipListRef.current?.setList([])
       })
     },
   }), [visible])
@@ -113,7 +109,10 @@ export default forwardRef<TipListType, TipListProps>(({ onSearch }, ref) => {
       ? <SearchTipList
           ref={searchTipListRef}
           renderItem={renderItem}
-          onPressBg={() => searchTipListRef.current?.setList([])}
+          onPressBg={() => {
+            visibleListRef.current = false
+            searchTipListRef.current?.setList([])
+          }}
           keyExtractor={getkey}
           getItemLayout={getItemLayout}
         />
