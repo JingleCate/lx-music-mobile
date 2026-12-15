@@ -1,6 +1,8 @@
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { View, TouchableOpacity, FlatList, type NativeScrollEvent, type NativeSyntheticEvent, type FlatListProps } from 'react-native'
 
+import Input from '@/components/common/Input'
+import { useI18n } from '@/lang'
 import { Icon } from '@/components/common/Icon'
 
 import { useTheme } from '@/store/theme/hook'
@@ -16,7 +18,7 @@ import Loading from '@/components/common/Loading'
 
 type FlatListType = FlatListProps<LX.List.MyListInfo>
 
-const ITEM_HEIGHT = scaleSizeH(40)
+const ITEM_HEIGHT = scaleSizeH(52)
 
 const ListItem = memo(({ item, index, activeId, onPress, onShowMenu }: {
   onPress: (item: LX.List.MyListInfo) => void
@@ -45,14 +47,14 @@ const ListItem = memo(({ item, index, activeId, onPress, onShowMenu }: {
   }
 
   return (
-    <View style={{ ...styles.listItem, height: ITEM_HEIGHT }}>
+    <View style={{ ...styles.listItem, height: ITEM_HEIGHT, backgroundColor: active ? theme['c-primary-alpha-900'] : 'transparent' }}>
       {
         active
           ? <Icon style={styles.listActiveIcon} name="chevron-right" size={12} color={theme['c-primary-font']} />
           : null
       }
       { fetching ? <Loading color={active ? theme['c-primary-font'] : theme['c-font']} style={styles.loading} /> : null }
-      <TouchableOpacity style={styles.listName} onPress={handlePress}>
+      <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: active }} style={styles.listName} onPress={handlePress}>
         <Text numberOfLines={1} color={active ? theme['c-primary-font'] : theme['c-font']}>{item.name}</Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.listMoreBtn}>
@@ -75,6 +77,24 @@ export default ({ onShowMenu }: {
 }) => {
   const flatListRef = useRef<FlatList>(null)
   const allList = useMyList()
+  const t = useI18n()
+  const theme = useTheme()
+  const [query, setQuery] = useState('')
+  const keyword = query.trim().toLowerCase()
+  const savedOffset = useRef(0)
+  const filtering = useRef(false)
+  const filtered = useMemo(() => {
+    if (!keyword) return allList
+    const words = keyword.split(/\s+/)
+    return allList.filter(item => words.every(word => item.name.toLowerCase().includes(word)))
+  }, [allList, keyword])
+  const changeQuery = (value: string) => {
+    filtering.current = Boolean(value.trim())
+    setQuery(value)
+    requestAnimationFrame(() => {
+      flatListRef.current?.scrollToOffset({ offset: filtering.current ? 0 : savedOffset.current, animated: false })
+    })
+  }
   const activeListId = useActiveListId()
 
   const handleToggleList = (item: LX.List.MyListInfo) => {
@@ -87,6 +107,8 @@ export default ({ onShowMenu }: {
 
 
   const handleScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (filtering.current) return
+    savedOffset.current = nativeEvent.contentOffset.y
     void saveListPosition(LIST_SCROLL_POSITION_KEY, nativeEvent.contentOffset.y)
   }
 
@@ -96,6 +118,8 @@ export default ({ onShowMenu }: {
 
   useEffect(() => {
     void getListPosition(LIST_SCROLL_POSITION_KEY).then((offset) => {
+      savedOffset.current = offset
+      if (filtering.current) return
       flatListRef.current?.scrollToOffset({ offset, animated: false })
     })
   }, [])
@@ -104,7 +128,7 @@ export default ({ onShowMenu }: {
     <ListItem
       key={item.id}
       item={item}
-      index={index}
+      index={keyword ? allList.indexOf(item) : index}
       activeId={activeListId}
       onPress={handleToggleList}
       onShowMenu={showMenu}
@@ -116,26 +140,44 @@ export default ({ onShowMenu }: {
   }
 
   return (
-    <FlatList
-      ref={flatListRef}
-      onScroll={handleScroll}
-      style={styles.container}
-      data={allList}
-      maxToRenderPerBatch={9}
-      // updateCellsBatchingPeriod={80}
-      windowSize={9}
-      removeClippedSubviews={true}
-      initialNumToRender={18}
-      renderItem={renderItem}
-      keyExtractor={getkey}
-      // extraData={activeIndex}
-      getItemLayout={getItemLayout}
-    />
+    <View style={{ flex: 1 }}>
+      <View style={{ ...styles.search, backgroundColor: theme['c-primary-alpha-900'] }}>
+        <Icon name="search-2" size={17} color={theme['c-font-label']} />
+        <Input value={query} onChangeText={changeQuery} clearBtn={query.length > 0}
+          placeholder={t('nav_search')} accessibilityLabel={t('nav_search') + ' · ' + t('nav_love')}
+          style={{ height: 44 }} returnKeyType="done" />
+        <Text color={theme['c-font-label']} size={12}>{filtered.length}</Text>
+      </View>
+      <FlatList
+        ref={flatListRef}
+        onScroll={handleScroll}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        style={styles.container}
+        data={filtered}
+        extraData={activeListId}
+        maxToRenderPerBatch={9}
+        windowSize={9}
+        initialNumToRender={18}
+        renderItem={renderItem}
+        keyExtractor={getkey}
+        getItemLayout={getItemLayout}
+        ListEmptyComponent={<Text style={{ padding: 16 }}>{t('no_item')}</Text>}
+      />
+    </View>
   )
 }
 
 
 const styles = createStyle({
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 48,
+    margin: 10,
+    paddingHorizontal: 10,
+    borderRadius: 16,
+  },
   container: {
     flexShrink: 1,
     flexGrow: 0,
@@ -145,7 +187,8 @@ const styles = createStyle({
   // },
 
   listItem: {
-    height: 'auto',
+    marginHorizontal: 8,
+    borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
     paddingRight: 5,
@@ -178,7 +221,7 @@ const styles = createStyle({
   // },
   listMoreBtn: {
     height: '100%',
-    width: 36,
+    width: 48,
     // height: 46,
     // paddingTop: 12,
     // paddingBottom: 12,

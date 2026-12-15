@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react'
-import { View } from 'react-native'
-import { createStyle } from '@/utils/tools'
+import { useEffect, useRef, useState } from 'react'
+import { TouchableOpacity, View } from 'react-native'
+import { useI18n } from '@/lang'
+import Text from '@/components/common/Text'
+import { createStyle, toast } from '@/utils/tools'
 
 import MusicList, { type MusicListType } from '../MusicList'
 import { getLeaderboardSetting, saveLeaderboardSetting } from '@/utils/data'
@@ -22,6 +24,11 @@ import boardState from '@/store/leaderboard/state'
 const MAX_WIDTH = scaleSizeW(200)
 
 export default () => {
+  const t = useI18n()
+  const [board, setBoard] = useState<{ id: string, name: string, source: LX.OnlineSource } | null>(null)
+  const [busy, setBusy] = useState<'play' | 'collect' | null>(null)
+  const selection = useRef(0)
+  const locked = useRef(false)
   const drawer = useRef<DrawerLayoutFixedType>(null)
   const theme = useTheme()
   const musicListRef = useRef<MusicListType>(null)
@@ -39,25 +46,44 @@ export default () => {
     })
   }
   const onBoundChange: BoardsListProps['onBoundChange'] = (id) => {
+    ++selection.current
+    const source = boundInfo.current.source
     boundInfo.current.id = id
-    void getBoardsList(boundInfo.current.source).then(list => {
-      requestAnimationFrame(() => {
-        const bound = list.find(l => l.id == id)
-        headerBarRef.current?.setBound(boundInfo.current.source, id, bound?.name ?? 'Unknown')
-      })
-    })
-    handleBoundChange(boundInfo.current.source, id)
+    setBoard(null)
+    void getBoardsList(source).then(list => {
+      if (isUnmountedRef.current || boundInfo.current.source !== source || boundInfo.current.id !== id) return
+      const item = list.find(l => l.id === id)
+      if (!item) return
+      setBoard({ source, id, name: item.name })
+      headerBarRef.current?.setBound(source, id, item.name)
+    }).catch(() => { toast(t('load_failed')) })
+    handleBoundChange(source, id)
     requestAnimationFrame(() => {
       drawer.current?.closeDrawer()
     })
   }
+  const playBoard = (id: string, source: LX.OnlineSource) => {
+    const detail = boardState.listDetailInfo
+    return handlePlay(id, detail.id === id && detail.source === source ? detail.list : undefined)
+  }
+  const run = (action: 'play' | 'collect', task: () => Promise<unknown>) => {
+    if (locked.current) return
+    locked.current = true
+    setBusy(action)
+    void Promise.resolve().then(task).catch(() => {
+      toast(t('load_failed'))
+    }).finally(() => {
+      locked.current = false
+      if (!isUnmountedRef.current) setBusy(null)
+    })
+  }
   const onPlay: BoardsListProps['onPlay'] = (id) => {
-    boundInfo.current.id = id
-    void handlePlay(id, boardState.listDetailInfo.list)
+    const source = boundInfo.current.source
+    run('play', () => playBoard(id, source))
   }
   const onCollect: BoardsListProps['onCollect'] = (id, name) => {
-    boundInfo.current.id = id
-    void handleCollect(id, name, boundInfo.current.source)
+    const source = boundInfo.current.source
+    run('collect', () => handleCollect(id, name, source))
   }
   const onShowBound = () => {
     requestAnimationFrame(() => {
@@ -65,18 +91,17 @@ export default () => {
     })
   }
   const onSourceChange: HeaderBarProps['onSourceChange'] = (source) => {
-    boundInfo.current.source = source
+    const request = ++selection.current
     void getBoardsList(source).then(list => {
-      const id = list[0].id
-      const name = list[0].name
-      requestAnimationFrame(() => {
-        boardsListRef.current?.setList(list, id)
-        headerBarRef.current?.setBound(source, id, name ?? 'Unknown')
-        requestAnimationFrame(() => {
-          handleBoundChange(source, id)
-        })
-      })
-    })
+      if (isUnmountedRef.current || request !== selection.current) return
+      if (!list.length) return toast(t('no_item'))
+      const { id, name } = list[0]
+      boundInfo.current = { source, id }
+      boardsListRef.current?.setList(list, id)
+      headerBarRef.current?.setBound(source, id, name)
+      setBoard({ source, id, name })
+      handleBoundChange(source, id)
+    }).catch(() => { toast(t('load_failed')) })
   }
 
   const navigationView = () => {
@@ -102,15 +127,18 @@ export default () => {
 
     isUnmountedRef.current = false
     void getLeaderboardSetting().then(({ source, boardId }) => {
+      if (isUnmountedRef.current || selection.current !== 0) return
       boundInfo.current.source = source
       boundInfo.current.id = boardId
       void getBoardsList(source).then(list => {
+        if (isUnmountedRef.current || boundInfo.current.source !== source || boundInfo.current.id !== boardId) return
         const bound = list.find(l => l.id == boardId)
+        if (bound) setBoard({ source, id: boardId, name: bound.name })
         boardsListRef.current?.setList(list, boardId)
         headerBarRef.current?.setBound(source, boardId, bound?.name ?? 'Unknown')
-      })
+      }).catch(() => { toast(global.i18n.t('load_failed')) })
       musicListRef.current?.loadList(source, boardId)
-    })
+    }).catch(() => { toast(global.i18n.t('load_failed')) })
 
     return () => {
       global.state_event.off('navActiveIdUpdated', handleFixDrawer)
@@ -133,6 +161,22 @@ export default () => {
     >
       <View style={styles.container}>
         <HeaderBar ref={headerBarRef} onShowBound={onShowBound} onSourceChange={onSourceChange} />
+        {board ? (
+          <View style={styles.actions}>
+            {(['play', 'collect'] as const).map(action => (
+              <TouchableOpacity key={action} accessibilityRole="button" disabled={busy !== null}
+                style={{ ...styles.action, backgroundColor: theme[action === 'play' ? 'c-primary-alpha-800' : 'c-primary-alpha-900'] }}
+                onPress={() => {
+                  if (action === 'play') onPlay(board.id)
+                  else onCollect(board.id, board.name)
+                }}>
+                <Text numberOfLines={1} color={theme['c-primary-font-active']}>
+                  {busy === action ? t('loading') : action === 'play' ? t('play_all') : t('collect')}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : null}
         <MusicList ref={musicListRef} />
       </View>
     </DrawerLayoutFixed>
@@ -149,6 +193,19 @@ export default () => {
 }
 
 const styles = createStyle({
+  actions: {
+    flexDirection: 'row',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  action: {
+    flex: 1,
+    marginHorizontal: 4,
+    minHeight: 48,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   container: {
     width: '100%',
     flex: 1,
