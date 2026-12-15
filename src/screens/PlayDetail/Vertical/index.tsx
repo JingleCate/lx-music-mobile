@@ -1,6 +1,8 @@
 import { memo, useState, useRef, useMemo, useEffect } from 'react'
-import { View, AppState } from 'react-native'
+import { View, AppState, TouchableOpacity } from 'react-native'
 
+import { useI18n } from '@/lang'
+import Text from '@/components/common/Text'
 import Header from './components/Header'
 // import Aside from './components/Aside'
 // import Main from './components/Main'
@@ -11,7 +13,7 @@ import Lyric from './Lyric'
 import { screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
 import commonState, { type InitState as CommonState } from '@/store/common/state'
 import { createStyle } from '@/utils/tools'
-// import { useTheme } from '@/store/theme/hook'
+import { useTheme } from '@/store/theme/hook'
 
 const LyricPage = ({ activeIndex }: { activeIndex: number }) => {
   const initedRef = useRef(false)
@@ -29,7 +31,9 @@ const LyricPage = ({ activeIndex }: { activeIndex: number }) => {
 
 // global.iskeep = false
 export default memo(({ componentId }: { componentId: string }) => {
-  // const theme = useTheme()
+  const theme = useTheme()
+  const pager = useRef<PagerView>(null)
+  const t = useI18n()
   const [pageIndex, setPageIndex] = useState(0)
   const showLyricRef = useRef(false)
 
@@ -75,6 +79,7 @@ export default memo(({ componentId }: { componentId: string }) => {
       <Header />
       <View style={styles.container}>
         <PagerView
+          ref={pager}
           onPageSelected={onPageSelected}
           // onPageScrollStateChanged={onPageScrollStateChanged}
           style={styles.pagerView}
@@ -86,10 +91,19 @@ export default memo(({ componentId }: { componentId: string }) => {
             <LyricPage activeIndex={pageIndex} />
           </View>
         </PagerView>
-        {/* <View style={styles.pageIndicator} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pageIndicator}>
-          <View style={{ ...styles.pageIndicatorItem, backgroundColor: pageIndex == 0 ? theme['c-primary-light-100-alpha-700'] : theme['c-primary-alpha-900'] }}></View>
-          <View style={{ ...styles.pageIndicatorItem, backgroundColor: pageIndex == 1 ? theme['c-primary-light-100-alpha-700'] : theme['c-primary-alpha-900'] }}></View>
-        </View> */}
+        <View style={styles.switcher}>
+          {[t('metadata_edit_modal_form_pic'), t('metadata_edit_modal_form_lyric')].map((label, index) => {
+            const selected = pageIndex === index
+            return (
+              <TouchableOpacity key={index} style={styles.tab} accessibilityRole="tab" accessibilityState={{ selected }}
+                onPress={() => { pager.current?.setPage(index) }}>
+                <View style={{ ...styles.label, backgroundColor: selected ? theme['c-primary-alpha-800'] : 'transparent' }}>
+                  <Text size={13} numberOfLines={1} color={selected ? theme['c-primary-font-active'] : theme['c-font-label']}>{label}</Text>
+                </View>
+              </TouchableOpacity>
+            )
+          })}
+        </View>
         <Player />
       </View>
     </>
@@ -100,6 +114,21 @@ const styles = createStyle({
   container: {
     flex: 1,
     flexDirection: 'column',
+  },
+  switcher: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  tab: {
+    flexShrink: 1,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  label: {
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 18,
   },
   pagerView: {
     flex: 1,
