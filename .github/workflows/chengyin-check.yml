@@ -1,13 +1,14 @@
 name: Chengyin Android check
 on:
   push:
-    branches: [chengyin]
+    # Ordinary branch pushes never start a build.
+    tags: ['chengyin-check-*']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: chengyin-check-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -36,8 +37,7 @@ jobs:
           bash gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a \
             -PMYAPP_UPLOAD_STORE_FILE="$RUNNER_TEMP/check.jks" -PMYAPP_UPLOAD_STORE_PASSWORD=android \
             -PMYAPP_UPLOAD_KEY_ALIAS=check -PMYAPP_UPLOAD_KEY_PASSWORD=android
-      - name: Verify Chengyin package and prepare ARM64 preview
-        if: github.event_name == 'push' && github.event.head_commit.message == 'Build Chengyin ARM64 preview 01 with package verification'
+      - name: Verify ARM64 package identity and signature
         shell: bash
         run: |
           set -euo pipefail
@@ -50,15 +50,3 @@ jobs:
           grep -F "package: name='app.chengyin.mobile'" "$RUNNER_TEMP/badging.txt"
           grep -F "application-label:'澄音'" "$RUNNER_TEMP/badging.txt"
           grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
-          mkdir preview
-          cp "${files[0]}" preview/Chengyin-01-arm64.apk
-          cd preview
-          sha256sum Chengyin-01-arm64.apk | tee SHA256SUMS
-      - name: Save preview for three days
-        if: github.event_name == 'push' && github.event.head_commit.message == 'Build Chengyin ARM64 preview 01 with package verification'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Chengyin-01-arm64
-          path: preview/
-          if-no-files-found: error
-          retention-days: 3
