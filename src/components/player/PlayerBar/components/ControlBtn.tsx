@@ -18,7 +18,7 @@ const PlayPrevBtn = () => {
   const theme = useTheme()
 
   return (
-    <TouchableOpacity style={styles.cotrolBtn} activeOpacity={0.5} onPress={handlePlayPrev}>
+    <TouchableOpacity style={styles.controlBtn} activeOpacity={0.5} onPress={handlePlayPrev}>
       <Icon name='prevMusic' color={theme['c-button-font']} size={BTN_SIZE} />
     </TouchableOpacity>
   )
@@ -28,7 +28,7 @@ const PlayNextBtn = () => {
   const theme = useTheme()
 
   return (
-    <TouchableOpacity style={styles.cotrolBtn} activeOpacity={0.5} onPress={handlePlayNext}>
+    <TouchableOpacity style={styles.controlBtn} activeOpacity={0.5} onPress={handlePlayNext}>
       <Icon name='nextMusic' color={theme['c-button-font']} size={BTN_SIZE} />
     </TouchableOpacity>
   )
@@ -39,7 +39,7 @@ const TogglePlayBtn = () => {
   const theme = useTheme()
 
   return (
-    <TouchableOpacity style={styles.cotrolBtn} activeOpacity={0.5} onPress={togglePlay}>
+    <TouchableOpacity style={{ ...styles.controlBtn, backgroundColor: theme['c-primary-alpha-900'] }} activeOpacity={0.65} onPress={togglePlay}>
       <Icon name={isPlay ? 'pause' : 'play'} color={theme['c-button-font']} size={BTN_SIZE} />
     </TouchableOpacity>
   )
@@ -49,13 +49,6 @@ export default () => {
   const isHorizontalMode = useHorizontalMode()
   return (
     <>
-      {/* <TouchableOpacity activeOpacity={0.5} onPress={toggleNextPlayMode}>
-        <Text style={{ ...styles.cotrolBtn }}>
-          <Icon name={playModeIcon} style={{ color: theme.secondary10 }} size={18} />
-        </Text>
-      </TouchableOpacity>
-    */}
-      {/* {btnPrev} */}
       { isHorizontalMode ? <PlayPrevBtn /> : null }
       <TogglePlayBtn />
       <PlayNextBtn />
@@ -65,14 +58,11 @@ export default () => {
 
 
 const styles = createStyle({
-  cotrolBtn: {
-    width: 46,
-    height: 46,
+  controlBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',
-
-    // backgroundColor: '#ccc',
-    shadowOpacity: 1,
-    textShadowRadius: 1,
   },
 })
