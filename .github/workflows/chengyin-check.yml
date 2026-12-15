@@ -32,7 +32,33 @@ jobs:
       - name: Compile Android with temporary test signing
         working-directory: android
         run: |
-          keytool -genkeypair -keystore "$RUNNER_TEMP/check.jks" -alias check -keyalg RSA -storepass android -keypass android -dname "CN=Local Test" -validity 2
+          keytool -genkeypair -keystore "$RUNNER_TEMP/check.jks" -alias check -keyalg RSA -storepass android -keypass android -dname "CN=Local Test" -validity 365
           bash gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a \
             -PMYAPP_UPLOAD_STORE_FILE="$RUNNER_TEMP/check.jks" -PMYAPP_UPLOAD_STORE_PASSWORD=android \
             -PMYAPP_UPLOAD_KEY_ALIAS=check -PMYAPP_UPLOAD_KEY_PASSWORD=android
+      - name: Verify Chengyin package and prepare ARM64 preview
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Build Chengyin ARM64 preview 01 with package verification'
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(android/app/build/outputs/apk/release/*-arm64-v8a.apk)
+          test "${#files[@]}" -eq 1
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --verbose "${files[0]}"
+          "$tools/aapt" dump badging "${files[0]}" > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='app.chengyin.mobile'" "$RUNNER_TEMP/badging.txt"
+          grep -F "application-label:'澄音'" "$RUNNER_TEMP/badging.txt"
+          grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
+          mkdir preview
+          cp "${files[0]}" preview/Chengyin-01-arm64.apk
+          cd preview
+          sha256sum Chengyin-01-arm64.apk | tee SHA256SUMS
+      - name: Save preview for three days
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Build Chengyin ARM64 preview 01 with package verification'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chengyin-01-arm64
+          path: preview/
+          if-no-files-found: error
+          retention-days: 3
