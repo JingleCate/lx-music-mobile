@@ -17,6 +17,7 @@ const hasUrlCache = async(musicInfo: LX.Music.MusicInfo) => {
 }
 export interface ListMenuProps {
   onPlay: (selectInfo: SelectInfo) => void
+  onPlayNext: (selectInfo: SelectInfo) => void
   onPlayLater: (selectInfo: SelectInfo) => void
   onAdd: (selectInfo: SelectInfo) => void
   onCopyName: (selectInfo: SelectInfo) => void
@@ -57,7 +58,8 @@ export default forwardRef<ListMenuType, ListMenuProps>((props: ListMenuProps, re
     let has_url_cache = false
     const menu = [
       { action: 'play', label: t('play') },
-      { action: 'playLater', label: t('play_later') },
+      { action: 'playNext', label: '下一首播放' },
+      { action: 'playLater', label: '追加到队尾' },
       // { action: 'download', label: '下载' },
       { action: 'add', label: t('add_to') },
       { action: 'copyName', label: t('copy_name') },
@@ -83,6 +85,9 @@ export default forwardRef<ListMenuType, ListMenuProps>((props: ListMenuProps, re
     switch (action) {
       case 'play':
         props.onPlay(selectInfo)
+        break
+      case 'playNext':
+        props.onPlayNext(selectInfo)
         break
       case 'playLater':
         props.onPlayLater(selectInfo)

@@ -1,3 +1,9 @@
+import { useState, useEffect } from 'react'
+import StatusBar from '@/components/common/StatusBar'
+import Home from '@/Chengyin/Home'
+import { useHistory } from '@/Chengyin/library'
+import { setActiveList } from '@/core/list'
+import { type NAV_ID_Type } from '@/config/constant'
 import { TouchableOpacity, View } from 'react-native'
 import { useKeyboard } from '@/utils/hooks'
 import { useTheme } from '@/store/theme/hook'
@@ -12,16 +18,32 @@ import Content from './Content'
 import PlayerBar from '@/components/player/PlayerBar'
 
 export default () => {
+  const [home, setHome] = useState(true)
+  useHistory()
+  useEffect(() => {
+    const leave = () => { setHome(false) }
+    global.state_event.on('navActiveIdUpdated', leave)
+    return () => { global.state_event.off('navActiveIdUpdated', leave) }
+  }, [])
+  const navigate = (id: NAV_ID_Type) => {
+    setHome(false)
+    setNavActiveId(id)
+  }
   return (
     <>
-      <Content />
-      <PlayerBar isHome />
-      <BottomNav />
+      {home ? <StatusBar /> : null}
+      {home ? <Home search={() => { navigate('nav_search') }} open={id => {
+        setActiveList(id)
+        navigate('nav_love')
+      }} /> : null}
+      {!home ? <Content /> : null}
+      <PlayerBar isHome={!home} />
+      <BottomNav home={home} setHome={setHome} />
     </>
   )
 }
 
-const BottomNav = () => {
+const BottomNav = ({ home, setHome }: { home: boolean, setHome: (visible: boolean) => void }) => {
   const theme = useTheme()
   const active = useNavActiveId()
   const t = useI18n()
@@ -30,8 +52,15 @@ const BottomNav = () => {
 
   return (
     <View style={{ ...styles.bar, backgroundColor: theme['c-content-background'] }}>
+      <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: home }} style={styles.tab}
+        onPress={() => { global.app_event.changeMenuVisible(false); setHome(true) }}>
+        <View style={{ ...styles.pill, backgroundColor: home ? theme['c-primary-alpha-800'] : 'transparent' }}>
+          <Text size={20} color={home ? theme['c-primary-font-active'] : theme['c-font-label']}>⌂</Text>
+        </View>
+        <Text size={12} color={home ? theme['c-primary-font-active'] : theme['c-font-label']}>首页</Text>
+      </TouchableOpacity>
       {NAV_MENUS.map(({ id, icon }) => {
-        const selected = active === id
+        const selected = !home && active === id
         const color = selected ? theme['c-primary-font-active'] : theme['c-font-label']
         const label = t(id)
         return (
@@ -39,7 +68,8 @@ const BottomNav = () => {
             accessibilityState={{ selected }} accessibilityLabel={label}
             onPress={() => {
               global.app_event.changeMenuVisible(false)
-              if (!selected) setNavActiveId(id)
+              setHome(false)
+              if (active !== id) setNavActiveId(id)
             }}>
             <View style={{ ...styles.pill, backgroundColor: selected ? theme['c-primary-alpha-800'] : 'transparent' }}>
               <Icon name={icon} color={color} size={20} />

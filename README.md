@@ -1,3 +1,11 @@
+# 澄音 · Chengyin v0.2.0-beta.1
+
+[安装包与版本说明](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.2.0-beta.1) · [进度与操作指南](./TODO.md)
+
+这是基于 [LX Music Mobile](https://github.com/lyswhut/lx-music-mobile) 的独立 Android 修改版。修改了安装标识、导航、音乐库、队列、歌词和更新入口，保留上游署名、许可及项目协议。以下为上游说明，其中的官方发布地址仅适用于原版。
+
+---
+
 <p align="center"><a href="https://github.com/lyswhut/lx-music-mobile"><img width="200" src="https://github.com/lyswhut/lx-music-mobile/blob/master/doc/images/icon.png" alt="lx-music logo"></a></p>
 
 <h1 align="center">LX Music 移动版</h1>

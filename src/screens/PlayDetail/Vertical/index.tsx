@@ -1,7 +1,8 @@
+import Queue from '@/Chengyin/Queue'
+import { useLibrary } from '@/Chengyin/library'
 import { memo, useState, useRef, useMemo, useEffect } from 'react'
 import { View, AppState, TouchableOpacity } from 'react-native'
 
-import { useI18n } from '@/lang'
 import Text from '@/components/common/Text'
 import Header from './components/Header'
 // import Aside from './components/Aside'
@@ -33,7 +34,8 @@ const LyricPage = ({ activeIndex }: { activeIndex: number }) => {
 export default memo(({ componentId }: { componentId: string }) => {
   const theme = useTheme()
   const pager = useRef<PagerView>(null)
-  const t = useI18n()
+  const { motion, tint } = useLibrary()
+  const [color, setColor] = useState<string | null>(null)
   const [pageIndex, setPageIndex] = useState(0)
   const showLyricRef = useRef(false)
 
@@ -61,7 +63,7 @@ export default memo(({ componentId }: { componentId: string }) => {
 
     const handleComponentIdsChange = (ids: CommonState['componentIds']) => {
       if (ids.comment) screenUnkeepAwake()
-      else if (AppState.currentState == 'active') screenkeepAwake()
+      else if (showLyricRef.current && AppState.currentState == 'active') screenkeepAwake()
     }
 
     global.state_event.on('componentIdsUpdated', handleComponentIdsChange)
@@ -78,6 +80,7 @@ export default memo(({ componentId }: { componentId: string }) => {
     <>
       <Header />
       <View style={styles.container}>
+        {tint && color ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, left: 0, bottom: 0, backgroundColor: color, opacity: pageIndex === 0 ? 0.18 : 0.06 }} /> : null}
         <PagerView
           ref={pager}
           onPageSelected={onPageSelected}
@@ -85,18 +88,22 @@ export default memo(({ componentId }: { componentId: string }) => {
           style={styles.pagerView}
         >
           <View collapsable={false}>
-            <Pic componentId={componentId} />
+            <Pic componentId={componentId} tint={tint} onColor={setColor} />
           </View>
           <View collapsable={false}>
             <LyricPage activeIndex={pageIndex} />
           </View>
+          <View collapsable={false}><Queue /></View>
         </PagerView>
         <View style={styles.switcher}>
-          {[t('metadata_edit_modal_form_pic'), t('metadata_edit_modal_form_lyric')].map((label, index) => {
+          {['封面', '歌词', '队列'].map((label, index) => {
             const selected = pageIndex === index
             return (
               <TouchableOpacity key={index} style={styles.tab} accessibilityRole="tab" accessibilityState={{ selected }}
-                onPress={() => { pager.current?.setPage(index) }}>
+                onPress={() => {
+                  if (motion) pager.current?.setPage(index)
+                  else pager.current?.setPageWithoutAnimation(index)
+                }}>
                 <View style={{ ...styles.label, backgroundColor: selected ? theme['c-primary-alpha-800'] : 'transparent' }}>
                   <Text size={13} numberOfLines={1} color={selected ? theme['c-primary-font-active'] : theme['c-font-label']}>{label}</Text>
                 </View>

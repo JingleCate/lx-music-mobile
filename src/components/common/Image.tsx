@@ -13,6 +13,7 @@ export interface ImageProps extends ViewProps {
   url?: string | number | null
   cache?: boolean
   resizeMode?: ComponentProps<typeof FastImage>['resizeMode']
+  onArtworkReady?: () => void
   onError?: (url: string | number) => void
 }
 
@@ -28,13 +29,13 @@ const EmptyPic = memo(({ style, nativeID }: { style: ImageProps['style'], native
 
   return (
     <View style={StyleSheet.compose({ ...styles.emptyPic, backgroundColor: theme['c-primary-light-900-alpha-200'], gap: size * 0.1 }, style)} onLayout={onLayout} nativeID={nativeID}>
-      <Text size={size} color={theme['c-primary-light-400-alpha-200']}>L</Text>
-      <Text size={size} color={theme['c-primary-light-400-alpha-200']} style={styles.text}>X</Text>
+      <Text size={size} color={theme['c-primary-light-400-alpha-200']}>澄</Text>
+      <Text size={size} color={theme['c-primary-light-400-alpha-200']} style={styles.text}>音</Text>
     </View>
   )
 })
 
-const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, nativeID }: ImageProps) => {
+const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, onArtworkReady, nativeID }: ImageProps) => {
   const [isError, setError] = useState(false)
   const handleError = useCallback(() => {
     setError(true)
@@ -61,6 +62,7 @@ const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, nativeID
               // priority: FastImage.priority.normal,
               // cache: cache === false ? 'web' : 'immutable',
             }}
+            onLoad={onArtworkReady}
             onError={handleError}
             resizeMode={resizeMode}
             nativeID={nativeID}
@@ -68,7 +70,7 @@ const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, nativeID
         )
   )
 }, (prevProps, nextProps) => {
-  return prevProps.url == nextProps.url &&
+  return prevProps.onArtworkReady === nextProps.onArtworkReady && prevProps.url == nextProps.url &&
     prevProps.style == nextProps.style &&
     prevProps.nativeID == nextProps.nativeID
 })

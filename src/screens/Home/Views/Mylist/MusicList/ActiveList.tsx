@@ -54,7 +54,7 @@ export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, o
 
   useEffect(() => {
     void getListPrevSelectId().then((id) => {
-      setActiveList(id)
+      if (!listState.activeListId) setActiveList(id)
     })
   }, [])
 

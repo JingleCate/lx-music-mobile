@@ -166,6 +166,7 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
       } else void getListPrevSelectId().then(updateList)
     } else void getListPrevSelectId().then(updateList)
 
+    if (listState.activeListId) updateList(listState.activeListId)
     global.state_event.on('mylistToggled', updateList)
     global.app_event.on('myListMusicUpdate', handleChange)
     global.app_event.on('jumpListPosition', handleJumpPosition)

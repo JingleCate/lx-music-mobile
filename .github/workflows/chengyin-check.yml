@@ -1,7 +1,9 @@
 name: Chengyin Android check
 on:
   push:
-    # Ordinary branch pushes never start a build.
+    # A release needs the version marker and an exact commit subject.
+    branches: [chengyin]
+    paths: ['.github/chengyin-release.txt']
     tags: ['chengyin-check-*']
   workflow_dispatch:
 permissions:
@@ -24,19 +26,44 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Verify library and timed text logic
+        run: node --experimental-strip-types scripts/chengyin-test.mjs
       - name: Install locked dependencies
         run: |
           git config --global url."https://github.com/".insteadOf ssh://git@github.com/
           npm ci --legacy-peer-deps
       - name: Bundle JavaScript
         run: npm run build-test
-      - name: Compile Android with temporary test signing
+      - name: Compile ARM64 release
         working-directory: android
+        env:
+          KEY_DATA: ${{ secrets.CHENGYIN_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.CHENGYIN_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CHENGYIN_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.CHENGYIN_KEY_PASSWORD }}
+        shell: bash
         run: |
-          keytool -genkeypair -keystore "$RUNNER_TEMP/check.jks" -alias check -keyalg RSA -storepass android -keypass android -dname "CN=Local Test" -validity 365
-          bash gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a \
-            -PMYAPP_UPLOAD_STORE_FILE="$RUNNER_TEMP/check.jks" -PMYAPP_UPLOAD_STORE_PASSWORD=android \
-            -PMYAPP_UPLOAD_KEY_ALIAS=check -PMYAPP_UPLOAD_KEY_PASSWORD=android
+          set -euo pipefail
+          umask 077
+          file="$RUNNER_TEMP/chengyin.jks"
+          trap 'rm -f "$file"' EXIT
+          if [[ -n "$KEY_DATA" ]]; then
+            : "${STORE_PASS:?}" "${KEY_ALIAS:?}" "${KEY_PASS:?}"
+            printf '%s' "$KEY_DATA" | base64 --decode > "$file"
+            echo '使用已配置的澄音签名。' > "$RUNNER_TEMP/signing.txt"
+          else
+            STORE_PASS="$(openssl rand -hex 24)"
+            KEY_PASS="$STORE_PASS"
+            KEY_ALIAS=preview
+            keytool -genkeypair -keystore "$file" -alias preview -keyalg RSA -keysize 3072 -storepass "$STORE_PASS" -dname "CN=Chengyin Preview" -validity 3650
+            echo '临时测试签名，与预览版 01 不同。请先备份澄音数据，再卸载旧版澄音并安装本版。无需卸载原版 LX Music。' > "$RUNNER_TEMP/signing.txt"
+          fi
+          export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE="$file"
+          export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD="$STORE_PASS"
+          export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS="$KEY_ALIAS"
+          export ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_PASSWORD="$KEY_PASS"
+          unset KEY_DATA STORE_PASS KEY_ALIAS KEY_PASS
+          bash gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
       - name: Verify ARM64 package identity and signature
         shell: bash
         run: |
@@ -50,3 +77,49 @@ jobs:
           grep -F "package: name='app.chengyin.mobile'" "$RUNNER_TEMP/badging.txt"
           grep -F "application-label:'澄音'" "$RUNNER_TEMP/badging.txt"
           grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
+          grep -F "versionName='0.2.0-beta.1'" "$RUNNER_TEMP/badging.txt"
+          mkdir -p dist-chengyin
+          cp "${files[0]}" dist-chengyin/Chengyin-v0.2.0-beta.1-arm64-v8a.apk
+          cp LICENSE dist-chengyin/LICENSE.txt
+          cp "$RUNNER_TEMP/signing.txt" dist-chengyin/signing.txt
+          cd dist-chengyin
+          sha256sum *.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.2.0-beta.1'
+        with:
+          name: verified-chengyin
+          path: dist-chengyin/
+          retention-days: 1
+          if-no-files-found: error
+  publish:
+    needs: android
+    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.2.0-beta.1'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-chengyin
+      - name: Publish verified prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          cat > notes.md <<'NOTES'
+          澄音 v0.2.0-beta.1 · Android ARM64 测试版
+
+          基于 lyswhut/lx-music-mobile 的非官方修改版，包名 app.chengyin.mobile。保留上游版权声明及 Apache-2.0 许可，原项目协议见源码 README。仅供非商业学习交流，不附音乐和自定义音源。
+
+          - 新首页含继续收听、最近播放、常听歌单和本机歌单布局
+          - 支持歌单筛选、排行榜快捷操作、下一首播放和追加到队尾
+          - 播放页加入封面取色、逐字时间高亮和减少动效选项
+          - 设置和关于页面提供澄音独立发布入口
+
+          已完成自动编译与包名、架构及签名校验，尚未在 ColorOS 17 真机验收。请下载 APK，SHA256SUMS 可用于校验。
+          NOTES
+          cat signing.txt >> notes.md
+          gh release create v0.2.0-beta.1 Chengyin-v0.2.0-beta.1-arm64-v8a.apk SHA256SUMS LICENSE.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title '澄音 v0.2.0-beta.1 · Android ARM64' --notes-file notes.md

@@ -16,13 +16,11 @@ import { clearMusicUrlByMusic } from '@/utils/data'
 export const handlePlay = (listId: SelectInfo['listId'], index: SelectInfo['index']) => {
   void playList(listId, index)
 }
-export const handlePlayLater = (listId: SelectInfo['listId'], musicInfo: SelectInfo['musicInfo'], selectedList: SelectInfo['selectedList'], onCancelSelect: () => void) => {
-  if (selectedList.length) {
-    addTempPlayList(selectedList.map(s => ({ listId, musicInfo: s })))
-    onCancelSelect()
-  } else {
-    addTempPlayList([{ listId, musicInfo }])
-  }
+export const handlePlayLater = (listId: SelectInfo['listId'], musicInfo: SelectInfo['musicInfo'], selectedList: SelectInfo['selectedList'], onCancelSelect: () => void, isTop = false) => {
+  const songs = selectedList.length ? selectedList : [musicInfo]
+  addTempPlayList(songs.map(song => ({ listId, musicInfo: song, isTop })))
+  onCancelSelect()
+  toast(isTop ? '已加入下一首' : '已追加到队尾')
 }
 
 export const handleRemove = (listId: SelectInfo['listId'], musicInfo: SelectInfo['musicInfo'], selectedList: SelectInfo['selectedList'], onCancelSelect: () => void) => {

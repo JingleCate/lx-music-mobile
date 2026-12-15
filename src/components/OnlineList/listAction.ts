@@ -18,13 +18,11 @@ export const handlePlay = (musicInfo: LX.Music.MusicInfoOnline) => {
     void playList(LIST_IDS.DEFAULT, index)
   })
 }
-export const handlePlayLater = (musicInfo: LX.Music.MusicInfoOnline, selectedList: LX.Music.MusicInfoOnline[], onCancelSelect: () => void) => {
-  if (selectedList.length) {
-    addTempPlayList(selectedList.map(s => ({ listId: '', musicInfo: s })))
-    onCancelSelect()
-  } else {
-    addTempPlayList([{ listId: '', musicInfo }])
-  }
+export const handlePlayLater = (musicInfo: LX.Music.MusicInfoOnline, selectedList: LX.Music.MusicInfoOnline[], onCancelSelect: () => void, isTop = false) => {
+  const songs = selectedList.length ? selectedList : [musicInfo]
+  addTempPlayList(songs.map(song => ({ listId: '', musicInfo: song, isTop })))
+  onCancelSelect()
+  toast(isTop ? '已加入下一首' : '已追加到队尾')
 }
 
 

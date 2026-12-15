@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { View } from 'react-native'
+import { useEffect, useMemo, useState, useRef } from 'react'
+import { View, NativeModules, findNodeHandle } from 'react-native'
 // import { useLayout } from '@/utils/hooks'
 import { createStyle } from '@/utils/tools'
 import { usePlayerMusicInfo } from '@/store/player/hook'
@@ -12,7 +12,7 @@ import { useStatusbarHeight } from '@/store/common/hook'
 import commonState from '@/store/common/state'
 
 
-export default ({ componentId }: { componentId: string }) => {
+export default ({ componentId, tint, onColor }: { componentId: string, tint: boolean, onColor: (color: string | null) => void }) => {
   const musicInfo = usePlayerMusicInfo()
   const { width: winWidth, height: winHeight } = useWindowSize()
   const statusBarHeight = useStatusbarHeight()
@@ -22,6 +22,25 @@ export default ({ componentId }: { componentId: string }) => {
   useEffect(() => {
     if (animated) setPic(musicInfo.pic)
   }, [musicInfo.pic, animated])
+
+  const artwork = useRef<View>(null)
+  const [loaded, setLoaded] = useState<typeof pic>(null)
+  useEffect(() => {
+    onColor(null)
+    if (!tint || !pic || loaded !== pic || !NativeModules.ChengyinArtwork) return
+    let current = true
+    const timer = setTimeout(() => {
+      const tag = findNodeHandle(artwork.current)
+      if (!tag) return
+      void NativeModules.ChengyinArtwork.sample(tag).then((color: string | null) => {
+        if (current) onColor(color)
+      }).catch(() => {})
+    }, 360)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [loaded, pic, tint, onColor])
 
   useNavigationComponentDidAppear(componentId, () => {
     setAnimated(true)
@@ -39,8 +58,8 @@ export default ({ componentId }: { componentId: string }) => {
 
   return (
     <View style={styles.container}>
-      <View style={{ ...styles.content, elevation: animated ? 6 : 0 }}>
-        <Image url={pic} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic} style={style} />
+      <View ref={artwork} collapsable={false} style={{ ...styles.content, elevation: animated ? 6 : 0 }}>
+        <Image url={pic} onArtworkReady={() => { setLoaded(pic) }} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic} style={style} />
       </View>
     </View>
   )
