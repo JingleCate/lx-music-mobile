@@ -1,0 +1,38 @@
+name: Chengyin Android check
+on:
+  push:
+    branches: [chengyin]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: chengyin-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install locked dependencies
+        run: |
+          git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+          npm ci --legacy-peer-deps
+      - name: Bundle JavaScript
+        run: npm run build-test
+      - name: Compile Android with temporary test signing
+        working-directory: android
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/check.jks" -alias check -keyalg RSA -storepass android -keypass android -dname "CN=Local Test" -validity 2
+          bash gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a \
+            -PMYAPP_UPLOAD_STORE_FILE="$RUNNER_TEMP/check.jks" -PMYAPP_UPLOAD_STORE_PASSWORD=android \
+            -PMYAPP_UPLOAD_KEY_ALIAS=check -PMYAPP_UPLOAD_KEY_PASSWORD=android
