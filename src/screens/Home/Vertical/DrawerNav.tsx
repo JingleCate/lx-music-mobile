@@ -22,7 +22,7 @@ const styles = createStyle({
   },
   header: {
     paddingTop: 40,
-    paddingBottom: 50,
+    paddingBottom: 28,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
@@ -42,7 +42,10 @@ const styles = createStyle({
     flexDirection: 'row',
     paddingTop: 13,
     paddingBottom: 13,
-    paddingLeft: 25,
+    marginHorizontal: 10,
+    marginVertical: 2,
+    borderRadius: 16,
+    paddingLeft: 15,
     paddingRight: 25,
     alignItems: 'center',
     // backgroundColor: 'rgba(0, 0, 0, 0.2)',
@@ -64,7 +67,7 @@ const Header = () => {
     <View style={{ paddingTop: statusBarHeight, backgroundColor: theme['c-primary-light-700-alpha-500'] }}>
       <View style={styles.header}>
         <Icon name="logo" color={theme['c-primary-dark-100-alpha-300']} size={28} />
-        <Text style={styles.headerText} size={28} color={theme['c-primary-dark-100-alpha-300']}>LX Music</Text>
+        <Text style={styles.headerText} size={28} color={theme['c-primary-dark-100-alpha-300']}>澄音</Text>
       </View>
     </View>
   )
@@ -82,7 +85,7 @@ const MenuItem = ({ id, icon, onPress }: {
   const theme = useTheme()
 
   return activeId == id
-    ? <View style={styles.menuItem}>
+    ? <View style={{ ...styles.menuItem, backgroundColor: theme['c-primary-alpha-900'] }}>
         <View style={styles.iconContent}>
           <Icon name={icon} size={20} color={theme['c-primary-font-active']} />
         </View>
