@@ -73,8 +73,8 @@ export default async(setting: LX.AppSetting) => {
   }
   const handleStateChange = ({ status, errorMessage, info }: InitParams) => {
     // console.log(status, message, info)
-    setUserApiStatus(status, errorMessage)
     if (!info || info.id !== settingState.setting['common.apiSource']) return
+    setUserApiStatus(status, errorMessage)
     if (status) {
       if (info.sources) {
         let apis: any = {}

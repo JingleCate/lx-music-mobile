@@ -11,6 +11,9 @@ import settingState from '@/store/setting/state'
 import { requestMsg } from '@/utils/message'
 import BackgroundTimer from 'react-native-background-timer'
 import { apis } from '@/utils/musicSdk/api-source'
+import apiSourceInfo from '@/utils/musicSdk/api-source-info'
+import { state as userApiState } from '@/store/userApi'
+import { getPlaybackSourceState } from '@/Chengyin/playbackSource'
 
 
 const getOtherSourcePromises = new Map()
@@ -295,7 +298,18 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
   quality: LX.Quality
   isFromCache: boolean
 }> => {
-  if (!await global.lx.apiInitPromise[0]) throw new Error('source init failed')
+  const sourceState = getPlaybackSourceState(
+    settingState.setting['common.apiSource'], userApiState.list, apiSourceInfo, userApiState.status,
+  )
+  switch (sourceState) {
+    case 'import':
+    case 'select':
+    case 'missing':
+      throw new Error(global.i18n.t(`chengyin_playback_source_${sourceState}`))
+  }
+  if (!await global.lx.apiInitPromise[0]) {
+    throw new Error(global.i18n.t('chengyin_playback_source_failed'))
+  }
   // console.log(musicInfo.source)
   const targetQuality = quality ?? getPlayQuality(settingState.setting['player.playQuality'], musicInfo)
 

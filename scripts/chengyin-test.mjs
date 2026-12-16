@@ -13,4 +13,17 @@ assert.deepEqual(timedWords(raw, 2500, 'AB').map(w => [w.at, w.end]), [[2500, 25
 assert.deepEqual(timedWords(raw, 2500, 'CD'), [])
 assert.deepEqual(timedWords(raw, 2501, 'AB'), [])
 assert.deepEqual(timedWords('[00:02.50]AB', 2500, 'AB'), [])
+
+const { getPlaybackSourceState } = await import('../src/Chengyin/playbackSource.ts')
+const custom = [{ id: 'user_api_1' }]
+const ready = { status: true }
+const pending = { status: false, message: 'initing' }
+assert.equal(getPlaybackSourceState('', [], [], pending), 'import')
+assert.equal(getPlaybackSourceState('', custom, [], pending), 'select')
+assert.equal(getPlaybackSourceState('user_api_removed', custom, [], ready), 'missing')
+assert.equal(getPlaybackSourceState('user_api_1', custom, [], pending), 'initializing')
+assert.equal(getPlaybackSourceState('user_api_1', custom, [], { status: false, message: 'load_failed' }), 'failed')
+assert.equal(getPlaybackSourceState('user_api_1', custom, [], ready), 'ready')
+assert.equal(getPlaybackSourceState('builtin', [], [{ id: 'builtin', disabled: false }], pending), 'ready')
+assert.equal(getPlaybackSourceState('builtin', [], [{ id: 'builtin', disabled: true }], ready), 'missing')
 console.log('Chengyin checks passed')

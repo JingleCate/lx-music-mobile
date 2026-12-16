@@ -14,6 +14,7 @@ import Button from '../../components/Button'
 import UserApiEditModal, { type UserApiEditModalType } from './UserApiEditModal'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
+import { getPlaybackSourceState } from '@/Chengyin/playbackSource'
 // import { importUserApi, removeUserApi } from '@/core/userApi'
 
 const apiSourceList = apiSourceInfo.map(api => ({
@@ -66,6 +67,7 @@ export default memo(() => {
   const userApiListRaw = useUserApiList()
   const apiStatus = useStatus()
   const apiSourceSetting = useSettingValue('common.apiSource')
+  const sourceState = getPlaybackSourceState(apiSourceSetting, userApiListRaw, apiSourceList, apiStatus)
   const userApiList = useMemo(() => {
     const getApiStatus = () => {
       let status
@@ -97,6 +99,9 @@ export default memo(() => {
 
   return (
     <SubTitle title={t('setting_basic_source')}>
+      {sourceState === 'import' || sourceState === 'select' || sourceState === 'missing' || sourceState === 'failed'
+        ? <Text size={13} style={styles.hint}>{t(`chengyin_playback_source_${sourceState}`)}</Text>
+        : null}
       <View style={styles.list}>
         {
           list.map(({ id, name }) => <Item name={name} id={id} key={id} change={setApiSourceId} />)
@@ -114,6 +119,7 @@ export default memo(() => {
 })
 
 const styles = createStyle({
+  hint: { marginBottom: 10 },
   list: {
     flexGrow: 0,
     flexShrink: 1,
