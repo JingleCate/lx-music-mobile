@@ -24,7 +24,7 @@ const storageDataPrefix = { userApi: 'test' }
 const db = new Map()
 const getData = async k => db.get(k)
 const saveDataMultiple = async rows => rows.forEach(([k,v]) => db.set(k,v))
-` + s.slice(s.indexOf('const userApiPrefix'),s.indexOf('const userApiPrefix')+s.slice(s.indexOf('const userApiPrefix')).indexOf('\n')) + s.slice(s.indexOf('let userApis'),s.indexOf('export const removeUserApi =')))
+` + s.slice(s.indexOf('const userApiPrefix'),s.indexOf('const userApiPrefix')+s.slice(s.indexOf('const userApiPrefix')).indexOf('\n')) + '\n' + s.slice(s.indexOf('let userApis'),s.indexOf('export const removeUserApi =')))
 mocks['@/store/userApi'] = { state, action: { addUserApi: item => state.list.push(item), setUserApiList: l => state.list = l, setStatus: (ok,msg) => state.status = {ok,msg} } }
 mocks['@/utils/nativeModules/userApi'] = { onScriptAction: fn => { listener = fn }, loadScript: data => { loaded = data }, sendAction: (_, data) => { sent = data }, destroy() {} }
 mocks['@/utils/tools'] = { tipDialog() {} }
