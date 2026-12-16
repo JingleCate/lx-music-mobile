@@ -1,141 +1,16 @@
-import { useRef, useImperativeHandle, forwardRef, useState, useEffect } from 'react'
-import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
+import { forwardRef, useImperativeHandle, useState } from 'react'
+import { Modal, Pressable, ScrollView, Switch, View } from 'react-native'
+import Slider from '@react-native-community/slider'
 import Text from '@/components/common/Text'
-import { View } from 'react-native'
-import Input, { type InputType } from '@/components/common/Input'
-import { createStyle, toast } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
-import { cancelTimeoutExit, getTimeoutExitTime, onTimeUpdate, startTimeoutExit, stopTimeoutExit, useTimeoutExitTimeInfo } from '@/core/player/timeoutExit'
-import { useI18n } from '@/lang'
-import CheckBox from './common/CheckBox'
 import { useSettingValue } from '@/store/setting/hook'
 import { updateSetting } from '@/core/common'
-import settingState from '@/store/setting/state'
-
-const MAX_MIN = 1440
-const rxp = /([1-9]\d*)/
-const formatTime = (time: number) => {
-  // let d = parseInt(time / 86400)
-  // d = d ? d.toString() + ':' : ''
-  // time = time % 86400
-  let h = Math.trunc(time / 3600)
-  let hStr = h ? h.toString() + ':' : ''
-  time = time % 3600
-  const m = Math.trunc(time / 60).toString().padStart(2, '0')
-  const s = Math.trunc(time % 60).toString().padStart(2, '0')
-  return `${hStr}${m}:${s}`
-}
-const Status = () => {
-  const theme = useTheme()
-  const t = useI18n()
-  const exitTimeInfo = useTimeoutExitTimeInfo()
-  return (
-    <View style={styles.tip}>
-      {
-      exitTimeInfo.time < 0
-        ? (
-            <Text>{t('timeout_exit_tip_off')}</Text>
-          )
-        : (
-            <Text>{t('timeout_exit_tip_on', { time: formatTime(exitTimeInfo.time) })}</Text>
-          )
-      }
-      {exitTimeInfo.isPlayedStop ? <Text color={theme['c-font-label']} size={13}>{t('timeout_exit_btn_wait_tip')}</Text> : null}
-    </View>
-  )
-}
-
-
-interface TimeInputType {
-  setText: (text: string) => void
-  getText: () => string
-  focus: () => void
-}
-const TimeInput = forwardRef<TimeInputType, {}>((props, ref) => {
-  const theme = useTheme()
-  const [text, setText] = useState('')
-  const inputRef = useRef<InputType>(null)
-  const t = useI18n()
-
-  useImperativeHandle(ref, () => ({
-    getText() {
-      return text.trim()
-    },
-    setText(text) {
-      setText(text)
-    },
-    focus() {
-      inputRef.current?.focus()
-    },
-  }))
-
-  return (
-    <Input
-      ref={inputRef}
-      placeholder={t('timeout_exit_input_tip')}
-      value={text}
-      onChangeText={setText}
-      style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
-    />
-  )
-})
-
-
-const Setting = () => {
-  const t = useI18n()
-  const timeoutExitPlayed = useSettingValue('player.timeoutExitPlayed')
-  const onCheckChange = (check: boolean) => {
-    updateSetting({ 'player.timeoutExitPlayed': check })
-  }
-
-  return (
-    <View style={styles.checkbox}>
-      <CheckBox check={timeoutExitPlayed} label={t('timeout_exit_label_isPlayed')} onChange={onCheckChange} />
-    </View>
-  )
-}
+import { sleepLabel } from '@/Chengyin/logic'
+import { cancelTimeoutExit, startTimeoutExit, stopTimeoutExit, useTimeoutExitTimeInfo } from '@/core/player/timeoutExit'
 
 export const useTimeInfo = () => {
-  const [exitTimeInfo, setExitTimeInfo] = useState({
-    cancelText: '',
-    confirmText: '',
-    isPlayedStop: false,
-    active: false,
-  })
-  const t = useI18n()
-
-  useEffect(() => {
-    let active: boolean | null = null
-    const remove = onTimeUpdate((time, isPlayedStop) => {
-      if (time < 0) {
-        if (active) {
-          setExitTimeInfo({
-            cancelText: isPlayedStop ? t('timeout_exit_btn_wait_cancel') : '',
-            confirmText: '',
-            isPlayedStop,
-            active: false,
-          })
-          active = false
-        }
-      } else {
-        if (active !== true) {
-          setExitTimeInfo({
-            cancelText: t('timeout_exit_btn_cancel'),
-            confirmText: t('timeout_exit_btn_update'),
-            isPlayedStop,
-            active: true,
-          })
-          active = true
-        }
-      }
-    })
-
-    return () => {
-      remove()
-    }
-  }, [t])
-
-  return exitTimeInfo
+  const { time, isPlayedStop } = useTimeoutExitTimeInfo()
+  return { active: time >= 0 || isPlayedStop, isPlayedStop, time }
 }
 
 export interface TimeoutExitEditModalType {
@@ -146,113 +21,72 @@ interface TimeoutExitEditModalProps {
 }
 
 export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>(({ timeInfo }, ref) => {
-  const alertRef = useRef<ConfirmAlertType>(null)
-  const timeInputRef = useRef<TimeInputType>(null)
+  const theme = useTheme()
+  const saved = useSettingValue('player.timeoutExit')
+  const finish = useSettingValue('player.timeoutExitPlayed')
+  const [minutes, setMinutes] = useState(30)
   const [visible, setVisible] = useState(false)
-  const t = useI18n()
-
-  const handleShow = () => {
-    alertRef.current?.setVisible(true)
-    requestAnimationFrame(() => {
-      if (settingState.setting['player.timeoutExit']) timeInputRef.current?.setText(settingState.setting['player.timeoutExit'])
-      //   setTimeout(() => {
-      //     timeInputRef.current?.focus()
-      //   }, 300)
-    })
-  }
+  const close = () => { setVisible(false) }
   useImperativeHandle(ref, () => ({
     show() {
-      if (visible) handleShow()
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          handleShow()
-        })
-      }
+      setMinutes(Math.max(1, Math.min(1440, Math.round(Number(saved)) || 30)))
+      setVisible(true)
     },
-  }))
-
-  const handleCancel = () => {
-    if (timeInfo.isPlayedStop) {
-      cancelTimeoutExit()
-      return
-    }
-    if (!timeInfo.active) return
+  }), [saved])
+  if (!visible) return null
+  const when = new Date(Date.now() + minutes * 60000)
+  const clock = [when.getHours(), when.getMinutes()].map(n => String(n).padStart(2, '0')).join(':')
+  const submit = (start: boolean) => {
     stopTimeoutExit()
-    toast(t('timeout_exit_tip_cancel'))
-  }
-  const handleConfirm = () => {
-    let timeStr = timeInputRef.current?.getText() ?? ''
-    if (rxp.test(timeStr)) {
-      // if (timeStr != RegExp.$1) toast(t('input_error'))
-      timeStr = RegExp.$1
-      if (parseInt(timeStr) > MAX_MIN) {
-        toast(t('timeout_exit_tip_max', { num: MAX_MIN }))
-        // timeStr = timeStr.substring(0, timeStr.length - 1)
-        return
-      }
-    } else {
-      if (timeStr.length) toast(t('input_error'))
-      timeStr = ''
-    }
-    if (!timeStr) return
-    const time = parseInt(timeStr)
     cancelTimeoutExit()
-    startTimeoutExit(time * 60)
-    toast(t('timeout_exit_tip_on', { time: formatTime(getTimeoutExitTime()) }))
-    updateSetting({ 'player.timeoutExit': String(time) })
-    alertRef.current?.setVisible(false)
+    if (start) {
+      updateSetting({ 'player.timeoutExit': String(minutes) })
+      startTimeoutExit(minutes * 60)
+    }
+    close()
   }
-
+  const accent = theme['c-primary']
+  const soft = theme['c-primary-alpha-900']
+  const ink = theme.isDark ? '#101012' : '#ffffff'
   return (
-    visible
-      ? <ConfirmAlert
-          ref={alertRef}
-          cancelText={timeInfo.cancelText}
-          confirmText={timeInfo.confirmText}
-          onCancel={handleCancel}
-          onConfirm={handleConfirm}
-        >
-          <View style={styles.alertContent}>
-            <Status />
-            <View style={styles.inputContent}>
-              <TimeInput ref={timeInputRef} />
-              <Text style={styles.inputLabel}>{t('timeout_exit_min')}</Text>
-            </View>
-            <Setting />
+    <Modal visible transparent onRequestClose={close} animationType="slide">
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' }}>
+        <Pressable style={{ flex: 1 }} accessibilityLabel="关闭" onPress={close} />
+        <ScrollView style={{ flexGrow: 0, maxHeight: '90%', backgroundColor: theme['c-content-background'], borderTopLeftRadius: 24, borderTopRightRadius: 24 }}
+          contentContainerStyle={{ padding: 22, gap: 14 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text size={18}>定时停止</Text>
+            <Pressable onPress={close} hitSlop={12}><Text>关闭</Text></Pressable>
           </View>
-        </ConfirmAlert>
-      : null
+          <View style={{ alignItems: 'center' }}>
+            <Text size={34}>{minutes} 分钟</Text>
+            <Text color={theme['c-font-label']} size={13}>{timeInfo.isPlayedStop ? '正在等待本曲结束' : timeInfo.active ? '剩余 ' + sleepLabel(timeInfo.time) : '预计 ' + clock + (finish ? ' 后播完本曲停止' : ' 停止')}</Text>
+          </View>
+          <Slider accessibilityLabel="定时分钟数" minimumValue={1} maximumValue={120} step={1}
+            value={Math.min(minutes, 120)} onValueChange={setMinutes} minimumTrackTintColor={accent}
+            maximumTrackTintColor={soft} thumbTintColor={accent} style={{ height: 40 }} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {[15, 30, 45, 60].map(n => (
+              <Pressable key={n} accessibilityRole="button" accessibilityState={{ selected: minutes === n }}
+                style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: minutes === n ? accent : soft }}
+                onPress={() => { setMinutes(n) }}>
+                <Text color={minutes === n ? ink : accent}>{n} 分</Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text>播完当前歌曲再停止</Text>
+            <Switch accessibilityLabel="播完当前歌曲再停止" value={finish} trackColor={{ true: accent }}
+              onValueChange={value => { updateSetting({ 'player.timeoutExitPlayed': value }) }} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {timeInfo.active ? <Pressable style={{ padding: 14 }} onPress={() => { submit(false) }}><Text>取消定时</Text></Pressable> : null}
+            <Pressable style={{ flex: 1, padding: 14, backgroundColor: accent, borderRadius: 14, alignItems: 'center' }} onPress={() => { submit(true) }}>
+              <Text color={ink}>{timeInfo.active ? '更新定时' : '开始定时'}</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </View>
+    </Modal>
   )
 })
-
-const styles = createStyle({
-  alertContent: {
-    flexShrink: 1,
-    flexDirection: 'column',
-  },
-  tip: {
-    marginBottom: 8,
-  },
-  checkbox: {
-    marginTop: 5,
-  },
-  inputContent: {
-    marginTop: 8,
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  input: {
-    flexGrow: 1,
-    flexShrink: 1,
-    // borderRadius: 4,
-    // paddingTop: 2,
-    // paddingBottom: 2,
-  },
-  inputLabel: {
-    marginLeft: 8,
-  },
-})
-
-

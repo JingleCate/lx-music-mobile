@@ -41,3 +41,22 @@ export function timedWords(raw: string, time: number, text: string) {
   return words && words.map(w => w.text).join('').trim() === text.trim() ? words : []
 }
 
+
+export const palette = [
+  ['默认蓝', '#0078e8', '#54aaff'],
+  ['紫色', '#7435d9', '#b497ff'],
+  ['青色', '#007e78', '#46cfbf'],
+  ['绿色', '#16783e', '#58cc83'],
+  ['橙色', '#b84b08', '#ff995a'],
+  ['玫红', '#c42956', '#ff87a2'],
+] as const
+
+export function accentColor(index: number | undefined, dark: boolean) {
+  return (palette[index ?? 0] ?? palette[0])[dark ? 2 : 1]
+}
+
+export function sleepLabel(seconds: number) {
+  const left = Math.max(0, Math.ceil(seconds))
+  return [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60]
+    .slice(left >= 3600 ? 0 : 1).map(n => String(n).padStart(2, '0')).join(':')
+}

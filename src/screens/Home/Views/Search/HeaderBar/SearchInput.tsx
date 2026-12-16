@@ -55,7 +55,7 @@ export default forwardRef<SearchInputType, SearchInputProps>(({ onChangeText, on
   return (
     <Input
       ref={inputRef}
-      placeholder={t('nav_search')}
+      placeholder="搜索歌曲、歌手或专辑"
       accessibilityLabel={t('nav_search')}
       returnKeyType="search"
       size={16}

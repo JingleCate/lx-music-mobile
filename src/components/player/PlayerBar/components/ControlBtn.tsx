@@ -1,3 +1,4 @@
+import QueueButton from '@/Chengyin/QueueButton'
 import { TouchableOpacity } from 'react-native'
 import { Icon } from '@/components/common/Icon'
 import { useIsPlay } from '@/store/player/hook'
@@ -51,7 +52,7 @@ export default () => {
     <>
       { isHorizontalMode ? <PlayPrevBtn /> : null }
       <TogglePlayBtn />
-      <PlayNextBtn />
+      {isHorizontalMode ? <PlayNextBtn /> : <QueueButton />}
     </>
   )
 }

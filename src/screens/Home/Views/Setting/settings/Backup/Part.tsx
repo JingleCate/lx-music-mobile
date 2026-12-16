@@ -1,3 +1,4 @@
+import { restoreSnapshot } from './actions'
 import { memo, useRef } from 'react'
 import { StyleSheet, View } from 'react-native'
 
@@ -23,6 +24,7 @@ export default memo(() => {
           <Button onPress={() => importAndExportData('export', 'setting')}>{t('setting_backup_part_export_setting')}</Button> */}
         </View>
       </SubTitle>
+      <Button onPress={() => { void restoreSnapshot() }}>恢复导入前歌单</Button>
       {/* <SubTitle title={t('setting_backup_all')}>
         <View style={styles.list}>
           <Button onPress={() => importAndExportData('import', 'all')}>{t('setting_backup_all_import')}</Button>

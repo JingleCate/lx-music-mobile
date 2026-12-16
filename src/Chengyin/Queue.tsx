@@ -1,15 +1,26 @@
+import { usePlayInfo, usePlayerMusicInfo } from '@/store/player/hook'
+import { getList } from '@/core/player/playInfo'
+import { playListById } from '@/core/player/player'
+import { toast } from '@/utils/tools'
 import { useEffect, useState } from 'react'
 import { FlatList, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
 import player from '@/store/player/state'
 import { removeTempPlayList } from '@/core/player/tempPlayList'
-import { change, useLibrary } from './library'
 
 export default function Queue() {
   const theme = useTheme()
+  const { playerListId } = usePlayInfo()
+  const current = usePlayerMusicInfo()
+  const [songs, setSongs] = useState<Array<LX.Music.MusicInfo | LX.Download.ListItem>>(() => getList(playerListId))
+  useEffect(() => {
+    const refresh = () => { setSongs(getList(playerListId).slice()) }
+    refresh()
+    global.app_event.on('myListMusicUpdate', refresh)
+    return () => { global.app_event.off('myListMusicUpdate', refresh) }
+  }, [playerListId])
   const [items, setItems] = useState(() => [...player.tempPlayList])
-  const prefs = useLibrary()
   useEffect(() => {
     const update = () => { setItems([...player.tempPlayList]) }
     update()
@@ -22,20 +33,15 @@ export default function Queue() {
     </TouchableOpacity>
   )
   return (
-    <FlatList style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 18 }} data={items}
+    <FlatList style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 18 }} data={songs}
       keyExtractor={(_, index) => String(index)}
       ListHeaderComponent={<View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
-          {button(prefs.tint ? '封面取色 · 开' : '封面取色 · 关', () => { change(old => ({ tint: !old.tint })) })}
-          {button(prefs.motion ? '减少动效 · 关' : '减少动效 · 开', () => { change(old => ({ motion: !old.motion })) })}
-        </View>
-        <Text size={18} style={{ marginVertical: 10 }}>接下来播放 · {items.length}</Text>
-      </View>}
-      ListEmptyComponent={<Text color={theme['c-font-label']}>打开歌曲菜单，选择「下一首播放」或「追加到队尾」。队列播完后将回到原列表。</Text>}
-      renderItem={({ item, index }) => {
+        {current.id ? <Text numberOfLines={1} color={theme['c-primary-font-active']}>正在播放 · {current.name}</Text> : null}
+        {items.length ? <Text size={15} style={{ marginVertical: 12 }}>稍后播放 · {items.length}</Text> : null}
+        {items.map((item, index) => {
         const song = 'progress' in item.musicInfo ? item.musicInfo.metadata.musicInfo : item.musicInfo
         return (
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}>
+          <View key={index} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}>
             <Text color={theme['c-font-label']} style={{ width: 32 }}>{index + 1}</Text>
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1}>{song.name}</Text>
@@ -53,6 +59,22 @@ export default function Queue() {
               if (current >= 0) removeTempPlayList(current)
             })}
           </View>
+        )
+        })}
+        {songs.length ? <Text size={15} style={{ marginVertical: 12 }}>当前列表 · {songs.length}</Text> : null}
+      </View>}
+      ListEmptyComponent={!items.length && !current.id ? <Text color={theme['c-font-label']}>队列为空</Text> : null}
+      renderItem={({ item }) => {
+        const song = 'progress' in item ? item.metadata.musicInfo : item
+        return (
+          <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: current.id === song.id }}
+            style={{ minHeight: 54, justifyContent: 'center' }}
+            onPress={() => {
+              if (playerListId) void playListById(playerListId, item.id).catch(() => { toast('无法播放这首歌') })
+            }}>
+            <Text numberOfLines={1} color={theme[current.id === song.id ? 'c-primary-font-active' : 'c-font']}>{song.name}</Text>
+            <Text size={12} numberOfLines={1} color={theme['c-font-label']}>{song.singer}</Text>
+          </TouchableOpacity>
         )
       }} />
   )

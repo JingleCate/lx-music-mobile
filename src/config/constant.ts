@@ -95,7 +95,7 @@ export const storageDataPrefixOld = {
   notificationTipEnable: '@notification_tip_enable',
 } as const
 
-export const APP_PROVIDER_NAME = 'cn.toside.music.mobile.provider'
+export const APP_PROVIDER_NAME = 'app.chengyin.mobile.provider'
 
 
 export const NAV_MENUS = [
@@ -106,6 +106,8 @@ export const NAV_MENUS = [
   // { id: 'download', icon: 'download-2' },
   { id: 'nav_setting', icon: 'setting' },
 ] as const
+
+export const VERTICAL_MENUS = NAV_MENUS.filter(({ id }) => id !== 'nav_top' && id !== 'nav_songlist')
 
 export type NAV_ID_Type = typeof NAV_MENUS[number]['id']
 

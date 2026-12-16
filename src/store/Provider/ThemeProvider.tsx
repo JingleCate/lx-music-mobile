@@ -1,4 +1,6 @@
-import { memo, useEffect, useState } from 'react'
+import { useLibrary } from '@/Chengyin/library'
+import { accentColor } from '@/Chengyin/logic'
+import { memo, useMemo, useEffect, useState } from 'react'
 
 import themeState, { ThemeContext } from '../theme/state'
 
@@ -7,6 +9,21 @@ export default memo(({ children }: {
   children: React.ReactNode
 }) => {
   const [theme, setTheme] = useState(themeState.theme)
+
+  const { accent } = useLibrary()
+  const colors = useMemo(() => {
+    const color = accentColor(accent, theme.isDark)
+    return {
+      ...theme,
+      'c-primary': color,
+      'c-primary-font': color,
+      'c-primary-font-active': color,
+      'c-primary-alpha-500': color + '80',
+      'c-primary-alpha-800': color + '30',
+      'c-primary-alpha-900': color + '18',
+      'c-primary-background-active': color + '20',
+    }
+  }, [theme, accent])
 
   useEffect(() => {
     const handleUpdateTheme = (theme: LX.ActiveTheme) => {
@@ -21,7 +38,7 @@ export default memo(({ children }: {
   }, [])
 
   return (
-    <ThemeContext.Provider value={theme}>
+    <ThemeContext.Provider value={colors}>
       {children}
     </ThemeContext.Provider>
   )

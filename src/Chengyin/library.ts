@@ -16,6 +16,7 @@ export interface Model {
   grid: boolean
   motion: boolean
   tint: boolean
+  accent?: number
 }
 const key = '@chengyin/library/v1'
 const defaults: Model = { recent: [], order: [], pinned: [], grid: true, motion: true, tint: true }

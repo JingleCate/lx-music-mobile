@@ -1,0 +1,31 @@
+import { useState } from 'react'
+import { Modal, Pressable, View } from 'react-native'
+import Text from '@/components/common/Text'
+import { useTheme } from '@/store/theme/hook'
+import Queue from './Queue'
+
+export default function QueueButton() {
+  const [visible, setVisible] = useState(false)
+  const theme = useTheme()
+  const close = () => { setVisible(false) }
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel="播放队列" onPress={() => { setVisible(true) }}
+        style={{ minWidth: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+        <Text size={14} color={theme['c-font-label']}>队列</Text>
+      </Pressable>
+      {visible ? <Modal transparent animationType="slide" onRequestClose={close}>
+        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.32)' }}>
+          <Pressable accessibilityLabel="关闭队列" onPress={close} style={{ flex: 1 }} />
+          <View style={{ height: '66%', borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: theme['c-content-background'] }}>
+            <View style={{ flexDirection: 'row', paddingLeft: 18, alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text size={18}>播放队列</Text>
+              <Pressable accessibilityRole="button" onPress={close} style={{ padding: 16 }}><Text>关闭</Text></Pressable>
+            </View>
+            <Queue />
+          </View>
+        </View>
+      </Modal> : null}
+    </>
+  )
+}

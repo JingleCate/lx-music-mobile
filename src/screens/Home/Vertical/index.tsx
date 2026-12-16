@@ -8,7 +8,7 @@ import { TouchableOpacity, View } from 'react-native'
 import { useKeyboard } from '@/utils/hooks'
 import { useTheme } from '@/store/theme/hook'
 import { useNavActiveId } from '@/store/common/hook'
-import { NAV_MENUS } from '@/config/constant'
+import { VERTICAL_MENUS } from '@/config/constant'
 import { setNavActiveId } from '@/core/common'
 import { useI18n } from '@/lang'
 import Text from '@/components/common/Text'
@@ -57,12 +57,12 @@ const BottomNav = ({ home, setHome }: { home: boolean, setHome: (visible: boolea
         <View style={{ ...styles.pill, backgroundColor: home ? theme['c-primary-alpha-800'] : 'transparent' }}>
           <Text size={20} color={home ? theme['c-primary-font-active'] : theme['c-font-label']}>⌂</Text>
         </View>
-        <Text size={12} color={home ? theme['c-primary-font-active'] : theme['c-font-label']}>首页</Text>
+        <Text size={12} color={home ? theme['c-primary-font-active'] : theme['c-font-label']}>聆听</Text>
       </TouchableOpacity>
-      {NAV_MENUS.map(({ id, icon }) => {
+      {VERTICAL_MENUS.map(({ id, icon }) => {
         const selected = !home && active === id
         const color = selected ? theme['c-primary-font-active'] : theme['c-font-label']
-        const label = t(id)
+        const label = id === 'nav_love' ? '音乐库' : t(id)
         return (
           <TouchableOpacity key={id} style={styles.tab} accessibilityRole="tab"
             accessibilityState={{ selected }} accessibilityLabel={label}

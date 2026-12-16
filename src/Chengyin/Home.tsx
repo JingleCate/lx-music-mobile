@@ -1,3 +1,5 @@
+import { navigations } from '@/navigation'
+import commonState from '@/store/common/state'
 import { useState } from 'react'
 import { Alert, FlatList, TouchableOpacity, View, StyleSheet } from 'react-native'
 import Text from '@/components/common/Text'
@@ -29,6 +31,7 @@ export default function Home({ open, search }: { open: (id: string) => void, sea
   const data = useLibrary()
   const music = usePlayerMusicInfo()
   const playing = useIsPlay()
+  const [expanded, expand] = useState(false)
   const [editing, edit] = useState(false)
   const { ordered, frequent, recent } = rank(lists.map(item => item.id), data)
   const names = new Map<string, string>(lists.map(item => [item.id, item.name] as const))
@@ -55,10 +58,6 @@ export default function Home({ open, search }: { open: (id: string) => void, sea
     <FlatList key={grid ? 'grid' : 'rows'} data={ordered} keyExtractor={id => id}
       numColumns={grid ? 2 : 1} style={{ flex: 1 }} contentContainerStyle={{ paddingTop: top + 8, paddingHorizontal: 14, paddingBottom: 16 }}
       ListHeaderComponent={<View>
-        <View style={s.row}>
-          <Text size={27} style={s.title}>澄音</Text>
-          {button('搜索', search)}
-        </View>
         <TouchableOpacity style={[s.hero, { backgroundColor: theme['c-primary-alpha-800'] }]}
           onPress={() => {
             if (music.id) togglePlay()
@@ -66,21 +65,23 @@ export default function Home({ open, search }: { open: (id: string) => void, sea
             else search()
           }}>
           {music.pic ? <Image url={music.pic} style={s.art} /> : null}
-          <View style={s.info}>
+          <TouchableOpacity style={s.info} disabled={!music.id}
+            accessibilityLabel="打开正在播放" onPress={() => { navigations.pushPlayDetailScreen(commonState.componentIds.home!) }}>
             <Text size={13} color={accent}>{playing ? '正在播放' : music.id || recent.length ? '继续收听' : '从搜索开始'}</Text>
             <Text size={20} numberOfLines={1} style={s.title}>{music.name || recent[0]?.name || '找一首喜欢的歌'}</Text>
             <Text size={13} numberOfLines={1}>{music.singer || recent[0]?.singer || '搜索歌曲、歌手或歌单'}</Text>
-          </View>
+          </TouchableOpacity>
           <Text size={21}>{playing ? 'Ⅱ' : '▶'}</Text>
         </TouchableOpacity>
         {recent.length ? <>
-          <View style={s.row}><Text size={18} style={s.title}>最近播放</Text>{button('清空', clear)}</View>
-          <FlatList horizontal showsHorizontalScrollIndicator={false} data={recent} keyExtractor={item => item.id}
+          <View style={s.row}><Text size={18} style={s.title}>最近播放</Text>
+            {recent.length > 5 ? button(expanded ? '收起' : '查看全部', () => { expand(!expanded) }) : null}{button('清空', clear)}</View>
+          <FlatList scrollEnabled={false} data={expanded ? recent : recent.slice(0, 5)} keyExtractor={item => item.id}
             renderItem={({ item, index }) => (
               <TouchableOpacity style={[s.recent, { backgroundColor: tint }]} onPress={() => { void replay(item) }}>
                 <Text color={accent} size={12}>{String(index + 1).padStart(2, '0')}　▶</Text>
-                <Text numberOfLines={1} style={s.title}>{item.name}</Text>
-                <Text numberOfLines={1} size={12}>{item.singer}</Text>
+                <Text numberOfLines={1} style={[s.title, s.info]}>{item.name}</Text>
+                <Text numberOfLines={1} style={{ maxWidth: '40%' }} size={12}>{item.singer}</Text>
               </TouchableOpacity>
             )} />
         </> : null}
@@ -124,7 +125,7 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 54 },
   hero: { flexDirection: 'row', alignItems: 'center', padding: 18, borderRadius: 24, marginVertical: 6 },
   art: { width: 72, height: 72, borderRadius: 16, marginRight: 14 },
-  recent: { padding: 14, width: 145, borderRadius: 18, marginRight: 9 },
+  recent: { padding: 12, borderRadius: 14, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 10 },
   card: { flex: 1, flexDirection: 'row', alignItems: 'center', margin: 3, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 16 },
   btn: { paddingHorizontal: 8, minHeight: 46, justifyContent: 'center', alignItems: 'center' },
 })

@@ -1,5 +1,5 @@
 import { addPlayedList, clearPlayedList } from '@/core/player/playedList'
-import { pause, playNext } from '@/core/player/player'
+import { playNext } from '@/core/player/player'
 import { setStatusText, setIsPlay } from '@/core/player/playStatus'
 // import { resetPlayerMusicInfo } from '@/core/player/playInfo'
 import { setStop } from '@/plugins/player'
@@ -14,7 +14,6 @@ export default async(setting: LX.AppSetting) => {
   }
   const setPauseStatus = () => {
     setIsPlay(false)
-    if (global.lx.isPlayedStop) void pause()
   }
 
   const handleEnded = () => {

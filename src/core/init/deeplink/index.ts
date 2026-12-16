@@ -10,7 +10,7 @@ import { handleFileMusicAction, handleFileJSAction, handleFileLXMCAction } from 
 const handleLinkAction = async(link: string) => {
   // console.log(link)
   const [url, search] = link.split('?')
-  const [type, action, ...paths] = url.replace('lxmusic://', '').split('/')
+  const [type, action, ...paths] = url.replace('chengyin://', '').split('/')
   const params: {
     paths: string[]
     data?: string
@@ -26,7 +26,7 @@ const handleLinkAction = async(link: string) => {
     if (params.data) params.data = JSON.parse(decodeURIComponent(params.data))
   }
   params.paths = paths.map(p => decodeURIComponent(p))
-  console.log(params)
+
   switch (type) {
     case 'music':
       await handleMusicAction(action, params)
@@ -70,7 +70,7 @@ const handleFileAction = async(link: string) => {
 
 
 const runLinkAction = async(link: string) => {
-  if (link.startsWith('lxmusic://')) {
+  if (link.startsWith('chengyin://')) {
     try {
       await handleLinkAction(link)
     } catch (err: any) {
@@ -98,10 +98,10 @@ const runLinkAction = async(link: string) => {
 export const initDeeplink = async() => {
   Linking.addEventListener('url', ({ url }) => {
     void runLinkAction(url)
-    console.log('deeplink', url)
+
   })
   const initialUrl = await Linking.getInitialURL()
   if (initialUrl == null) return
-  console.log('deeplink', initialUrl)
+
   void runLinkAction(initialUrl)
 }

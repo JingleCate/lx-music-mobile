@@ -69,7 +69,8 @@ export default forwardRef<HeaderBarType, HeaderBarProps>(({ onSourceChange, onTi
 const styles = createStyle({
   searchBar: {
     flexDirection: 'row',
-    height: 48,
+    minHeight: 48,
+    alignItems: 'center',
     marginHorizontal: 12,
     marginVertical: 8,
     paddingLeft: 6,
@@ -78,6 +79,7 @@ const styles = createStyle({
     paddingRight: 10,
   },
   selector: {
-    // width: 86,
+    maxWidth: '35%',
+    height: 48,
   },
 })

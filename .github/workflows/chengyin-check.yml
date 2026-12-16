@@ -3,7 +3,7 @@ on:
   push:
     # A release needs the version marker and an exact commit subject.
     branches: [chengyin]
-    paths: ['.github/chengyin-release.txt']
+    paths: ['.github/chengyin-release.txt', '.github/chengyin-check.txt']
     tags: ['chengyin-check-*']
   workflow_dispatch:
 permissions:
@@ -32,6 +32,8 @@ jobs:
         run: |
           git config --global url."https://github.com/".insteadOf ssh://git@github.com/
           npm ci --legacy-peer-deps
+      - name: Verify playlist recovery
+        run: node scripts/backup-test.cjs
       - name: Bundle JavaScript
         run: npm run build-test
       - name: Compile ARM64 release
@@ -84,6 +86,13 @@ jobs:
           cp "$RUNNER_TEMP/signing.txt" dist-chengyin/signing.txt
           cd dist-chengyin
           sha256sum *.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.2.0-beta.1'
+        with:
+          name: chengyin-arm64-check
+          path: dist-chengyin/
+          retention-days: 7
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.2.0-beta.1'
         with:

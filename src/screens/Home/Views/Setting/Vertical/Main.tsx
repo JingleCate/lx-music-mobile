@@ -1,4 +1,10 @@
-import { memo, useRef, useState } from 'react'
+import Appearance from '@/Chengyin/Appearance'
+import { version } from '@/Chengyin/version'
+import { useBackHandler } from '@/utils/hooks/useBackHandler'
+import commonState from '@/store/common/state'
+import { Pressable, ScrollView } from 'react-native'
+import { Icon } from '@/components/common/Icon'
+import { memo, useRef, useState, useCallback } from 'react'
 import { FlatList, View, type FlatListProps } from 'react-native'
 
 import { useI18n } from '@/lang'
@@ -13,7 +19,6 @@ import List from '../settings/List'
 import Sync from '../settings/Sync'
 import Backup from '../settings/Backup'
 import Other from '../settings/Other'
-import Version from '../settings/Version'
 import About from '../settings/About'
 import { createStyle } from '@/utils/tools'
 import { SETTING_SCREENS, type SettingScreenIds } from '../Main'
@@ -139,7 +144,7 @@ const ListItem = memo(({
     case 'sync': return <Sync />
     case 'backup': return <Backup />
     case 'other': return <Other />
-    case 'version': return <Version />
+    case 'version': return <About />
     case 'about': return <About />
     case 'basic': return <Basic />
   }
@@ -148,20 +153,53 @@ const ListItem = memo(({
 export default () => {
   const theme = useTheme()
   const t = useI18n()
+  const [detail, setDetail] = useState<SettingScreenIds | null>(null)
+  useBackHandler(useCallback(() => {
+    if (!detail || commonState.navActiveId !== 'nav_setting' || Object.keys(commonState.componentIds).length !== 1) return false
+    setDetail(null)
+    return true
+  }, [detail]))
   const [query, setQuery] = useState('')
   const list = useRef<FlatList<SettingScreenIds>>(null)
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const sections = words.length ? SETTING_SCREENS.filter(id => {
-    const text = labels[id].map(key => t(key)).join(' ').toLowerCase()
+    const text = labels[id].map(key => t(key)).join(' ').toLowerCase() + (id === 'basic' ? ' 主题色 外观 封面取色 减少动效' : '')
     return words.every(word => text.includes(word))
   }) : SETTING_SCREENS
   const change = (value: string) => {
     setQuery(value)
     list.current?.scrollToOffset({ offset: 0, animated: false })
   }
-  const renderItem: FlatListType['renderItem'] = ({ item }) => <ListItem id={item} />
+  const renderItem: FlatListType['renderItem'] = ({ item }) => {
+    if (!words.length && (item === 'backup' || item === 'version')) return null
+    const title = item === 'sync' ? '同步与备份' : item === 'about' ? '关于澄音' : t(`setting_${item}`)
+    return (
+      <Pressable accessibilityRole="button" onPress={() => { setDetail(item) }}
+        style={{ flexDirection: 'row', minHeight: 54, alignItems: 'center', paddingHorizontal: 14, backgroundColor: theme['c-content-background'], borderRadius: 14, marginBottom: 6 }}>
+        <Text style={{ flex: 1 }}>{title}</Text>
+        {item === 'about' ? <Text size={13} color={theme['c-font-label']}>{version}</Text> : null}
+        <Icon name="chevron-right" size={16} color={theme['c-font-label']} />
+      </Pressable>
+    )
+  }
   const getkey: FlatListType['keyExtractor'] = item => item
 
+  if (detail) {
+    return (
+      <View style={styles.root}>
+        <Pressable accessibilityRole="button" onPress={() => { setDetail(null) }}
+          style={{ flexDirection: 'row', minHeight: 48, alignItems: 'center', paddingHorizontal: 14 }}>
+          <Icon name="chevron-left" size={18} color={theme['c-primary']} /><Text color={theme['c-primary']}>返回设置</Text>
+        </Pressable>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {detail === 'basic' && words.length ? <Appearance /> : null}
+          <ListItem id={detail} />
+          {detail === 'sync' ? <Backup /> : null}
+
+        </ScrollView>
+      </View>
+    )
+  }
   return (
     <View style={styles.root}>
       <View style={{ ...styles.field, backgroundColor: theme['c-primary-alpha-900'] }}>
@@ -173,6 +211,7 @@ export default () => {
       </View>
       <FlatList
         ref={list}
+        ListHeaderComponent={!words.length ? <Appearance /> : null}
         data={sections}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
