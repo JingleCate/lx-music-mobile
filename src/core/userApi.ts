@@ -4,17 +4,23 @@ import { destroy, loadScript } from '@/utils/nativeModules/userApi'
 import { log as writeLog } from '@/utils/log'
 
 
+let activeId = ''
 export const setUserApi = async(apiId: string) => {
+  activeId = apiId
+  global.lx.apis = {}
   global.lx.qualityList = {}
   setUserApiStatus(false, 'initing')
 
   const target = state.list.find(api => api.id === apiId)
-  if (!target) throw new Error('api not found')
+  if (!target) throw new Error('未找到音源，请重新导入')
   const script = await getUserApiScript(target.id)
+  if (apiId !== activeId) return
+  if (!script) throw new Error('音源文件为空')
   loadScript({ ...target, script })
 }
 
 export const destroyUserApi = () => {
+  activeId = ''
   destroy()
 }
 
@@ -28,8 +34,9 @@ export const setUserApiList: typeof action['setUserApiList'] = (list) => {
 }
 
 export const importUserApi = async(script: string) => {
-  const info = await addUserApi(script)
+  const info = await addUserApi(script.trimStart())
   action.addUserApi(info)
+  return info
 }
 
 export const removeUserApi = async(ids: string[]) => {

@@ -73,14 +73,18 @@ export default async(setting: LX.AppSetting) => {
   }
   const handleStateChange = ({ status, errorMessage, info }: InitParams) => {
     // console.log(status, message, info)
-    setUserApiStatus(status, errorMessage)
     if (!info || info.id !== settingState.setting['common.apiSource']) return
+    if (status && !Object.values(info.sources ?? {}).some(s => s?.type === 'music' && Array.isArray(s.actions) && s.actions.includes('musicUrl') && Array.isArray(s.qualitys) && s.qualitys.length)) {
+      status = false
+      errorMessage = '音源未提供可用的播放接口'
+    }
     if (status) {
       if (info.sources) {
         let apis: any = {}
         let qualitys: LX.QualityList = {}
-        for (const [source, { actions, type, qualitys: sourceQualitys }] of Object.entries(info.sources)) {
-          if (type != 'music') continue
+        for (const [source, spec] of Object.entries(info.sources)) {
+          if (spec?.type !== 'music' || !Array.isArray(spec.actions) || !Array.isArray(spec.qualitys)) continue
+          const { type, actions, qualitys: sourceQualitys } = spec
           apis[source as LX.Source] = {}
           for (const action of actions) {
             switch (action) {
@@ -187,6 +191,7 @@ export default async(setting: LX.AppSetting) => {
         })
       }
     }
+    setUserApiStatus(status, errorMessage)
     if (!global.lx.apiInitPromise[1]) global.lx.apiInitPromise[2](status)
   }
   const showUpdateAlert = ({ name, log, updateUrl }: UpdateInfoParams) => {

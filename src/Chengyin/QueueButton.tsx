@@ -1,18 +1,20 @@
+import Feather from 'react-native-vector-icons/Feather'
 import { useState } from 'react'
 import { Modal, Pressable, View } from 'react-native'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
 import Queue from './Queue'
 
-export default function QueueButton() {
+export default function QueueButton({ card, compact }: { card?: boolean, compact?: boolean }) {
   const [visible, setVisible] = useState(false)
   const theme = useTheme()
   const close = () => { setVisible(false) }
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel="播放队列" onPress={() => { setVisible(true) }}
-        style={{ minWidth: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
-        <Text size={14} color={theme['c-font-label']}>队列</Text>
+        style={{ minWidth: 44, minHeight: 48, padding: card ? 18 : 0, gap: card ? 12 : 4, alignItems: card ? 'flex-start' : 'center', justifyContent: 'center' }}>
+        <Feather name="list" size={card ? 23 : 20} color={theme[card ? 'c-primary' : 'c-font-label']} />
+        {!compact && <Text size={14}>{card ? '播放队列' : '队列'}</Text>}
       </Pressable>
       {visible ? <Modal transparent animationType="slide" onRequestClose={close}>
         <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.32)' }}>

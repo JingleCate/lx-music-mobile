@@ -8,6 +8,7 @@ export interface Entry {
   list: string
   name: string
   singer: string
+  song?: LX.Music.MusicInfoOnline
 }
 export interface Model {
   recent: Entry[]
@@ -16,6 +17,8 @@ export interface Model {
   grid: boolean
   motion: boolean
   tint: boolean
+  album?: boolean
+  duration?: boolean
   accent?: number
 }
 const key = '@chengyin/library/v1'
@@ -53,7 +56,7 @@ export const useHistory = () => {
   const { musicInfo: song, listId } = usePlayMusicInfo()
   useEffect(() => {
     if (!playing || !song || !listId || listId === LIST_IDS.DOWNLOAD || 'progress' in song) return
-    const item: Entry = { id: song.id, list: listId, name: song.name, singer: song.singer }
+    const item: Entry = { id: song.id, list: listId, name: song.name, singer: song.singer, song: listId === LIST_IDS.TEMP && song.source !== 'local' ? song : undefined }
     const identity = JSON.stringify([listId, song.id])
     if (identity === last) return
     const timer = setTimeout(() => {

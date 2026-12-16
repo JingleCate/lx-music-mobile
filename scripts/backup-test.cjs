@@ -18,7 +18,7 @@ const song={id:'local',source:'local',meta:{},name:'one'}
 let data={defaultList:[song],loveList:[],userList:[]}
 let file
 let fail=false
-const api=load('src/screens/Home/Views/Setting/settings/Backup/actions.ts',{
+const api=load('src/Chengyin/backupActions.ts',{
  '@/Chengyin/backup':validator,
  '@/config/constant':{LIST_IDS:{DEFAULT:'default',LOVE:'love'}},
  '@/utils/fs':{privateStorageDirectoryPath:'private',readFile:async p=>disk.get(p),existsFile:async p=>disk.has(p),writeFile:async(p,s)=>disk.set(p,fail?'broken':s)},

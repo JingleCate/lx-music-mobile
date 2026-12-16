@@ -2,7 +2,7 @@
 
 开发分支 [chengyin](https://github.com/JingleCate/lx-music-mobile/tree/chengyin) · 更新于 2026-12-15
 
-**当前版本**　[v0.2.0-beta.1](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.2.0-beta.1) · [构建结果](https://github.com/JingleCate/lx-music-mobile/actions/workflows/chengyin-check.yml?query=branch%3Achengyin) · 真机验收待完成。
+**当前版本**　[v0.2.0-beta.2](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.2.0-beta.1) · [构建结果](https://github.com/JingleCate/lx-music-mobile/actions/workflows/chengyin-check.yml?query=branch%3Achengyin) · 真机验收待完成。
 
 ## 预览版 01 · 已编译
 
@@ -14,6 +14,10 @@
 - [x] 播放详情页封面与歌词切换、歌词对比度调整
 - [x] 搜索框、联想词去重、过期请求过滤
 - [x] 竖屏设置分类筛选和分组卡片
+
+## 预览版 03 · v0.2.0-beta.2
+
+新版使用独立四栏界面。通过设置中的文件夹或链接图标导入可信音源，确认启用后查看加载状态。已导入的音源可点击重新加载。请备份歌单后再更换签名不同的安装包。
 
 ## 预览版 02 · v0.2.0-beta.1
 
