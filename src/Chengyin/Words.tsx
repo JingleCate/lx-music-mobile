@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Text } from 'react-native'
+import { AppState, Text } from 'react-native'
 import { usePlayerMusicInfo } from '@/store/player/hook'
 import player from '@/store/player/state'
 import { useTheme } from '@/store/theme/hook'
@@ -13,20 +13,35 @@ const Highlight = ({ words }: { words: Word[] }) => {
   useEffect(() => {
     let base = player.progress.nowPlayTime * 1000
     let stamp = Date.now()
-    let running = player.isPlay
+    let active = AppState.currentState === 'active'
+    let clock: ReturnType<typeof setInterval> | undefined
+    const stop = () => {
+      if (clock !== undefined) clearInterval(clock)
+      clock = undefined
+    }
     const sync = () => {
       base = player.progress.nowPlayTime * 1000
       stamp = Date.now()
-      running = player.isPlay
+      if (!active || !player.isPlay) stop()
+      if (!active) return
       update(base)
+      if (clock === undefined && player.isPlay) {
+        clock = setInterval(() => {
+          const elapsed = Math.max(0, Math.min(1200, Date.now() - stamp))
+          update(base + elapsed * player.playRate)
+        }, 60)
+      }
     }
-    const clock = setInterval(() => {
-      if (running) update(base + Math.min(1200, Date.now() - stamp) * player.playRate)
-    }, 60)
+    const listener = AppState.addEventListener('change', state => {
+      active = state === 'active'
+      sync()
+    })
+    sync()
     global.state_event.on('playProgressChanged', sync)
     global.state_event.on('playStateChanged', sync)
     return () => {
-      clearInterval(clock)
+      stop()
+      listener.remove()
       global.state_event.off('playProgressChanged', sync)
       global.state_event.off('playStateChanged', sync)
     }
