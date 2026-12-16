@@ -1,10 +1,40 @@
-# 澄音 · Chengyin v0.2.0-beta.1
+# 澄音 · Chengyin
 
-[安装包与版本说明](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.2.0-beta.1) · [进度与操作指南](./TODO.md)
+基于 [LX Music Mobile](https://github.com/lyswhut/lx-music-mobile) 的 Android 分支，围绕常听歌单、最近播放和歌词阅读重新设计。澄音使用独立包名，可与原版分别安装。
 
-这是基于 [LX Music Mobile](https://github.com/lyswhut/lx-music-mobile) 的独立 Android 修改版。修改了安装标识、导航、音乐库、队列、歌词和更新入口，保留上游署名、许可及项目协议。以下为上游说明，其中的官方发布地址仅适用于原版。
+[下载与更新记录](https://github.com/JingleCate/lx-music-mobile/releases) · [操作指南](./TODO.md) · [许可](./LICENSE)
 
----
+## 安装前
+
+- 从本仓库的发行页选择适合设备的安装包，查看对应版本的签名与校验说明。
+- 澄音的应用标识为 `app.chengyin.mobile`。原版的设置、歌单和缓存不会自动迁移。迁移前请先备份。
+- 安装包版本以发行页为准。设计原型的版本号与安卓安装包分开管理。
+
+## 开发进度
+
+当前分支已有最近播放、歌单置顶与排序、临时队列和歌词显示。新版界面以聆听、搜索、音乐库、设置四个入口为主，计划加入主题色选择、左右滑动切换歌词和底部队列。ColorOS 17 真机兼容性仍待验证。
+
+## 本地开发
+
+使用 Node.js 22、JDK 17 和 Android SDK。具体 SDK 与 NDK 版本见 [安卓构建配置](./android/build.gradle)。
+
+```sh
+git clone --branch chengyin https://github.com/JingleCate/lx-music-mobile.git
+cd lx-music-mobile
+npm ci --legacy-peer-deps
+node --experimental-strip-types scripts/chengyin-test.mjs
+npm run build-test
+```
+
+以上命令检查歌单与歌词逻辑并打包脚本。安卓编译和签名步骤见 [构建工作流](./.github/workflows/chengyin-check.yml)。
+
+## 来源与许可
+
+感谢 [lyswhut](https://github.com/lyswhut) 和上游贡献者。项目保留 Apache License 2.0 及上游项目协议。以下原版说明中的发布地址仅适用于 LX Music。
+
+<details>
+<summary>展开上游项目说明与协议</summary>
+
 
 <p align="center"><a href="https://github.com/lyswhut/lx-music-mobile"><img width="200" src="https://github.com/lyswhut/lx-music-mobile/blob/master/doc/images/icon.png" alt="lx-music logo"></a></p>
 
@@ -123,3 +153,5 @@
 ---
 
 若对此有疑问请 mail to: lyswhut+qq.com (请将 `+` 替换成 `@`)
+
+</details>
