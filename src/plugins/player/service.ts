@@ -1,3 +1,4 @@
+import { playback } from '@/core/player/session'
 import { trace } from '@/Chengyin/trace'
 import { cancelTimeoutExit } from '@/core/player/timeoutExit'
 /* eslint-disable @typescript-eslint/no-misused-promises */
@@ -55,7 +56,10 @@ const registerPlaybackService = async() => {
     void handleExitApp('Remote Stop')
   })
 
-  // TrackPlayer.addEventListener(TPEvent.RemoteDuck, async({ permanent, paused, ducking }) => {
+  TrackPlayer.addEventListener(TPEvent.RemoteDuck, info => {
+    const focus = info as { permanent?: boolean, paused?: boolean, ducking?: boolean }
+    trace('音频焦点 · ' + (focus.permanent ? '失去' : focus.paused ? '暂时中断' : focus.ducking ? '降低音量' : '恢复'))
+  })
   //   console.log('remote-duck')
   //   if (paused) {
   //     store.dispatch(playerAction.setStatus({ status: STATUS.pause, text: '已暂停' }))
@@ -69,6 +73,8 @@ const registerPlaybackService = async() => {
   // })
 
   TrackPlayer.addEventListener(TPEvent.PlaybackError, async(err: any) => {
+    if (global.lx.gettingUrlId) return
+    playback.transition('error')
     trace('原生播放错误', err.message ?? err.code ?? 'error')
     global.app_event.error()
     global.app_event.playerError()
@@ -90,18 +96,22 @@ const registerPlaybackService = async() => {
       case TPState.Ready:
       case TPState.Stopped:
       case TPState.Paused:
+        playback.transition('paused')
         global.app_event.playerPause()
         global.app_event.pause()
         break
       case TPState.Playing:
+        playback.transition('playing')
         global.app_event.playerPlaying()
         global.app_event.play()
         break
       case TPState.Buffering:
+        playback.transition('buffering')
         global.app_event.pause()
         global.app_event.playerWaiting()
         break
       case TPState.Connecting:
+        playback.transition('loading')
         global.app_event.playerLoadstart()
         break
       default:
@@ -129,6 +139,7 @@ const registerPlaybackService = async() => {
       await TrackPlayer.pause()
       global.app_event.playerPause()
       global.app_event.pause()
+      playback.transition('ended')
       global.app_event.playerEnded()
       global.app_event.playerEmptied()
       // if (retryTrack) {

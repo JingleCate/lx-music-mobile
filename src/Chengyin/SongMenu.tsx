@@ -1,17 +1,32 @@
-import { useState } from 'react'
-import { Modal, Pressable, ScrollView, View } from 'react-native'
+import { Surface, Button } from './gluestack'
+import { useState, createContext, useContext, type ReactNode } from 'react'
+import { ScrollView, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { useMyList } from '@/store/list/hook'
 import { useSettingValue } from '@/store/setting/hook'
 import { addListMusics, getListMusics, removeListMusics } from '@/core/list'
 import { addTempPlayList } from '@/core/player/tempPlayList'
 import { LIST_IDS } from '@/config/constant'
-import { toast } from '@/utils/tools'
+import { useNotice } from './notice'
 import { Label, row } from './Controls'
 import Glyph from './Glyph'
 
 type Song = LX.Music.MusicInfo
-export default function SongMenu({ song, origin }: { song?: Song, origin?: { list: string, id: string } }) {
+type Selection = { song?: Song, origin?: { list: string, id: string } }
+const MenuContext = createContext<(item: Selection) => void>(() => {})
+export default function SongMenu({ song, origin }: Selection) {
+  const t = useTheme()
+  const open = useContext(MenuContext)
+  return (
+    <Button accessibilityLabel="歌曲更多操作" accessibilityRole="button" style={({pressed}) => ({ width: 40, height: 46, alignItems:'center', justifyContent:'center', opacity:pressed ? 0.4 : 1 })}
+      onPress={e => { e.stopPropagation(); void open({ song, origin }) }}>
+      <Glyph name="more" size={20} color={t['c-font-label']} />
+    </Button>
+  )
+}
+
+export function SongMenuHost({ children }: { children: ReactNode }) {
+  const toast = useNotice()
   const t = useTheme()
   const [target, select] = useState<Song>()
   const [liked, like] = useState(false)
@@ -20,7 +35,7 @@ export default function SongMenu({ song, origin }: { song?: Song, origin?: { lis
   const lists = useMyList()
   const position = useSettingValue('list.addMusicLocationType')
   const close = () => { select(undefined); browse(false) }
-  const open = async() => {
+  const open = async({ song, origin }: Selection) => {
     try {
       const track = song ?? (origin && (await getListMusics(origin.list)).find(s => s.id === origin.id))
       if (!track) return toast('原歌单中已找不到这首歌')
@@ -44,21 +59,18 @@ export default function SongMenu({ song, origin }: { song?: Song, origin?: { lis
     } catch { toast('歌单更新失败') } finally { wait(false) }
   }
   const entry = (icon: string, title: string, action: () => void, key = icon) =>
-    <Pressable key={key} disabled={busy} onPress={action} style={({ pressed }) => [row, { gap: 14, minHeight: 54, opacity: pressed ? 0.5 : 1 }]}>
+    <Button key={key} disabled={busy} onPress={action} style={({ pressed }) => [row, { gap: 14, minHeight: 54, opacity: pressed ? 0.5 : 1 }]}>
       <Glyph name={icon} size={22} filled={icon === 'heart' && liked} color={icon === 'heart' && liked ? t['c-primary'] : t['c-font']} />
       <View style={{flex:1}}><Label>{title}</Label></View>
-    </Pressable>
-  return <>
-    <Pressable accessibilityLabel="歌曲更多操作" accessibilityRole="button" style={({pressed}) => ({ width: 40, height: 46, alignItems:'center', justifyContent:'center', opacity:pressed ? 0.4 : 1 })}
-      onPress={e => { e.stopPropagation(); void open() }}>
-      <Glyph name="more" size={20} color={t['c-font-label']} />
-    </Pressable>
-    {target && <Modal transparent animationType="fade" onRequestClose={choose ? () => browse(false) : close}>
+    </Button>
+  return <MenuContext.Provider value={open}>
+    {children}
+    {target && <Surface animationType="fade" onRequestClose={choose ? () => browse(false) : close}>
       <View style={{flex:1,backgroundColor:'#0006',alignItems:'center',justifyContent:'center'}}>
-        <Pressable onPress={close} style={{position:'absolute',top:0,left:0,right:0,bottom:0}} />
+        <Button onPress={close} style={{position:'absolute',top:0,left:0,right:0,bottom:0}} />
         <View style={{width:'84%',maxWidth:380,maxHeight:'66%',backgroundColor:t['c-content-background'],borderRadius:22,paddingHorizontal:22,paddingVertical:14}}>
           <View style={[row,{minHeight:46}]}><View style={{flex:1}}><Label bold size={17}>{choose ? '加入歌单' : target.name}</Label></View>
-            <Pressable accessibilityLabel="关闭" hitSlop={10} onPress={close}><Glyph name="x" size={22} color={t['c-font-label']} /></Pressable>
+            <Button accessibilityLabel="关闭" hitSlop={10} onPress={close}><Glyph name="x" size={22} color={t['c-font-label']} /></Button>
           </View>
           <ScrollView>
             {choose ? lists.filter(l => l.id !== 'love').map(l => entry('music',l.name,() => { void save(l.id) }, l.id)) : <>
@@ -73,6 +85,6 @@ export default function SongMenu({ song, origin }: { song?: Song, origin?: { lis
           </ScrollView>
         </View>
       </View>
-    </Modal>}
-  </>
+    </Surface>}
+  </MenuContext.Provider>
 }

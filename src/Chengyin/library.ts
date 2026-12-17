@@ -1,7 +1,8 @@
+import { usePlaying } from './usePlaying'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useEffect, useState } from 'react'
 import { LIST_IDS } from '@/config/constant'
-import { useIsPlay, usePlayMusicInfo } from '@/store/player/hook'
+import { usePlayMusicInfo } from '@/store/player/hook'
 
 export interface Entry {
   id: string
@@ -52,7 +53,7 @@ export const useLibrary = () => {
 
 let last = ''
 export const useHistory = () => {
-  const playing = useIsPlay()
+  const playing = usePlaying()
   const { musicInfo: song, listId } = usePlayMusicInfo()
   useEffect(() => {
     if (!playing || !song || !listId || listId === LIST_IDS.DOWNLOAD || 'progress' in song) return

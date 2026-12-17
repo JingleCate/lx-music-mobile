@@ -1,26 +1,13 @@
-import SongMenu from './SongMenu'
-import { Art, Label, row } from './Controls'
-function Track({ song, active }: { song: LX.Music.MusicInfo, active?: boolean }) {
-  const quality = song.source === 'local' ? '本地' : song.meta.qualitys?.map(q => q.type).find(q => q.startsWith('flac')) ?? song.meta.qualitys?.[0]?.type
-  return <View style={[row, { flex: 1, gap: 10, paddingVertical: 7 }]}>
-    <Art size={44} url={song.meta.picUrl} />
-    <View style={{ flex: 1, gap: 4 }}>
-      <Label active={active} bold>{song.name}</Label>
-      <Label muted size={12}>{[song.singer, song.source === 'local' ? '本地' : quality ? '可选 ' + (quality.startsWith('flac') ? '无损' : quality) : ''].filter(Boolean).join(' · ')}</Label>
-    </View>
-    <Label muted size={12}>{song.interval}</Label>
-  </View>
-}
+import SongRow from './SongRow'
 import { usePlayInfo, usePlayerMusicInfo } from '@/store/player/hook'
 import { getList } from '@/core/player/playInfo'
-import { playListById } from '@/core/player/player'
-import { toast } from '@/utils/tools'
+import { playSelection } from './playback'
 import { useEffect, useState } from 'react'
 import { FlatList, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
 import player from '@/store/player/state'
-import { removeTempPlayList } from '@/core/player/tempPlayList'
+import { moveTempToFront, removeTempPlayList } from '@/core/player/tempPlayList'
 
 export default function Queue() {
   const theme = useTheme()
@@ -56,13 +43,9 @@ export default function Queue() {
         return (
           <View key={index} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}>
             <Text color={theme['c-font-label']} style={{ width: 32 }}>{index + 1}</Text>
-            <Track song={song} /><SongMenu song={song} />
+            <View style={{flex:1}}><SongRow item={song} queue /></View>
             {index > 0 ? button('置顶', () => {
-              const current = player.tempPlayList.indexOf(item)
-              if (current < 1) return
-              player.tempPlayList.splice(current, 1)
-              player.tempPlayList.unshift(item)
-              global.state_event.playTempPlayListChanged({ ...player.tempPlayList })
+              moveTempToFront(item)
             }) : null}
             {button('移除', () => {
               const current = player.tempPlayList.indexOf(item)
@@ -76,15 +59,8 @@ export default function Queue() {
       ListEmptyComponent={!items.length && !current.id ? <Text color={theme['c-font-label']}>队列为空</Text> : null}
       renderItem={({ item }) => {
         const song = 'progress' in item ? item.metadata.musicInfo : item
-        return (
-          <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: current.id === song.id }}
-            style={{ minHeight: 54, justifyContent: 'center' }}
-            onPress={() => {
-              if (playerListId) void playListById(playerListId, item.id).catch(() => { toast('无法播放这首歌') })
-            }}>
-            <View style={row}><Track song={song} active={current.id === song.id} /><SongMenu song={song} /></View>
-          </TouchableOpacity>
-        )
+        return <SongRow item={song} queue active={current.id === song.id}
+          onPlay={() => { if (playerListId) void playSelection(playerListId, item.id) }} />
       }} />
   )
 }

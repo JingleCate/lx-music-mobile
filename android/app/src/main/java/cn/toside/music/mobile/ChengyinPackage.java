@@ -1,6 +1,10 @@
 package cn.toside.music.mobile;
 
 import android.app.Activity;
+import android.media.AudioManager;
+import android.media.AudioDeviceInfo;
+import android.os.Build;
+import java.util.LinkedHashSet;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -24,6 +28,36 @@ public final class ChengyinPackage implements ReactPackage {
   public static final class Artwork extends ReactContextBaseJavaModule {
     Artwork(ReactApplicationContext context) { super(context); }
     @Override public String getName() { return "ChengyinArtwork"; }
+
+    @ReactMethod public void audioSnapshot(Promise promise) {
+      try {
+        AudioManager manager = (AudioManager) getReactApplicationContext()
+            .getSystemService(android.content.Context.AUDIO_SERVICE);
+        WritableMap data = Arguments.createMap();
+        data.putInt("volume", manager.getStreamVolume(AudioManager.STREAM_MUSIC));
+        data.putInt("max", manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        if (Build.VERSION.SDK_INT >= 23) {
+          LinkedHashSet<String> outputs = new LinkedHashSet<>();
+          for (AudioDeviceInfo device : manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            switch (device.getType()) {
+              case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER: outputs.add("扬声器"); break;
+              case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+              case AudioDeviceInfo.TYPE_BLUETOOTH_SCO:
+              case AudioDeviceInfo.TYPE_BLE_HEADSET: outputs.add("蓝牙"); break;
+              case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+              case AudioDeviceInfo.TYPE_WIRED_HEADPHONES: outputs.add("有线耳机"); break;
+              case AudioDeviceInfo.TYPE_USB_HEADSET:
+              case AudioDeviceInfo.TYPE_USB_DEVICE: outputs.add("外接音频"); break;
+              default: break;
+            }
+          }
+          data.putString("outputs", android.text.TextUtils.join("、", outputs));
+        }
+        promise.resolve(data);
+      } catch (RuntimeException e) {
+        promise.reject("AUDIO_SNAPSHOT", "无法读取媒体音量");
+      }
+    }
 
     @ReactMethod public void sample(int tag, Promise promise) {
       UiThreadUtil.runOnUiThread(() -> {

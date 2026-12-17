@@ -35,6 +35,7 @@ mocks['@/utils/tools'] = { tipDialog() {} }
 mocks['react-native-background-timer'] = { default: { setTimeout, clearTimeout } }
 mocks['react-native'] = { Alert: { alert: (title, message, actions) => { buttons = actions } } }
 mocks['@/core/userApi'] = mocks['./userApi'] = run('core/userApi')
+mocks['./player/requests'] = run('core/player/requests')
 const api = mocks['@/core/apiSource'] = run('core/apiSource')
 mocks['@/utils/fs'] = { readFile: async path => path ? fs.readFileSync(path, 'utf8') : raw }
 const ui = run('Chengyin/sourceImport')

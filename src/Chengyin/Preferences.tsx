@@ -1,8 +1,12 @@
-import { Modal, ScrollView, BackHandler } from 'react-native'
+import { FieldInput, Button } from './gluestack'
+import { Toggle } from './ui'
+import { Dialog } from './ui'
+import { surfaceColor, radius } from './design'
+import { ScrollView, BackHandler } from 'react-native'
 import Debug from './Debug'
 import Glyph from './Glyph'
 import { useEffect, useRef, useState } from 'react'
-import { Alert, TextInput, Pressable, Switch, View } from 'react-native'
+import { Alert, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
 import { useStatus, useUserApiList } from '@/store/userApi'
@@ -66,6 +70,7 @@ export default function Preferences() {
     } catch { toast('音源下载失败') } finally { clearTimeout(timer); setBusy(false) }
   }
   const sources = useUserApiList()
+  const logSearch = useSettingValue('search.isShowHistorySearch')
   const selected = useSettingValue('common.apiSource')
   const status = useStatus()
   const [panel, open] = useState('')
@@ -89,35 +94,35 @@ export default function Preferences() {
     return () => back.remove()
   }, [panel])
   const line = { ...row, justifyContent: 'space-between' as const, minHeight: 52, borderBottomWidth: 0.5, borderColor: theme['c-border-background'] }
-  const card = { borderRadius: 20, backgroundColor: theme.isDark ? '#18181b' : '#fff', paddingHorizontal: 16, marginBottom: 22, marginTop: 9 }
-  const fold = (title: string) => <Pressable style={({pressed}) => [line, { opacity: pressed ? 0.5 : 1 }] } onPress={() => open(title)}>
+  const card = { borderRadius: radius.card, backgroundColor: surfaceColor(theme.isDark), paddingHorizontal: 16, marginBottom: 22, marginTop: 9 }
+  const fold = (title: string) => <Button style={({pressed}) => [line, { opacity: pressed ? 0.5 : 1 }] } onPress={() => open(title)}>
     <Label>{title}</Label><Glyph name="chevron-right" color={theme['c-font-label']} size={19} />
-  </Pressable>
+  </Button>
   if (panel === '同步与备份' || panel === '关于澄音') return <>
     <View style={[row,{ marginBottom:18 }]}><Action icon="chevron-left" title="返回设置" press={() => open('')} /><Label bold size={21}>{panel}</Label></View>
     {panel === '关于澄音' && <View style={{alignItems:'center',gap:10,paddingVertical:26}}><Glyph name="music" size={38} color={theme['c-primary']} /><Label bold size={24}>澄音</Label><Label muted>{version}</Label></View>}
     <View style={card}>
       {panel === '同步与备份' && <>
         <View style={line}>
-          <TextInput editable={!enabled} autoCapitalize="none" value={host} onChangeText={setHost} placeholder="同步服务器地址" placeholderTextColor={theme['c-font-label']} style={input} />
-          <Switch accessibilityLabel="设备同步" value={enabled} onValueChange={value => { void toggleSync(value) }} trackColor={{ true: theme['c-primary'] }} />
+          <FieldInput editable={!enabled} autoCapitalize="none" value={host} onChangeText={setHost} placeholder="同步服务器地址" placeholderTextColor={theme['c-font-label']} style={input} />
+          <Toggle label="设备同步" value={enabled} onChange={value => { void toggleSync(value) }} />
         </View>
         {enabled && <Label muted>{sync.status ? '已连接' : needsCode ? '请输入连接码' : '尚未连接'}</Label>}
         {enabled && needsCode && <View style={line}>
-          <TextInput style={input} value={code} onChangeText={setCode} secureTextEntry placeholder="连接码" placeholderTextColor={theme['c-font-label']} />
-          <Pressable onPress={() => { void connectServer(host, code) }}><Label active>验证</Label></Pressable>
+          <FieldInput style={input} value={code} onChangeText={setCode} secureTextEntry placeholder="连接码" placeholderTextColor={theme['c-font-label']} />
+          <Button onPress={() => { void connectServer(host, code) }}><Label active>验证</Label></Button>
         </View>}
         <View style={line}>
-          <Pressable onPress={() => pick('import')}><Label active>导入歌单</Label></Pressable>
-          <Pressable onPress={() => pick('export')}><Label active>导出歌单</Label></Pressable>
+          <Button onPress={() => pick('import')}><Label active>导入歌单</Label></Button>
+          <Button onPress={() => pick('export')}><Label active>导出歌单</Label></Button>
         </View>
       </>}
       {panel === '同步与备份' && <View style={line}>
-        <Pressable onPress={() => { void snapshot().then(() => toast('已备份到本机')).catch(() => toast('备份失败')) }}><Label active>立即备份</Label></Pressable>
-        <Pressable onPress={() => { void restoreSnapshot() }}><Label active>恢复备份</Label></Pressable>
+        <Button onPress={() => { void snapshot().then(() => toast('已备份到本机')).catch(() => toast('备份失败')) }}><Label active>立即备份</Label></Button>
+        <Button onPress={() => { void restoreSnapshot() }}><Label active>恢复备份</Label></Button>
       </View>}
-      {panel === '关于澄音' && <Pressable style={line} onPress={() => { void openUrl('https://github.com/JingleCate/lx-music-mobile#readme') }}><Label>开源许可与使用说明</Label></Pressable>}
-      {panel === '关于澄音' && <Pressable style={line} onPress={() => { void openUrl(releases) }}><Label muted>{version}</Label><Label active>查看版本</Label></Pressable>}
+      {panel === '关于澄音' && <Button style={line} onPress={() => { void openUrl('https://github.com/JingleCate/lx-music-mobile#readme') }}><Label>开源许可与使用说明</Label></Button>}
+      {panel === '关于澄音' && <Button style={line} onPress={() => { void openUrl(releases) }}><Label muted>{version}</Label><Label active>查看版本</Label></Button>}
     </View>
     <ChoosePath ref={picker} onConfirm={path => {
       if (mode.current === 'source') handleImportLocalFile(path)
@@ -128,38 +133,35 @@ export default function Preferences() {
   return <>
     <View style={[row, { justifyContent: 'space-between' }]}>
       <Label size={24} bold>设置</Label>
-      <Pressable onPress={() => { void openUrl(releases) }} style={{ paddingVertical: 10 }}><Label muted size={12}>{version}</Label></Pressable>
+      <Button onPress={() => { void openUrl(releases) }} style={{ paddingVertical: 10 }}><Label muted size={12}>{version}</Label></Button>
     </View>
     <View style={[card, { marginTop: 18 }]}><Appearance /></View>
     <Label muted size={13} bold>播放与音源</Label>
     <View style={card}>
-      <Pressable style={line} onPress={() => open('音源')}><Label>自定义音源</Label><View style={{maxWidth:'60%'}}><Label muted>{sources.find(item => item.id === selected)?.name || '未启用'}  ›</Label></View></Pressable>
+      <Button style={line} onPress={() => open('音源')}><Label>自定义音源</Label><View style={{maxWidth:'60%'}}><Label muted>{sources.find(item => item.id === selected)?.name || '未启用'}  ›</Label></View></Button>
       <Debug />
     </View>
-    <Modal transparent visible={panel === '音源'} animationType="fade" onRequestClose={() => open('')}>
-      <View style={{flex:1,backgroundColor:'#0007',justifyContent:'center',alignItems:'center'}}>
-        <Pressable style={{position:'absolute',top:0,bottom:0,left:0,right:0}} onPress={() => open('')} />
-        <View style={[card,{width:'90%',maxHeight:'78%',paddingVertical:12}]}>
+    <Dialog visible={panel === '音源'} dismiss={() => open('')}>
         <ScrollView keyboardShouldPersistTaps="handled">
       <View style={line}><Label>自定义音源</Label><View style={row}>
         <Action title="从文件导入" icon="folder-plus" press={() => pick('source')} />
         <Action title="从链接导入" icon="link" press={() => show(more === 'link' ? '' : 'link')} />
       </View></View>
       {more === 'link' && <View style={line}>
-        <TextInput style={input} placeholderTextColor={theme['c-font-label']} placeholder="音源链接" value={url} autoCapitalize="none" onChangeText={setUrl} />
-        <Pressable disabled={busy} onPress={() => { void download() }}><Label active>{busy ? '下载中' : '导入'}</Label></Pressable>
+        <FieldInput style={input} placeholderTextColor={theme['c-font-label']} placeholder="音源链接" value={url} autoCapitalize="none" onChangeText={setUrl} />
+        <Button disabled={busy} onPress={() => { void download() }}><Label active>{busy ? '下载中' : '导入'}</Label></Button>
       </View>}
-      {!sources.length && <Pressable style={line} onPress={() => pick('source')}><Label active>导入本地音源文件</Label></Pressable>}
+      {!sources.length && <Button style={line} onPress={() => pick('source')}><Label active>导入本地音源文件</Label></Button>}
       {sources.map(item => {
         const active = selected === item.id
         const state = !active ? '点击启用' : status.status ? '已加载 · ' + Object.keys(global.lx.qualityList).length + ' 个平台 · ' + [...new Set(Object.values(global.lx.qualityList).flat())].join(' / ') : status.message === 'initing' ? '正在初始化' : status.message || '加载失败'
         return <View key={item.id} style={line}>
-          <Pressable style={{ flex: 1, paddingVertical: 12, gap: 5 }} onPress={() => Alert.alert(item.name, active ? state + '\n重新加载此音源？' : '脚本可以访问网络，请确认来源可信。', [
+          <Button style={{ flex: 1, paddingVertical: 12, gap: 5 }} onPress={() => Alert.alert(item.name, active ? state + '\n重新加载此音源？' : '脚本可以访问网络，请确认来源可信。', [
             { text: '取消' }, { text: active ? '重新加载' : '启用', onPress: () => setApiSource(item.id) },
           ])}>
             <Label active={active}>{item.name} {item.version}</Label>
             <Label active={active && status.status} muted size={12}>{state}</Label>
-          </Pressable>
+          </Button>
           <Action icon="trash-2" title="移除音源" press={() => Alert.alert('移除音源？', item.name, [
             { text: '取消' }, { text: '移除', style: 'destructive', onPress: () => {
               if (active) setApiSource('')
@@ -168,12 +170,10 @@ export default function Preferences() {
           ])} />
         </View>
       })}
-        {sources.some(item => item.id === selected) && <Pressable style={line} disabled={testing || status.message === 'initing'} onPress={() => { void check() }}><Label active>{testing ? '测试中…' : status.message === 'initing' ? '正在加载…' : '测试当前音源'}</Label><Label muted size={12}>初始化与接口</Label></Pressable>}
+        {sources.some(item => item.id === selected) && <Button style={line} disabled={testing || status.message === 'initing'} onPress={() => { void check() }}><Label active>{testing ? '测试中…' : status.message === 'initing' ? '正在加载…' : '测试当前音源'}</Label><Label muted size={12}>初始化与接口</Label></Button>}
         </ScrollView>
-        <Pressable style={{paddingVertical:12,alignItems:'center'}} onPress={() => open('')}><Label active>完成</Label></Pressable>
-        </View>
-      </View>
-    </Modal>
+        <Button style={{paddingVertical:12,alignItems:'center'}} onPress={() => open('')}><Label active>完成</Label></Button>
+    </Dialog>
     <ChoosePath ref={picker} onConfirm={path => {
       if (mode.current === 'source') handleImportLocalFile(path)
       else if (mode.current === 'import') handleImportList(path)
@@ -181,7 +181,11 @@ export default function Preferences() {
     }} />
     <Label muted size={13} bold>数据管理</Label>
     <View style={card}>
-      <Pressable style={line} onPress={() => Alert.alert('清空最近播放？', '歌单不受影响', [{ text: '取消' }, { text: '清空', onPress: () => change(() => ({ recent: [] })) }])}><Label>清空最近播放</Label></Pressable>
+      <View style={line}><Label>记录搜索历史</Label>
+        <Toggle label="记录搜索历史" value={logSearch}
+          onChange={value => updateSetting({ 'search.isShowHistorySearch': value })} />
+      </View>
+      <Button style={line} onPress={() => Alert.alert('清空最近播放？', '歌单不受影响', [{ text: '取消' }, { text: '清空', onPress: () => change(() => ({ recent: [] })) }])}><Label>清空最近播放</Label></Button>
       {fold('同步与备份')}
       {fold('关于澄音')}
     </View>

@@ -1,21 +1,23 @@
+import { Button } from './gluestack'
+import { textSize } from './design'
 import React, { useRef } from 'react'
-import { View, Pressable, Text, StyleSheet } from 'react-native'
+import { View, Text, StyleSheet } from 'react-native'
 import Glyph from './Glyph'
 import { useTheme } from '@/store/theme/hook'
 import Image from '@/components/common/Image'
 import Timer, { type TimeoutExitEditModalType, useTimeInfo } from '@/components/TimeoutExitEditModal'
 
 export const row = { flexDirection: 'row', alignItems: 'center' } as const
-export function Label({ children, size = 15, white, muted, bold, active }: React.PropsWithChildren<{ white?: boolean, size?: number, muted?: boolean, bold?: boolean, active?: boolean }>) {
+export function Label({ children, size = textSize.body, white, muted, bold, active }: React.PropsWithChildren<{ white?: boolean, size?: number, muted?: boolean, bold?: boolean, active?: boolean }>) {
   const t = useTheme()
   return <Text numberOfLines={1} style={{ fontSize: size, fontWeight: bold ? '600' : '400', color: white ? '#fff' : t[active ? 'c-primary-font-active' : muted ? 'c-font-label' : 'c-font'] }}>{children}</Text>
 }
 export function Action({ icon, title, press, size = 21, active }: { icon: string, title: string, press: () => void, size?: number, active?: boolean }) {
   const t = useTheme()
-  return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={press} style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: pressed ? t['c-primary-alpha-800'] : 'transparent', opacity: pressed ? 0.72 : 1 })}>
+  return <Button accessibilityRole="button" accessibilityLabel={title} onPress={press} style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: pressed ? t['c-primary-alpha-800'] : 'transparent', opacity: pressed ? 0.72 : 1 })}>
     <Glyph name={icon} filled={active} size={size} color={t[active ? 'c-primary-font-active' : 'c-font']} />
     {icon === 'repeat' && active && <Text style={{ position: 'absolute', fontSize: 9, color: t['c-primary-font-active'], fontWeight: '700' }}>1</Text>}
-  </Pressable>
+  </Button>
 }
 export function Art({ url, size = 48, fluid, wide = false, onReady }: { url?: string | null, size?: number, fluid?: boolean, wide?: boolean, onReady?: () => void }) {
   const t = useTheme()
@@ -30,10 +32,10 @@ export function Sleep({ compact = false }: { compact?: boolean }) {
   const time = useTimeInfo()
   const theme = useTheme()
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel="定时停止" style={[row, { gap: 9, minHeight: 46, paddingHorizontal: compact ? 9 : 0 }]} onPress={() => ref.current?.show()}>
+    <Button accessibilityRole="button" accessibilityLabel="定时停止" style={[row, { gap: 9, minHeight: 46, paddingHorizontal: compact ? 9 : 0 }]} onPress={() => ref.current?.show()}>
       <Glyph name="clock" size={17} color={theme[time.active ? 'c-primary-font-active' : 'c-font-label']} />
       {(!compact || time.active) && <Label size={compact ? 12 : 15} active={time.active}>{time.active ? '定时中' : '定时停止'}</Label>}
-    </Pressable>
+    </Button>
     <Timer ref={ref} timeInfo={time} />
   </>
 }

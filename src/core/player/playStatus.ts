@@ -1,8 +1,10 @@
+import { playback } from './session'
 import playerActions from '@/store/player/action'
 import playerState from '@/store/player/state'
 
 
 export const setIsPlay = (val: boolean) => {
+  playback.syncTransport(val)
   if (playerState.isPlay == val) return
   playerActions.setIsPlay(val)
 }

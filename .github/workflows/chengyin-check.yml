@@ -15,7 +15,19 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      PUBLISH_BUILD: ${{ github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.1' }}
+      CERT_SHA256: ${{ vars.CHENGYIN_CERT_SHA256 }}
     steps:
+      - name: Require persistent signing for publication
+        if: env.PUBLISH_BUILD == 'true'
+        env:
+          READY: ${{ secrets.CHENGYIN_KEYSTORE_BASE64 != '' && secrets.CHENGYIN_STORE_PASSWORD != '' && secrets.CHENGYIN_KEY_ALIAS != '' && secrets.CHENGYIN_KEY_PASSWORD != '' }}
+        run: |
+          [[ "$READY" == true && "${CERT_SHA256//:/}" =~ ^[a-fA-F0-9]{64}$ ]] || {
+            echo "::error::Configure Chengyin signing secrets and CHENGYIN_CERT_SHA256 before publication"
+            exit 1
+          }
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -36,6 +48,9 @@ jobs:
         run: |
           node scripts/backup-test.cjs
           node scripts/source-test.cjs
+          node scripts/player-test.cjs
+          node scripts/interaction-test.cjs
+          node scripts/ui-test.cjs
       - name: Bundle JavaScript
         run: npm run build-test
       - name: Compile ARM64 release
@@ -56,6 +71,7 @@ jobs:
             printf '%s' "$KEY_DATA" | base64 --decode > "$file"
             echo '使用已配置的澄音签名。' > "$RUNNER_TEMP/signing.txt"
           else
+            [[ "$PUBLISH_BUILD" != true ]] || exit 1
             STORE_PASS="$(openssl rand -hex 24)"
             KEY_PASS="$STORE_PASS"
             KEY_ALIAS=preview
@@ -76,27 +92,32 @@ jobs:
           files=(android/app/build/outputs/apk/release/*-arm64-v8a.apk)
           test "${#files[@]}" -eq 1
           tools="$ANDROID_HOME/build-tools/35.0.0"
-          "$tools/apksigner" verify --verbose "${files[0]}"
+          "$tools/apksigner" verify --verbose --print-certs "${files[0]}" | tee "$RUNNER_TEMP/cert.txt"
+          if [[ "$PUBLISH_BUILD" == true ]]; then
+            actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/cert.txt")"
+            expected="${CERT_SHA256//:/}"
+            [[ "${actual,,}" == "${expected,,}" && -n "$actual" ]] || exit 1
+          fi
           "$tools/aapt" dump badging "${files[0]}" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='app.chengyin.mobile'" "$RUNNER_TEMP/badging.txt"
           grep -F "application-label:'澄音'" "$RUNNER_TEMP/badging.txt"
           grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
-          grep -F "versionName='0.2.0-beta.3'" "$RUNNER_TEMP/badging.txt"
+          grep -F "versionName='0.3.0-beta.1'" "$RUNNER_TEMP/badging.txt"
           mkdir -p dist-chengyin
-          cp "${files[0]}" dist-chengyin/Chengyin-v0.2.0-beta.3-arm64-v8a.apk
+          cp "${files[0]}" dist-chengyin/Chengyin-v0.3.0-beta.1-arm64-v8a.apk
           cp LICENSE dist-chengyin/LICENSE.txt
           cp "$RUNNER_TEMP/signing.txt" dist-chengyin/signing.txt
           cd dist-chengyin
           sha256sum *.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.2.0-beta.3'
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.3.0-beta.1'
         with:
           name: chengyin-arm64-check
           path: dist-chengyin/
           retention-days: 7
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.2.0-beta.3'
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.1'
         with:
           name: verified-chengyin
           path: dist-chengyin/
@@ -104,7 +125,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: android
-    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.2.0-beta.3'
+    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.1'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -119,21 +140,22 @@ jobs:
           set -euo pipefail
           sha256sum -c SHA256SUMS
           cat > notes.md <<'NOTES'
-          澄音 v0.2.0-beta.3 · Android ARM64 测试版
+          澄音 v0.3.0-beta.1 · Android ARM64 测试版
 
           基于 lyswhut/lx-music-mobile 的非官方修改版，包名 app.chengyin.mobile。保留上游版权声明及 Apache-2.0 许可，原项目协议见源码 README。仅供非商业学习交流，不附音乐和自定义音源。
 
-          - 更换为 Ionicons 图标，调整播放按钮对齐，喜欢后显示实心爱心。
-          - 歌曲右侧菜单支持喜欢、稍后播放和加入歌单。
-          - 聆听聚合个人歌单和播放历史，音乐库提供推荐歌单和排行榜。
-          - 播放页支持封面取色、连续滚动歌词和向下退出，队列显示封面与可选音质。
-          - 设置中可测试音源初始化和接口注册，播放诊断支持进度检测与复制日志。
+          - 按钮、输入框、开关、弹窗和提示采用 gluestack 组件核心及澄音 Android 适配层。
+          - 播放页支持下拉退出和横屏分栏。统一歌曲行与播放操作，改进快速切歌和失败重试。
+          - 搜索支持歌单、歌曲，以及按歌手和专辑分组。音乐库支持多平台与分页。
+          - 诊断增加请求编号、缓冲、媒体音量和音频焦点事件。
+
+          旧测试版使用临时签名。升级前请导出歌单到应用外并核实备份，签名不同时需卸载旧版澄音后安装。
 
           音源已加载仅表示脚本已注册接口。第三方服务可用性与真机播放尚未验证。
 
           已完成自动编译与包名、架构及签名校验，尚未在 ColorOS 17 真机验收。请下载 APK，SHA256SUMS 可用于校验。
           NOTES
           cat signing.txt >> notes.md
-          gh release create v0.2.0-beta.3 Chengyin-v0.2.0-beta.3-arm64-v8a.apk SHA256SUMS LICENSE.txt \
+          gh release create v0.3.0-beta.1 Chengyin-v0.3.0-beta.1-arm64-v8a.apk SHA256SUMS LICENSE.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title '澄音 v0.2.0-beta.3 · Android ARM64' --notes-file notes.md
+            --title '澄音 v0.3.0-beta.1 · Android ARM64' --notes-file notes.md

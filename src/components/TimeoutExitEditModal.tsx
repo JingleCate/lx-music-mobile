@@ -1,5 +1,6 @@
+import { Button, Surface, SwitchRoot } from '@/Chengyin/gluestack'
 import { forwardRef, useImperativeHandle, useState } from 'react'
-import { Modal, Pressable, ScrollView, Switch, View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import Slider from '@react-native-community/slider'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
@@ -49,14 +50,14 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
   const soft = theme['c-primary-alpha-900']
   const ink = theme.isDark ? '#101012' : '#ffffff'
   return (
-    <Modal visible transparent onRequestClose={close} animationType="slide">
+    <Surface visible onRequestClose={close} animationType="slide">
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' }}>
-        <Pressable style={{ flex: 1 }} accessibilityLabel="关闭" onPress={close} />
+        <Button style={{ flex: 1 }} accessibilityLabel="关闭" onPress={close} />
         <ScrollView style={{ flexGrow: 0, maxHeight: '90%', backgroundColor: theme['c-content-background'], borderTopLeftRadius: 24, borderTopRightRadius: 24 }}
           contentContainerStyle={{ padding: 22, gap: 14 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text size={18}>定时停止</Text>
-            <Pressable onPress={close} hitSlop={12}><Text>关闭</Text></Pressable>
+            <Button onPress={close} hitSlop={12}><Text>关闭</Text></Button>
           </View>
           <View style={{ alignItems: 'center' }}>
             <Text size={34}>{minutes} 分钟</Text>
@@ -67,26 +68,26 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
             maximumTrackTintColor={soft} thumbTintColor={accent} style={{ height: 40 }} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {[15, 30, 45, 60].map(n => (
-              <Pressable key={n} accessibilityRole="button" accessibilityState={{ selected: minutes === n }}
+              <Button key={n} accessibilityRole="button" accessibilityState={{ selected: minutes === n }}
                 style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: minutes === n ? accent : soft }}
                 onPress={() => { setMinutes(n) }}>
                 <Text color={minutes === n ? ink : accent}>{n} 分</Text>
-              </Pressable>
+              </Button>
             ))}
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text>播完当前歌曲再停止</Text>
-            <Switch accessibilityLabel="播完当前歌曲再停止" value={finish} trackColor={{ true: accent }}
+            <SwitchRoot accessibilityLabel="播完当前歌曲再停止" value={finish} trackColor={{ true: accent }}
               onValueChange={value => { updateSetting({ 'player.timeoutExitPlayed': value }) }} />
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            {timeInfo.active ? <Pressable style={{ padding: 14 }} onPress={() => { submit(false) }}><Text>取消定时</Text></Pressable> : null}
-            <Pressable style={{ flex: 1, padding: 14, backgroundColor: accent, borderRadius: 14, alignItems: 'center' }} onPress={() => { submit(true) }}>
+            {timeInfo.active ? <Button style={{ padding: 14 }} onPress={() => { submit(false) }}><Text>取消定时</Text></Button> : null}
+            <Button style={{ flex: 1, padding: 14, backgroundColor: accent, borderRadius: 14, alignItems: 'center' }} onPress={() => { submit(true) }}>
               <Text color={ink}>{timeInfo.active ? '更新定时' : '开始定时'}</Text>
-            </Pressable>
+            </Button>
           </View>
         </ScrollView>
       </View>
-    </Modal>
+    </Surface>
   )
 })

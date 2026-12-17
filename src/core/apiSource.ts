@@ -1,3 +1,4 @@
+import { requests } from './player/requests'
 // import { setUserApi as setUserApiAction } from '@renderer/utils/ipc'
 import musicSdk from '@/utils/musicSdk'
 // import apiSourceInfo from '@renderer/utils/musicSdk/api-source-info'
@@ -11,6 +12,7 @@ const stopWatchdog = () => { clearTimeout(watchdog) }
 
 export const setApiSource = (apiId: string) => {
   stopWatchdog()
+  requests.invalidate()
   const current = ++attempt
   if (global.lx.apiInitPromise[1]) {
     global.lx.apiInitPromise[0] = new Promise(resolve => {

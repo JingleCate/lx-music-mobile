@@ -1,3 +1,4 @@
+import { ToastProvider } from '@/Chengyin/notice'
 import { useEffect } from 'react'
 // import { View, StyleSheet } from 'react-native'
 
@@ -17,7 +18,7 @@ export default ({ componentId }: { componentId: string }) => {
   return (
     <PageContent>
       <StatusBar />
-      <Player componentId={componentId} />
+      <ToastProvider><Player componentId={componentId} /></ToastProvider>
     </PageContent>
   )
 }

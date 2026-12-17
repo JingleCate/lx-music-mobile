@@ -1,0 +1,41 @@
+appId: app.chengyin.mobile
+---
+- launchApp:
+    clearState: false
+- scrollUntilVisible:
+    element: "我的音乐"
+    direction: DOWN
+- tapOn: "搜索"
+- assertVisible: "搜索歌曲、歌手或专辑"
+- tapOn: "网易"
+- tapOn: "音乐库"
+- assertVisible: "推荐歌单"
+- tapOn: "设置"
+- scrollUntilVisible:
+    element: "自定义音源"
+    direction: DOWN
+- tapOn: "自定义音源"
+- assertVisible: "完成"
+- tapOn: "完成"
+- scrollUntilVisible:
+    element: "播放诊断"
+    direction: DOWN
+- tapOn: "播放诊断"
+- assertVisible: "复制日志"
+- back
+- scrollUntilVisible:
+    element: "同步与备份"
+    direction: DOWN
+- tapOn: "同步与备份"
+- assertVisible: "立即备份"
+- back
+- scrollUntilVisible:
+    element: "关于澄音"
+    direction: DOWN
+- tapOn: "关于澄音"
+- assertVisible: "开源许可与使用说明"
+- back
+- tapOn: "聆听"
+- scrollUntilVisible:
+    element: "我的音乐"
+    direction: DOWN

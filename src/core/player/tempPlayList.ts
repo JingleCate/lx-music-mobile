@@ -24,3 +24,11 @@ export const removeTempPlayList = (index: number) => {
 export const clearTempPlayeList = () => {
   playerActions.clearTempPlayeList()
 }
+
+export const moveTempToFront = (item: typeof playerState.tempPlayList[number]) => {
+  const index = playerState.tempPlayList.indexOf(item)
+  if (index <= 0) return
+  playerState.tempPlayList.splice(index, 1)
+  playerState.tempPlayList.unshift(item)
+  global.state_event.playTempPlayListChanged({ ...playerState.tempPlayList })
+}

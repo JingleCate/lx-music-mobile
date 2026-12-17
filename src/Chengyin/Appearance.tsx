@@ -1,4 +1,6 @@
-import { Pressable, Switch, View } from 'react-native'
+import { Button } from './gluestack'
+import { Toggle } from './ui'
+import { View } from 'react-native'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
@@ -22,7 +24,7 @@ export default function Appearance() {
     <View style={{ paddingVertical: 12 }}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {['浅色', '深色', '跟随系统'].map((name, i) => (
-          <Pressable key={name} accessibilityRole="radio" accessibilityState={{ checked: mode === i }}
+          <Button key={name} accessibilityRole="radio" accessibilityState={{ checked: mode === i }}
             style={{ flex: 1, alignItems: 'center' }} onPress={() => { select(i) }}>
             <View style={{ width: '100%', borderRadius: 12, borderWidth: 2, overflow: 'hidden', flexDirection: 'row',
               borderColor: mode === i ? theme['c-primary'] : theme['c-border-background'] }}>
@@ -34,7 +36,7 @@ export default function Appearance() {
               ))}
             </View>
             <Text size={13} style={{ marginTop: 6 }}>{name}</Text>
-          </Pressable>
+          </Button>
         ))}
       </View>
       <Text style={{ marginVertical: 10 }}>主题色</Text>
@@ -42,20 +44,19 @@ export default function Appearance() {
         {palette.map(([name, light, dark], i) => {
           const selected = (prefs.accent ?? 0) === i
           return (
-            <Pressable key={name} accessibilityLabel={name} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+            <Button key={name} accessibilityLabel={name} accessibilityRole="radio" accessibilityState={{ checked: selected }}
               onPress={() => { change(() => ({ accent: i })) }} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
               <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.isDark ? dark : light }}>
                 {selected ? <Text color={theme.isDark ? '#101012' : '#fff'}>✓</Text> : null}
               </View>
-            </Pressable>
+            </Button>
           )
         })}
       </View>
       {(['tint', 'motion'] as const).map(key => (
         <View key={key} style={{ flexDirection: 'row', minHeight: 48, alignItems: 'center', justifyContent: 'space-between' }}>
           <Text>{key === 'motion' ? '减少动效' : '封面取色'}</Text>
-          <Switch accessibilityLabel={key === 'motion' ? '减少动效' : '封面取色'} value={key === 'motion' ? !prefs.motion : prefs.tint}
-            trackColor={{ true: theme['c-primary'] }} onValueChange={value => { change(() => ({ [key]: key === 'motion' ? !value : value })) }} />
+          <Toggle label={key === 'motion' ? '减少动效' : '封面取色'} value={key === 'motion' ? !prefs.motion : prefs.tint} onChange={value => { change(() => ({ [key]: key === 'motion' ? !value : value })) }} />
         </View>
       ))}
     </View>

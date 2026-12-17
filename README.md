@@ -2,7 +2,7 @@
 
 基于 [LX Music Mobile](https://github.com/lyswhut/lx-music-mobile) 的 Android 分支，围绕常听歌单、最近播放和歌词阅读重新设计。澄音使用独立包名，可与原版分别安装。
 
-[下载与更新记录](https://github.com/JingleCate/lx-music-mobile/releases) · [操作指南](./TODO.md) · [许可](./LICENSE)
+[下载与更新记录](https://github.com/JingleCate/lx-music-mobile/releases) · [开发计划](./ROADMAP.md) · [操作指南](./TODO.md) · [许可](./LICENSE)
 
 ## 安装前
 

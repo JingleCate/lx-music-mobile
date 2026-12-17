@@ -1,3 +1,4 @@
+import { ToastProvider } from '@/Chengyin/notice'
 import { useEffect } from 'react'
 import PageContent from '@/components/PageContent'
 import { setComponentId } from '@/core/common'
@@ -25,7 +26,7 @@ export default ({ componentId }: Props) => {
 
   return (
     <PageContent>
-      <Shell />
+      <ToastProvider><Shell /></ToastProvider>
     </PageContent>
   )
 }

@@ -24,11 +24,12 @@ export const search = async(text: string, page: number, sourceId: Source): Promi
   if (listInfo.key == key && listInfo.list.length) return listInfo.list
   if (sourceId == 'all') {
     listInfo.key = key
-    let task = []
+    const task = []
+    let failures = 0
     for (const source of searchSonglistState.sources) {
       if (source == 'all' || (page > 1 && page > (searchSonglistState.maxPages[source]!))) continue
       task.push(((musicSdk[source]?.songList.search(text, page, searchSonglistState.listInfos.all.limit) as Promise<SearchResult>) ?? Promise.reject(new Error('source not found: ' + source))).catch((error: any) => {
-        console.log(error)
+        failures++
         return {
           list: [],
           total: 0,
@@ -39,6 +40,10 @@ export const search = async(text: string, page: number, sourceId: Source): Promi
     }
     return Promise.all(task).then((results: SearchResult[]) => {
       if (key != listInfo.key) return []
+      if (failures && failures === task.length) {
+        listInfo.key = null
+        throw new Error('All search providers failed')
+      }
       setSearchText(text)
       setSource(sourceId)
       return setListInfo(results, page, text)
@@ -50,6 +55,8 @@ export const search = async(text: string, page: number, sourceId: Source): Promi
       if (key != listInfo.key) return []
       return setListInfo(data, page, text)
     }) ?? Promise.reject(new Error('source not found: ' + sourceId))).catch((err: any) => {
+      if (key !== listInfo.key) return []
+      listInfo.key = null
       if (listInfo.list.length && page == 1) clearListInfo(sourceId)
       throw err
     })

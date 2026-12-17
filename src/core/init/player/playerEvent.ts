@@ -93,8 +93,8 @@ export default () => {
     if (playerState.playMusicInfo.musicInfo && retryNum < 2) { // 若音频URL无效则尝试刷新2次URL
       let musicInfo = playerState.playMusicInfo.musicInfo
       void getPosition().then((position) => {
-        if (position) setNowPlayTime(position)
-      }).finally(() => {
+        if (position && playerState.playMusicInfo.musicInfo === musicInfo) setNowPlayTime(position)
+      }).catch(() => {}).finally(() => {
         // console.log(this.retryNum)
         if (playerState.playMusicInfo.musicInfo !== musicInfo) return
         retryNum++
