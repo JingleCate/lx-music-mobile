@@ -76,11 +76,11 @@ maestro test .maestro/smoke.yaml
 
 ## 2026-12-17 交接记录
 
-发布候选 v0.3.0-beta.1，对应提交 af0529a。首次运行在长期签名预检失败，尚未执行编译。证书已离线生成并验证私钥、别名和指纹。敏感材料保存在仓库外，未提交。当前记录不能作为发布成功证明。
+发布候选 v0.3.0-beta.1，对应提交 af0529a。首次运行在长期签名预检失败。随后使用一次性预览签名完成发布。证书已离线生成并验证私钥、别名和指纹。敏感材料保存在仓库外，未提交。长期签名尚未启用。
 
 ### 下次继续的顺序
 
-1. 查看 [构建记录](https://github.com/JingleCate/lx-music-mobile/actions/runs/50085072766) 和 [发行页](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.3.0-beta.1)。核对 APK、SHA256SUMS、LICENSE.txt 和证书指纹，成功后补记发行时间和校验结果。若失败只处理失败步骤。
+1. 已完成 [v0.3.0-beta.1 预发布](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.3.0-beta.1)，[构建记录](https://github.com/JingleCate/lx-music-mobile/actions/runs/50088521202)。北京时间 2026-12-17 23:35，提交 3ae7917。ARM64 安装包、SHA256SUMS 和 LICENSE.txt 已发布，安装包校验通过。临时证书 SHA-256 为 dfa6780208e523fdeafb86a3b4a7783cde9da6f644df5aacb0d6bcad47618703。此值不能用作长期签名配置。预览发布入口已移除，后续使用新版本号，勿重跑旧发布脚本。
 2. 做独立离线密钥备份并验证可恢复性。当前 DPAPI 密码依赖本机 Windows 用户。验证第二个同证书安装包能够覆盖升级、歌单和配置不丢失。
 3. 优先定位无声问题。区分脚本加载、地址解析、缓冲、解码、音量、焦点与实际输出。完成快速切歌、锁屏、蓝牙和断网恢复验收。
 4. 执行 Maestro 冒烟流程和第四轮 UI 验收。补充千首歌单性能数据、内存、横屏、键盘和读屏结果。

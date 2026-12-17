@@ -56,10 +56,10 @@ jobs:
       - name: Compile ARM64 release
         working-directory: android
         env:
-          KEY_DATA: ${{ env.PUBLISH_BUILD == 'true' && secrets.CHENGYIN_KEYSTORE_BASE64 || '' }}
-          STORE_PASS: ${{ env.PUBLISH_BUILD == 'true' && secrets.CHENGYIN_STORE_PASSWORD || '' }}
-          KEY_ALIAS: ${{ env.PUBLISH_BUILD == 'true' && secrets.CHENGYIN_KEY_ALIAS || '' }}
-          KEY_PASS: ${{ env.PUBLISH_BUILD == 'true' && secrets.CHENGYIN_KEY_PASSWORD || '' }}
+          KEY_DATA: ${{ secrets.CHENGYIN_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.CHENGYIN_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CHENGYIN_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.CHENGYIN_KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
@@ -110,14 +110,14 @@ jobs:
           cd dist-chengyin
           sha256sum *.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.3.0-beta.1' && github.event.head_commit.message != 'Preview Chengyin v0.3.0-beta.1'
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.3.0-beta.1'
         with:
           name: chengyin-arm64-check
           path: dist-chengyin/
           retention-days: 7
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && (github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.1' || github.event.head_commit.message == 'Preview Chengyin v0.3.0-beta.1')
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.1'
         with:
           name: verified-chengyin
           path: dist-chengyin/
@@ -125,7 +125,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: android
-    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && (github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.1' || github.event.head_commit.message == 'Preview Chengyin v0.3.0-beta.1')
+    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.1'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -149,7 +149,7 @@ jobs:
           - 搜索支持歌单、歌曲，以及按歌手和专辑分组。音乐库支持多平台与分页。
           - 诊断增加请求编号、缓冲、媒体音量和音频焦点事件。
 
-          请阅读下方签名说明。升级前请导出歌单到应用外并核实备份，签名不同时需卸载旧版澄音后安装。
+          旧测试版使用临时签名。升级前请导出歌单到应用外并核实备份，签名不同时需卸载旧版澄音后安装。
 
           音源已加载仅表示脚本已注册接口。第三方服务可用性与真机播放尚未验证。
 
