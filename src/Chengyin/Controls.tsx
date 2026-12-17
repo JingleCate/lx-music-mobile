@@ -12,8 +12,9 @@ export function Label({ children, size = 15, white, muted, bold, active }: React
 }
 export function Action({ icon, title, press, size = 21, active }: { icon: string, title: string, press: () => void, size?: number, active?: boolean }) {
   const t = useTheme()
-  return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={press} style={{ padding: 11 }}>
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={press} style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: pressed ? t['c-primary-alpha-800'] : 'transparent', opacity: pressed ? 0.72 : 1 })}>
     <Feather name={icon} size={size} color={t[active ? 'c-primary-font-active' : 'c-font']} />
+    {icon === 'repeat' && active && <Text style={{ position: 'absolute', fontSize: 9, color: t['c-primary-font-active'], fontWeight: '700' }}>1</Text>}
   </Pressable>
 }
 export function Art({ url, size = 48, wide = false, onReady }: { url?: string | null, size?: number, wide?: boolean, onReady?: () => void }) {
@@ -24,14 +25,14 @@ export function Art({ url, size = 48, wide = false, onReady }: { url?: string | 
     {url ? <Image onArtworkReady={onReady} url={url} style={StyleSheet.absoluteFillObject} /> : null}
   </View>
 }
-export function Sleep() {
+export function Sleep({ compact = false }: { compact?: boolean }) {
   const ref = useRef<TimeoutExitEditModalType>(null)
   const time = useTimeInfo()
   const theme = useTheme()
   return <>
-    <Pressable style={[row, { gap: 7, padding: 12 }]} onPress={() => ref.current?.show()}>
-      <Feather name="clock" size={17} color={theme['c-font-label']} />
-      <Label muted active={time.active}>{time.active ? '定时中' : '定时停止'}</Label>
+    <Pressable accessibilityRole="button" accessibilityLabel="定时停止" style={[row, { gap: 9, minHeight: 46, paddingHorizontal: compact ? 9 : 0 }]} onPress={() => ref.current?.show()}>
+      <Feather name="clock" size={17} color={theme[time.active ? 'c-primary-font-active' : 'c-font-label']} />
+      {(!compact || time.active) && <Label size={compact ? 12 : 15} active={time.active}>{time.active ? '定时中' : '定时停止'}</Label>}
     </Pressable>
     <Timer ref={ref} timeInfo={time} />
   </>

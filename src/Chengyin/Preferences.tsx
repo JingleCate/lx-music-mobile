@@ -1,3 +1,5 @@
+import Debug from './Debug'
+import Feather from 'react-native-vector-icons/Feather'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, TextInput, Pressable, Switch, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
@@ -68,14 +70,17 @@ export default function Preferences() {
   const prefs = useLibrary()
   const [more, show] = useState('')
   const line = { ...row, justifyContent: 'space-between' as const, minHeight: 52, borderBottomWidth: 0.5, borderColor: theme['c-border-background'] }
-  const card = { borderRadius: 20, backgroundColor: theme.isDark ? '#18181b' : '#fff', paddingHorizontal: 16, marginBottom: 18, marginTop: 8 }
+  const card = { borderRadius: 20, backgroundColor: theme.isDark ? '#18181b' : '#fff', paddingHorizontal: 16, marginBottom: 22, marginTop: 9 }
   const fold = (title: string) => <Pressable style={line} onPress={() => show(more === title ? '' : title)}>
-    <Label>{title}</Label><Label muted>{more === title ? '收起' : '查看'}</Label>
+    <Label>{title}</Label><Feather name={more === title ? 'chevron-up' : 'chevron-down'} color={theme['c-font-label']} size={19} />
   </Pressable>
   return <>
-    <Label size={23} bold>设置</Label>
-    <Appearance />
-    <Label muted>播放与音源</Label>
+    <View style={[row, { justifyContent: 'space-between' }]}>
+      <Label size={24} bold>设置</Label>
+      <Pressable onPress={() => { void openUrl(releases) }} style={{ paddingVertical: 10 }}><Label muted size={12}>{version}</Label></Pressable>
+    </View>
+    <View style={[card, { marginTop: 18 }]}><Appearance /></View>
+    <Label muted size={13} bold>播放与音源</Label>
     <View style={card}>
       <View style={line}><Label>自定义音源</Label><View style={row}>
         <Action title="从文件导入" icon="folder-plus" press={() => pick('source')} />
@@ -94,7 +99,7 @@ export default function Preferences() {
             { text: '取消' }, { text: active ? '重新加载' : '启用', onPress: () => setApiSource(item.id) },
           ])}>
             <Label active={active}>{item.name} {item.version}</Label>
-            <Label muted size={12}>{state}</Label>
+            <Label active={active && status.status} muted size={12}>{state}</Label>
           </Pressable>
           <Action icon="trash-2" title="移除音源" press={() => Alert.alert('移除音源？', item.name, [
             { text: '取消' }, { text: '移除', style: 'destructive', onPress: () => {
@@ -104,19 +109,20 @@ export default function Preferences() {
           ])} />
         </View>
       })}
-      <Sleep />
+      <View style={line}><Sleep /></View>
+      <Debug />
     </View>
     <ChoosePath ref={picker} onConfirm={path => {
       if (mode.current === 'source') handleImportLocalFile(path)
       else if (mode.current === 'import') handleImportList(path)
       else handleExportList(path)
     }} />
-    <Label muted>歌曲列表</Label>
+    <Label muted size={13} bold>歌曲列表</Label>
     <View style={card}>{(['album', 'duration'] as const).map(key => <View style={line} key={key}>
       <Label>{key === 'album' ? '显示专辑名' : '显示时长'}</Label>
       <Switch trackColor={{ true: theme['c-primary'] }} value={prefs[key] !== false} onValueChange={v => change(() => ({ [key]: v }))} />
     </View>)}</View>
-    <Label muted>数据管理</Label>
+    <Label muted size={13} bold>数据管理</Label>
     <View style={card}>
       <Pressable style={line} onPress={() => Alert.alert('清空最近播放？', '歌单不受影响', [{ text: '取消' }, { text: '清空', onPress: () => change(() => ({ recent: [] })) }])}><Label>清空最近播放</Label></Pressable>
       {fold('同步与备份')}
@@ -140,6 +146,7 @@ export default function Preferences() {
         <Pressable onPress={() => { void restoreSnapshot() }}><Label active>恢复备份</Label></Pressable>
       </View>}
       {fold('关于澄音')}
+      {more === '关于澄音' && <Pressable style={line} onPress={() => { void openUrl('https://github.com/JingleCate/lx-music-mobile#readme') }}><Label>开源许可与使用说明</Label></Pressable>}
       {more === '关于澄音' && <Pressable style={line} onPress={() => { void openUrl(releases) }}><Label muted>{version}</Label><Label active>查看版本</Label></Pressable>}
     </View>
   </>

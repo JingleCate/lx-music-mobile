@@ -1,3 +1,4 @@
+import { trace } from '@/Chengyin/trace'
 import { type InitParams, onScriptAction, sendAction, type ResponseParams, type UpdateInfoParams, type RequestParams } from '@/utils/nativeModules/userApi'
 import { log, setUserApiList, setUserApiStatus } from '@/core/userApi'
 import settingState from '@/store/setting/state'
@@ -21,12 +22,14 @@ export default async(setting: LX.AppSetting) => {
     let req = fetchData(url, options)
     req.request.then(response => {
       // console.log(response)
+      trace('音源网络响应 ' + Number(response.statusCode))
       sendAction('response', {
         error: null,
         requestKey,
         response,
       })
     }).catch(err => {
+      trace('音源网络请求', err)
       sendAction('response', {
         error: err.message,
         requestKey,
@@ -191,6 +194,7 @@ export default async(setting: LX.AppSetting) => {
         })
       }
     }
+    trace(status ? '音源已注册' : '音源初始化失败')
     setUserApiStatus(status, errorMessage)
     if (!global.lx.apiInitPromise[1]) global.lx.apiInitPromise[2](status)
   }

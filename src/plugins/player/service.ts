@@ -1,3 +1,4 @@
+import { trace } from '@/Chengyin/trace'
 import { cancelTimeoutExit } from '@/core/player/timeoutExit'
 /* eslint-disable @typescript-eslint/no-misused-promises */
 import TrackPlayer, { State as TPState, Event as TPEvent } from 'react-native-track-player'
@@ -68,7 +69,7 @@ const registerPlaybackService = async() => {
   // })
 
   TrackPlayer.addEventListener(TPEvent.PlaybackError, async(err: any) => {
-    console.log('playback-error', err)
+    trace('原生播放错误', err.message ?? err.code ?? 'error')
     global.app_event.error()
     global.app_event.playerError()
   })
@@ -81,6 +82,7 @@ const registerPlaybackService = async() => {
     if (global.lx.gettingUrlId || isTempId()) return
     // let currentIsPlaying = false
 
+    trace('播放器 · ' + (Object.keys(TPState).find(k => isNaN(Number(k)) && TPState[k as keyof typeof TPState] === info.state) ?? String(info.state)))
     switch (info.state) {
       case TPState.None:
         // console.log('state', 'State.NONE')

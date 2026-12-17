@@ -1,3 +1,4 @@
+import { trace } from '@/Chengyin/trace'
 import { isInitialized, initial as playerInitial, isEmpty, setPause, setPlay, setResource, setStop, initTrackInfo } from '@/plugins/player'
 import {
   setStatusText,
@@ -137,11 +138,14 @@ export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
   if (!diffCurrentMusicInfo(musicInfo)) return
   if (cancelDelayRetry) cancelDelayRetry()
   global.lx.gettingUrlId = createGettingUrlId(musicInfo)
+  trace('请求播放地址' + (isRefresh ? ' · 刷新' : ''))
   void getMusicPlayUrl(musicInfo, isRefresh).then((url) => {
     if (!url) return
+    trace('地址已返回，提交播放器')
     setResource(musicInfo, url, playerState.progress.nowPlayTime)
   }).catch((err: any) => {
     console.log(err)
+    trace('获取播放地址', err)
     setStatusText(err.message as string)
     global.app_event.error()
     addDelayNextTimeout()

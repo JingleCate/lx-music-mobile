@@ -1,3 +1,4 @@
+import { trace } from '@/Chengyin/trace'
 import TrackPlayer, { State } from 'react-native-track-player'
 import BackgroundTimer from 'react-native-background-timer'
 import { defaultUrl } from '@/config'
@@ -189,7 +190,10 @@ export const playMusic = (musicInfo: LX.Player.PlayMusic, url: string, time: num
   const id = actionId = Math.random()
   void playPromise.finally(() => {
     if (id != actionId) return
-    playPromise = handlePlayMusic(musicInfo, url, time)
+    playPromise = handlePlayMusic(musicInfo, url, time).catch(err => {
+      trace('播放器加载', err)
+      if (id === actionId) global.app_event.playerError()
+    })
   })
 }
 

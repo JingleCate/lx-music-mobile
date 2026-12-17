@@ -10,6 +10,10 @@ const run = (path, select = s => s) => {
   new Function('exports','require', js)(result, id => mocks[id] ?? {})
   return result
 }
+const diagnostics = mocks['@/Chengyin/trace'] = run('Chengyin/trace')
+for (let i = 0; i < 45; i++) diagnostics.trace('请求', new Error('https://example.invalid/?token=private'))
+assert.equal(diagnostics.events.length,40)
+assert.ok(!diagnostics.events.join('').includes('private'))
 global.state_event = new EventEmitter()
 global.state_event.apiSourceUpdated = id => global.state_event.emit('apiSourceUpdated', id)
 global.lx = { apiInitPromise: [Promise.resolve(true),true], qualityList: {} }

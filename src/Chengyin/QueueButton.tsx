@@ -20,9 +20,10 @@ export default function QueueButton({ card, compact }: { card?: boolean, compact
         <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.32)' }}>
           <Pressable accessibilityLabel="关闭队列" onPress={close} style={{ flex: 1 }} />
           <View style={{ height: '66%', borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: theme['c-content-background'] }}>
+            <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginTop: 10, backgroundColor: theme['c-border-background'] }} />
             <View style={{ flexDirection: 'row', paddingLeft: 18, alignItems: 'center', justifyContent: 'space-between' }}>
               <Text size={18}>播放队列</Text>
-              <Pressable accessibilityRole="button" onPress={close} style={{ padding: 16 }}><Text>关闭</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="关闭队列" onPress={close} style={{ padding: 16 }}><Feather name="x" size={20} color={theme['c-font-label']} /></Pressable>
             </View>
             <Queue />
           </View>
