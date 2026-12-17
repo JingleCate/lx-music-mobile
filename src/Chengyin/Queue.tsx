@@ -1,3 +1,16 @@
+import SongMenu from './SongMenu'
+import { Art, Label, row } from './Controls'
+function Track({ song, active }: { song: LX.Music.MusicInfo, active?: boolean }) {
+  const quality = song.source === 'local' ? '本地' : song.meta.qualitys?.map(q => q.type).find(q => q.startsWith('flac')) ?? song.meta.qualitys?.[0]?.type
+  return <View style={[row, { flex: 1, gap: 10, paddingVertical: 7 }]}>
+    <Art size={44} url={song.meta.picUrl} />
+    <View style={{ flex: 1, gap: 4 }}>
+      <Label active={active} bold>{song.name}</Label>
+      <Label muted size={12}>{[song.singer, song.source === 'local' ? '本地' : quality ? '可选 ' + (quality.startsWith('flac') ? '无损' : quality) : ''].filter(Boolean).join(' · ')}</Label>
+    </View>
+    <Label muted size={12}>{song.interval}</Label>
+  </View>
+}
 import { usePlayInfo, usePlayerMusicInfo } from '@/store/player/hook'
 import { getList } from '@/core/player/playInfo'
 import { playListById } from '@/core/player/player'
@@ -43,10 +56,7 @@ export default function Queue() {
         return (
           <View key={index} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}>
             <Text color={theme['c-font-label']} style={{ width: 32 }}>{index + 1}</Text>
-            <View style={{ flex: 1 }}>
-              <Text numberOfLines={1}>{song.name}</Text>
-              <Text color={theme['c-font-label']} size={12} numberOfLines={1}>{song.singer}</Text>
-            </View>
+            <Track song={song} /><SongMenu song={song} />
             {index > 0 ? button('置顶', () => {
               const current = player.tempPlayList.indexOf(item)
               if (current < 1) return
@@ -72,8 +82,7 @@ export default function Queue() {
             onPress={() => {
               if (playerListId) void playListById(playerListId, item.id).catch(() => { toast('无法播放这首歌') })
             }}>
-            <Text numberOfLines={1} color={theme[current.id === song.id ? 'c-primary-font-active' : 'c-font']}>{song.name}</Text>
-            <Text size={12} numberOfLines={1} color={theme['c-font-label']}>{song.singer}</Text>
+            <View style={row}><Track song={song} active={current.id === song.id} /><SongMenu song={song} /></View>
           </TouchableOpacity>
         )
       }} />

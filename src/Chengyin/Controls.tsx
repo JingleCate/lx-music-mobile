@@ -1,6 +1,6 @@
 import React, { useRef } from 'react'
 import { View, Pressable, Text, StyleSheet } from 'react-native'
-import Feather from 'react-native-vector-icons/Feather'
+import Glyph from './Glyph'
 import { useTheme } from '@/store/theme/hook'
 import Image from '@/components/common/Image'
 import Timer, { type TimeoutExitEditModalType, useTimeInfo } from '@/components/TimeoutExitEditModal'
@@ -13,13 +13,13 @@ export function Label({ children, size = 15, white, muted, bold, active }: React
 export function Action({ icon, title, press, size = 21, active }: { icon: string, title: string, press: () => void, size?: number, active?: boolean }) {
   const t = useTheme()
   return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={press} style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: pressed ? t['c-primary-alpha-800'] : 'transparent', opacity: pressed ? 0.72 : 1 })}>
-    <Feather name={icon} size={size} color={t[active ? 'c-primary-font-active' : 'c-font']} />
+    <Glyph name={icon} filled={active} size={size} color={t[active ? 'c-primary-font-active' : 'c-font']} />
     {icon === 'repeat' && active && <Text style={{ position: 'absolute', fontSize: 9, color: t['c-primary-font-active'], fontWeight: '700' }}>1</Text>}
   </Pressable>
 }
-export function Art({ url, size = 48, wide = false, onReady }: { url?: string | null, size?: number, wide?: boolean, onReady?: () => void }) {
+export function Art({ url, size = 48, fluid, wide = false, onReady }: { url?: string | null, size?: number, fluid?: boolean, wide?: boolean, onReady?: () => void }) {
   const t = useTheme()
-  return <View style={{ width: wide ? '100%' : size, height: wide ? 218 : size, overflow: 'hidden', borderRadius: size > 80 || wide ? 22 : 11, backgroundColor: t['c-primary-alpha-800'] }}>
+  return <View style={{ width: wide || fluid ? '100%' : size, aspectRatio: fluid ? 1 : undefined, height: fluid ? undefined : wide ? 218 : size, overflow: 'hidden', borderRadius: size > 80 || wide ? 22 : 11, backgroundColor: t['c-primary-alpha-800'] }}>
     <View style={{ position: 'absolute', width: '38%', aspectRatio: 1, borderRadius: 500, top: '15%', left: '43%', backgroundColor: t['c-primary'] }} />
     {['c-primary-alpha-500','c-content-background'].map((key, i) => <View key={key} style={{ position: 'absolute', width: '160%', height: '122%', borderRadius: 500, left: '-15%', top: i ? '59%' : '46%', transform: [{ rotate: '-12deg' }], backgroundColor: i ? t['c-content-background'] : t['c-primary-alpha-500'] }} />)}
     {url ? <Image onArtworkReady={onReady} url={url} style={StyleSheet.absoluteFillObject} /> : null}
@@ -31,7 +31,7 @@ export function Sleep({ compact = false }: { compact?: boolean }) {
   const theme = useTheme()
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel="定时停止" style={[row, { gap: 9, minHeight: 46, paddingHorizontal: compact ? 9 : 0 }]} onPress={() => ref.current?.show()}>
-      <Feather name="clock" size={17} color={theme[time.active ? 'c-primary-font-active' : 'c-font-label']} />
+      <Glyph name="clock" size={17} color={theme[time.active ? 'c-primary-font-active' : 'c-font-label']} />
       {(!compact || time.active) && <Label size={compact ? 12 : 15} active={time.active}>{time.active ? '定时中' : '定时停止'}</Label>}
     </Pressable>
     <Timer ref={ref} timeInfo={time} />

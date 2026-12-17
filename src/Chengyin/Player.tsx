@@ -3,7 +3,7 @@ import { useSettingValue } from '@/store/setting/hook'
 import { updateSetting } from '@/core/common'
 import { useEffect, useRef, useMemo, useState } from 'react'
 import { Animated, Easing, AppState, View, NativeModules, findNodeHandle, Pressable, useWindowDimensions, ScrollView } from 'react-native'
-import Feather from 'react-native-vector-icons/Feather'
+import Glyph from './Glyph'
 import PagerView from 'react-native-pager-view'
 import Slider from '@react-native-community/slider'
 import { pop } from '@/navigation'
@@ -16,7 +16,7 @@ import { setCurrentTime } from '@/plugins/player/utils'
 import { Art, Label, Action, row, Sleep } from './Controls'
 import QueueButton from './QueueButton'
 import { useLibrary } from './library'
-import Words from './Words'
+import Lyrics from '@/screens/PlayDetail/Vertical/Lyric'
 import { toast } from '@/utils/tools'
 
 export default function Player({ componentId }: { componentId: string }) {
@@ -37,6 +37,13 @@ export default function Player({ componentId }: { componentId: string }) {
     }, 360)
     return () => { live = false; clearTimeout(timer) }
   }, [tint, song.pic, loaded])
+  const glow = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    glow.setValue(0)
+    const fade = Animated.timing(glow, { toValue: 1, duration: motion ? 520 : 0, easing: Easing.out(Easing.quad), useNativeDriver: true })
+    fade.start()
+    return () => fade.stop()
+  }, [color, motion, glow])
   const playing = useIsPlay()
   const status = useStatusText()
   const p = useProgress()
@@ -89,16 +96,22 @@ export default function Player({ componentId }: { componentId: string }) {
   const index = (next < 0 ? lines.length : next) - 1
   const between = { ...row, justifyContent: 'space-between' as const }
   return <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: top, paddingBottom: small ? 6 : 16, backgroundColor: t['c-content-background'] }}>
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: color || t['c-primary'], opacity: 0.15 }} />
-    <View pointerEvents="none" style={{ position: 'absolute', top: -width * 0.48, left: -width * 0.35, width: width * 1.32, height: width * 1.32, borderRadius: width, backgroundColor: t['c-primary'], opacity: 0.055 }} />
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: color || t['c-primary'], opacity: color ? 0.21 : 0.12 }} />
+    <Animated.View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,left:0,right:0,opacity:glow}}>
+      {Array.from({length: 10}, (_, i) => {
+        const radius = width * (0.32 + i * 0.06)
+        return <View key={i} style={{ position:'absolute', left:width/2-radius, top: top+size*0.58-radius, width:radius*2, height:radius*2, borderRadius:radius, backgroundColor:color || t['c-primary'], opacity:0.025 }} />
+      })}
+    </Animated.View>
+    <View pointerEvents="none" style={{ position: 'absolute', top: -width * 0.48, left: -width * 0.35, width: width * 1.32, height: width * 1.32, borderRadius: width, backgroundColor: color || t['c-primary'], opacity: 0.09 }} />
     <View style={[between, { paddingHorizontal: 12 }]}>
       <Action icon="chevron-down" title="返回" press={() => { void pop(componentId) }} />
       <View style={[row,{ gap: 5 }]}>{[0,1].map(i => <View key={i} style={{ width: page === i ? 15 : 5, height: 5, borderRadius: 3, backgroundColor: t['c-font'], opacity: page === i ? 0.8 : 0.24 }} />)}</View><Debug compact />
     </View>
     <PagerView onPageSelected={e => setPage(e.nativeEvent.position)} style={{ flex: 1, minHeight: size + 12 }}>
       <View key="cover" collapsable={false} style={{ justifyContent: 'center', alignItems: 'center' }}><View style={{ width: size, height: size * 0.94, borderRadius: size * 0.1, backgroundColor: t.isDark ? '#27272a' : '#fafafa', alignItems: 'center', justifyContent: 'center', elevation: 8 }}>
-          <View style={{ width: size * 0.79, height: size * 0.79, borderRadius: size, backgroundColor: color || t['c-primary-alpha-800'], borderWidth: 4, borderColor: '#0001', alignItems: 'center', justifyContent: 'center' }}>
-            {Array.from({ length: 13 }, (_,i) => <View key={i} style={{ position: 'absolute', width: size*(0.51+i*0.02), height: size*(0.51+i*0.02), borderRadius: size, borderWidth: 1, borderColor: i%2 ? '#ffffff38' : '#00000010' }} />)}
+          <View style={{ width: size * 0.79, height: size * 0.79, borderRadius: size, backgroundColor: color || t['c-primary-alpha-800'], borderWidth: 2, borderColor: '#0001', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{position:'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius:size, backgroundColor: t.isDark ? '#11182766' : '#ffffff66', borderColor:'#ffffff55', borderWidth: 3}} />
             <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><View ref={artwork} collapsable={false} style={{ borderRadius: size, overflow: 'hidden' }}><Art onReady={() => ready(song.pic)} size={size * 0.49} url={song.pic} /></View></Animated.View>
           </View>
           <View style={{ position: 'absolute', top: 0, right: size * 0.09, height: size * 0.58, width: 5, backgroundColor: '#a1a1aa', borderRadius: 4, elevation: 5 }}>
@@ -106,11 +119,8 @@ export default function Player({ componentId }: { componentId: string }) {
             <View style={{ position: 'absolute', bottom: -size*0.145, right: size*0.045, width: 6, height: size*0.17, backgroundColor: '#a1a1aa', transform: [{ rotate: '32deg' }] }}><View style={{ position: 'absolute', bottom: -4, left: -4, width: 14, height: 26, backgroundColor: '#e4e4e7', borderRadius: 6, elevation: 3 }} /></View>
           </View>
         </View></View>
-      <View key="lyrics" collapsable={false} style={{ justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20, gap: 24 }}>
-        {lines.length ? [-1, 0, 1].map(offset => {
-          const line = lines[index + offset]
-          return <Label key={offset} muted active={!offset} bold={!offset} size={offset ? 17 : 22}>{line ? offset ? line.text : <Words {...line} /> : ' '}</Label>
-        }) : <Label muted>暂无歌词</Label>}
+      <View key="lyrics" collapsable={false} style={{ flex: 1, paddingHorizontal: 14 }}>
+        {song.lrc || song.lxlrc ? <Lyrics /> : <View style={{flex:1,alignItems:'center',justifyContent:'center'}}><Label muted>暂无歌词</Label></View>}
       </View>
     </PagerView>
     <View style={{ paddingHorizontal: inset, gap: small ? 2 : 5 }}>
@@ -124,7 +134,7 @@ export default function Player({ componentId }: { componentId: string }) {
       <View style={[between,{ marginBottom: small ? 4 : 14 }]}>
         <Action title="播放模式" icon={mode === 'random' ? 'shuffle' : 'repeat'} active={mode === 'singleLoop'} press={cycle} />
         <Action title="上一首" icon="skip-back" press={() => { void playPrev() }} />
-        <Pressable accessibilityLabel={playing ? '暂停' : '播放'} onPress={togglePlay} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.94 : 1 }], borderRadius: 32, borderWidth: 2, borderColor: t['c-font'], width: 62, height: 62, alignItems: 'center', justifyContent: 'center' })}><Feather name={playing ? "pause" : "play"} color={t['c-font']} size={26} /></Pressable>
+        <Pressable accessibilityLabel={playing ? '暂停' : '播放'} onPress={togglePlay} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.94 : 1 }], borderRadius: 32, borderWidth: 2, borderColor: t['c-font'], width: 62, height: 62, alignItems: 'center', justifyContent: 'center' })}><Glyph name={playing ? "pause" : "play"} color={t['c-font']} size={26} /></Pressable>
         <Action title="下一首" icon="skip-forward" press={() => { void playNext() }} />
         <QueueButton compact />
       </View>

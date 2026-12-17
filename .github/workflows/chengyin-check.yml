@@ -81,22 +81,22 @@ jobs:
           grep -F "package: name='app.chengyin.mobile'" "$RUNNER_TEMP/badging.txt"
           grep -F "application-label:'澄音'" "$RUNNER_TEMP/badging.txt"
           grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
-          grep -F "versionName='0.2.0-beta.2'" "$RUNNER_TEMP/badging.txt"
+          grep -F "versionName='0.2.0-beta.3'" "$RUNNER_TEMP/badging.txt"
           mkdir -p dist-chengyin
-          cp "${files[0]}" dist-chengyin/Chengyin-v0.2.0-beta.2-arm64-v8a.apk
+          cp "${files[0]}" dist-chengyin/Chengyin-v0.2.0-beta.3-arm64-v8a.apk
           cp LICENSE dist-chengyin/LICENSE.txt
           cp "$RUNNER_TEMP/signing.txt" dist-chengyin/signing.txt
           cd dist-chengyin
           sha256sum *.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.2.0-beta.2'
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.2.0-beta.3'
         with:
           name: chengyin-arm64-check
           path: dist-chengyin/
           retention-days: 7
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.2.0-beta.2'
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.2.0-beta.3'
         with:
           name: verified-chengyin
           path: dist-chengyin/
@@ -104,7 +104,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: android
-    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.2.0-beta.2'
+    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.2.0-beta.3'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -119,20 +119,21 @@ jobs:
           set -euo pipefail
           sha256sum -c SHA256SUMS
           cat > notes.md <<'NOTES'
-          澄音 v0.2.0-beta.2 · Android ARM64 测试版
+          澄音 v0.2.0-beta.3 · Android ARM64 测试版
 
           基于 lyswhut/lx-music-mobile 的非官方修改版，包名 app.chengyin.mobile。保留上游版权声明及 Apache-2.0 许可，原项目协议见源码 README。仅供非商业学习交流，不附音乐和自定义音源。
 
-          - 采用独立的聆听、搜索、音乐库和设置页面，搜索框占满内容宽度。
-          - 播放页左右滑动切换封面和歌词，底部打开播放队列和定时停止。
-          - 支持主题色、明暗模式、设备同步与本机歌单备份。
-          - 导入音源后可确认启用。已有音源可在设置中点击启用或重新加载。请仅使用可信且获授权的音源。
+          - 更换为 Ionicons 图标，调整播放按钮对齐，喜欢后显示实心爱心。
+          - 歌曲右侧菜单支持喜欢、稍后播放和加入歌单。
+          - 聆听聚合个人歌单和播放历史，音乐库提供推荐歌单和排行榜。
+          - 播放页支持封面取色、连续滚动歌词和向下退出，队列显示封面与可选音质。
+          - 设置中可测试音源初始化和接口注册，播放诊断支持进度检测与复制日志。
 
           音源已加载仅表示脚本已注册接口。第三方服务可用性与真机播放尚未验证。
 
           已完成自动编译与包名、架构及签名校验，尚未在 ColorOS 17 真机验收。请下载 APK，SHA256SUMS 可用于校验。
           NOTES
           cat signing.txt >> notes.md
-          gh release create v0.2.0-beta.2 Chengyin-v0.2.0-beta.2-arm64-v8a.apk SHA256SUMS LICENSE.txt \
+          gh release create v0.2.0-beta.3 Chengyin-v0.2.0-beta.3-arm64-v8a.apk SHA256SUMS LICENSE.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title '澄音 v0.2.0-beta.2 · Android ARM64' --notes-file notes.md
+            --title '澄音 v0.2.0-beta.3 · Android ARM64' --notes-file notes.md
