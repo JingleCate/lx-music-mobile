@@ -44,24 +44,22 @@ const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, onArtwor
   useEffect(() => {
     setError(false)
   }, [url])
-  let uri = typeof url == 'number'
+  const uri = typeof url == 'number'
     ? FastImage.resolveAssetSource(url).uri
     : url?.startsWith('/')
       ? 'file://' + url
       : url
+  const source = useMemo<ComponentProps<typeof FastImage>['source']>(() => uri ? {
+    uri, headers: defaultHeaders, cache: cache === false ? 'reload' : 'force-cache',
+  } : undefined, [uri, cache])
   const showDefault = useMemo(() => !uri || isError, [isError, uri])
   return (
     showDefault ? <EmptyPic style={style} nativeID={nativeID} />
       : (
           <FastImage
             style={style}
-            source={{
-              uri: uri!,
-              headers: defaultHeaders,
-              cache: cache === false ? 'reload' : 'force-cache',
-              // priority: FastImage.priority.normal,
-              // cache: cache === false ? 'web' : 'immutable',
-            }}
+            source={source}
+            resizeMethod="resize"
             onLoad={onArtworkReady}
             onError={handleError}
             resizeMode={resizeMode}
@@ -70,7 +68,8 @@ const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, onArtwor
         )
   )
 }, (prevProps, nextProps) => {
-  return prevProps.onArtworkReady === nextProps.onArtworkReady && prevProps.url == nextProps.url &&
+  return prevProps.cache === nextProps.cache && prevProps.resizeMode === nextProps.resizeMode &&
+    prevProps.onError === nextProps.onError && prevProps.onArtworkReady === nextProps.onArtworkReady && prevProps.url == nextProps.url &&
     prevProps.style == nextProps.style &&
     prevProps.nativeID == nextProps.nativeID
 })

@@ -1,5 +1,5 @@
 import { Surface, Button } from './gluestack'
-import { useState, createContext, useContext, type ReactNode } from 'react'
+import { useState, useCallback, useRef, createContext, useContext, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { useMyList } from '@/store/list/hook'
@@ -34,15 +34,20 @@ export function SongMenuHost({ children }: { children: ReactNode }) {
   const [busy, wait] = useState(false)
   const lists = useMyList()
   const position = useSettingValue('list.addMusicLocationType')
-  const close = () => { select(undefined); browse(false) }
-  const open = async({ song, origin }: Selection) => {
+  const request = useRef(0)
+  const close = () => { request.current++; select(undefined); browse(false) }
+  const open = useCallback(async({ song, origin }: Selection) => {
+    const token = ++request.current
     try {
       const track = song ?? (origin && (await getListMusics(origin.list)).find(s => s.id === origin.id))
+      if (token !== request.current) return
       if (!track) return toast('原歌单中已找不到这首歌')
-      like((await getListMusics('love')).some(s => s.id === track.id))
+      const favorite = (await getListMusics('love')).some(s => s.id === track.id)
+      if (token !== request.current) return
+      like(favorite)
       select(track)
-    } catch { toast('无法读取歌曲') }
-  }
+    } catch { if (token === request.current) toast('无法读取歌曲') }
+  }, [toast])
   const save = async(id: string) => {
     if (!target || busy) return
     wait(true)

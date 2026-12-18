@@ -1,4 +1,4 @@
-import { useLibrary } from '@/Chengyin/library'
+import { useLibraryValue } from '@/Chengyin/library'
 import { accentColor } from '@/Chengyin/logic'
 import { memo, useMemo, useEffect, useState } from 'react'
 
@@ -10,7 +10,7 @@ export default memo(({ children }: {
 }) => {
   const [theme, setTheme] = useState(themeState.theme)
 
-  const { accent } = useLibrary()
+  const accent = useLibraryValue('accent')
   const colors = useMemo(() => {
     const color = accentColor(accent, theme.isDark)
     return {

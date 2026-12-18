@@ -94,3 +94,29 @@ for (const p of Object.values(props)) {
   assert.ok(!Object.keys(p).some(k => k.startsWith('data-') || k === 'dataSet' || k === 'states'))
 }
 console.log('RN renderer: gluestack button, toggle, input, modal and toast passed')
+
+// Re-render a thousand mounted rows with fresh handlers, as FlatList does on a track change.
+let artworks = 0
+const hidden = () => null
+const mocks = {
+  react:React, 'react/jsx-runtime':require('react/jsx-runtime'),
+  'react-native':{...native,StyleSheet:{hairlineWidth:1}},
+  '@/store/theme/hook':{useTheme:()=>({})},
+  './Controls':{row:{},Label:hidden,Art:()=>{artworks++;return null}},
+  './Glyph':{default:hidden}, './SongMenu':{default:hidden}, './design':{space:{sm:8}},
+}
+const rows = {}
+const code = ts.transpileModule(fs.readFileSync('src/Chengyin/SongRow.tsx','utf8'), {
+  fileName:'SongRow.tsx', compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
+}).outputText
+new Function('exports','require',code)(rows,id=>mocks[id])
+const songs = Array.from({length:1000},(_,i)=>({id:String(i),source:'local',meta:{},name:String(i)}))
+function showTrack(index) {
+  render(e(React.Fragment,null,songs.map((item,i)=>e(rows.default,{key:item.id,item,active:index===i,playing:true,onPlay:()=>{}}))))
+}
+showTrack(0)
+assert.equal(artworks,1000)
+showTrack(999)
+assert.equal(artworks,1002)
+render(null)
+console.log('1000 mounted song rows: 2 artwork renders on track change')

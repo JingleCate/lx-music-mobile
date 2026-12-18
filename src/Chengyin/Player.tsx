@@ -3,7 +3,7 @@ import { usePlaying } from './usePlaying'
 import Debug from './Debug'
 import { useSettingValue } from '@/store/setting/hook'
 import { updateSetting } from '@/core/common'
-import { useEffect, useRef, useMemo, useState } from 'react'
+import { useCallback, useEffect, useRef, useMemo, useState } from 'react'
 import { Animated, Easing, AppState, View, NativeModules, findNodeHandle, Pressable, useWindowDimensions, ScrollView } from 'react-native'
 import Glyph from './Glyph'
 import PagerView from 'react-native-pager-view'
@@ -17,16 +17,18 @@ import { getListMusics } from '@/core/list'
 import { seekTo } from './playback'
 import { Art, Label, Action, row, Sleep } from './Controls'
 import QueueButton from './QueueButton'
-import { useLibrary } from './library'
+import { useLibraryValue } from './library'
 import Lyrics from '@/screens/PlayDetail/Vertical/Lyric'
 import { useNotice } from './notice'
 
 export default function Player({ componentId }: { componentId: string }) {
   const toast = useNotice()
   const song = usePlayerMusicInfo()
-  const { tint, motion } = useLibrary()
+  const tint = useLibraryValue('tint')
+  const motion = useLibraryValue('motion')
   const artwork = useRef<View>(null)
   const [loaded, ready] = useState<string | null | undefined>()
+  const onArtworkReady = useCallback(() => ready(song.pic), [song.pic])
   const [color, setColor] = useState<string | null>(null)
   useEffect(() => {
     setColor(null)
@@ -127,7 +129,7 @@ export default function Player({ componentId }: { componentId: string }) {
       <View {...handlers} key="cover" collapsable={false} style={{ justifyContent: 'center', alignItems: 'center' }}><View style={{ width: size, height: size * 0.94, borderRadius: size * 0.1, backgroundColor: t.isDark ? '#27272a' : '#fafafa', alignItems: 'center', justifyContent: 'center', elevation: 8 }}>
           <View style={{ width: size * 0.79, height: size * 0.79, borderRadius: size, backgroundColor: color || t['c-primary-alpha-800'], borderWidth: 2, borderColor: '#0001', alignItems: 'center', justifyContent: 'center' }}>
             <View style={{position:'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius:size, backgroundColor: t.isDark ? '#11182766' : '#ffffff66', borderColor:'#ffffff55', borderWidth: 3}} />
-            <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><View ref={artwork} collapsable={false} style={{ borderRadius: size, overflow: 'hidden' }}><Art onReady={() => ready(song.pic)} size={size * 0.55} url={song.pic} /></View></Animated.View>
+            <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><View ref={artwork} collapsable={false} style={{ borderRadius: size, overflow: 'hidden' }}><Art onReady={onArtworkReady} size={size * 0.55} url={song.pic} /></View></Animated.View>
           </View>
           <Animated.View style={{ position: 'absolute', top: 0, right: size * 0.09, transform: [{translateY: -size * 0.29 + 29}, {rotate: arm.interpolate({inputRange: [0,1], outputRange: ['-3deg','11deg']})}, {translateY: size * 0.29 - 29}], height: size * 0.58, width: 5, backgroundColor: '#a1a1aa', borderRadius: 4, elevation: 5 }}>
             <View style={{ position: 'absolute', top: 16, left: -11, height: 27, width: 27, borderRadius: 14, borderWidth: 6, borderColor: '#dedee3', backgroundColor: '#fafafa', elevation: 4 }} />

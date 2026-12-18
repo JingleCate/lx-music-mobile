@@ -1,4 +1,4 @@
-import { useLibrary } from '@/Chengyin/library'
+import { useLibraryValue } from '@/Chengyin/library'
 import { memo, useState, useRef, useMemo, useEffect } from 'react'
 import { View, AppState } from 'react-native'
 
@@ -29,7 +29,7 @@ const LyricPage = ({ activeIndex }: { activeIndex: number }) => {
 
 // global.iskeep = false
 export default memo(({ componentId }: { componentId: string }) => {
-  const { tint } = useLibrary()
+  const tint = useLibraryValue('tint')
   const [color, setColor] = useState<string | null>(null)
   const [pageIndex, setPageIndex] = useState(0)
   const showLyricRef = useRef(false)

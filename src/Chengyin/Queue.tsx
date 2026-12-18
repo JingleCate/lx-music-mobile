@@ -15,7 +15,10 @@ export default function Queue() {
   const current = usePlayerMusicInfo()
   const [songs, setSongs] = useState<Array<LX.Music.MusicInfo | LX.Download.ListItem>>(() => getList(playerListId))
   useEffect(() => {
-    const refresh = () => { setSongs(getList(playerListId).slice()) }
+    const refresh = (ids?: string[]) => {
+      if (ids && playerListId && !ids.includes(playerListId)) return
+      setSongs(getList(playerListId).slice())
+    }
     refresh()
     global.app_event.on('myListMusicUpdate', refresh)
     return () => { global.app_event.off('myListMusicUpdate', refresh) }

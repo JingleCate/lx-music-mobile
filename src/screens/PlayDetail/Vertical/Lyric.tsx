@@ -1,5 +1,5 @@
 import Words from '@/Chengyin/Words'
-import { useLibrary } from '@/Chengyin/library'
+import { useLibraryValue } from '@/Chengyin/library'
 import { memo, useMemo, useEffect, useRef, useCallback } from 'react'
 import { View, FlatList, type FlatListProps, type LayoutChangeEvent, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native'
 // import { useLayout } from '@/utils/hooks'
@@ -117,7 +117,7 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
 const wait = async() => new Promise(resolve => setTimeout(resolve, 100))
 
 export default () => {
-  const { motion } = useLibrary()
+  const motion = useLibraryValue('motion')
   const animate = useRef(motion)
   animate.current = motion
   const lyricLines = useLrcSet()

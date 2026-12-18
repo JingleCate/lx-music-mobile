@@ -7,12 +7,12 @@ import { useSettingValue } from '@/store/setting/hook'
 import { updateSetting } from '@/core/common'
 import { applyTheme } from '@/core/theme'
 import { getTheme } from '@/theme/themes'
-import { change, useLibrary } from './library'
+import { change, useLibraryValue } from './library'
 import { palette } from './logic'
 
 export default function Appearance() {
   const theme = useTheme()
-  const prefs = useLibrary()
+  const prefs = { accent: useLibraryValue('accent'), motion: useLibraryValue('motion'), tint: useLibraryValue('tint') }
   const auto = useSettingValue('common.isAutoTheme')
   const id = useSettingValue('theme.id')
   const mode = auto ? 2 : theme.isDark ? 1 : 0

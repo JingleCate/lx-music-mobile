@@ -1,6 +1,6 @@
 import { usePlaying } from './usePlaying'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { useEffect, useState } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { LIST_IDS } from '@/config/constant'
 import { usePlayMusicInfo } from '@/store/player/hook'
 
@@ -25,30 +25,31 @@ export interface Model {
 const key = '@chengyin/library/v1'
 const defaults: Model = { recent: [], order: [], pinned: [], grid: true, motion: true, tint: true }
 let model = defaults
-const listeners = new Set<(value: Model) => void>()
+const listeners = new Set<() => void>()
 let writes = Promise.resolve()
 const ready = AsyncStorage.getItem(key).then(raw => {
   if (!raw) return
   const data = JSON.parse(raw) as Model
   if ([data.recent, data.pinned, data.order].every(Array.isArray)) model = { ...defaults, ...data }
-}).catch(() => {})
+}).catch(() => {}).then(() => { listeners.forEach(notify => notify()) })
+
+const subscribe = (notify: () => void) => {
+  listeners.add(notify)
+  return () => { listeners.delete(notify) }
+}
 
 export const change = (fn: (previous: Model) => Partial<Model>) => {
   void ready.then(() => {
-    model = { ...model, ...fn(model) }
-    listeners.forEach(notify => { notify(model) })
+    const patch = fn(model)
+    if (!(Object.keys(patch) as Array<keyof Model>).some(key => !Object.is(model[key], patch[key]))) return
+    model = { ...model, ...patch }
+    listeners.forEach(notify => notify())
     const value = JSON.stringify(model)
     writes = writes.then(async() => AsyncStorage.setItem(key, value)).catch(() => {})
   })
 }
-export const useLibrary = () => {
-  const [data, setData] = useState(model)
-  useEffect(() => {
-    listeners.add(setData)
-    void ready.then(() => { if (listeners.has(setData)) setData(model) })
-    return () => { listeners.delete(setData) }
-  }, [])
-  return data
+export function useLibraryValue<K extends keyof Model>(key: K): Model[K] {
+  return useSyncExternalStore(subscribe, () => model[key])
 }
 
 let last = ''

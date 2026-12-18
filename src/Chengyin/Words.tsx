@@ -3,7 +3,7 @@ import { AppState, Text, processColor } from 'react-native'
 import { usePlayerMusicInfo } from '@/store/player/hook'
 import player from '@/store/player/state'
 import { useTheme } from '@/store/theme/hook'
-import { useLibrary } from './library'
+import { useLibraryValue } from './library'
 
 import { timedWords, type Word } from './logic'
 
@@ -66,7 +66,7 @@ const Highlight = ({ words }: { words: Word[] }) => {
 
 export default function Words({ time, text }: { time: number, text: string }) {
   const { lxlrc } = usePlayerMusicInfo()
-  const { motion } = useLibrary()
+  const motion = useLibraryValue('motion')
   const words = useMemo(() => motion && lxlrc ? timedWords(lxlrc, time, text) : [], [motion, lxlrc, time, text])
   return words.length ? <Highlight words={words} /> : <>{text}</>
 }

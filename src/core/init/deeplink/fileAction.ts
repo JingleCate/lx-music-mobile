@@ -1,13 +1,13 @@
 import { readMetadata } from '@/utils/localMediaMetadata'
-import { handleImportList } from '@/screens/Home/Views/Setting/settings/Backup/actions'
-import { handleImportLocalFile } from '@/screens/Home/Views/Setting/settings/Basic/UserApiEditModal/action'
+import { handleImportList } from '@/Chengyin/backupActions'
+import { handleImportLocalFile } from '@/Chengyin/sourceImport'
 import { type FileType } from '@/utils/fs'
 import { confirmDialog } from '@/utils/tools'
 import playerState from '@/store/player/state'
 import { addTempPlayList } from '@/core/player/tempPlayList'
 import { LIST_IDS } from '@/config/constant'
 import { playNext } from '@/core/player/player'
-import { buildLocalMusicInfo, buildLocalMusicInfoByFilePath } from '@/screens/Home/Views/Mylist/MyList/listAction'
+import { buildLocalMusicInfo, buildLocalMusicInfoByFilePath } from './localTrack'
 
 
 export const handleFileLXMCAction = async(file: FileType) => {

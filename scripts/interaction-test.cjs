@@ -12,6 +12,28 @@ function load(name, mocks) {
   })
   return result
 }
+async function libraryTest() {
+  const writes = []
+  const api = load('Chengyin/library',{
+    './usePlaying':{},'@/config/constant':{},'@/store/player/hook':{},'./logic':{},
+    react:{useSyncExternalStore:(_,read)=>read()},
+    '@react-native-async-storage/async-storage':{default:{
+      getItem:async()=>JSON.stringify({recent:[],pinned:[],order:[],motion:false}),
+      setItem:async(_,json)=>writes.push(JSON.parse(json)),
+    }},
+  })
+  api.change(()=>({accent:3}))
+  api.change(()=>({accent:3}))
+  api.change(()=>({recent:[{id:'x'}]}))
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(api.useLibraryValue('motion'),false)
+  assert.equal(api.useLibraryValue('accent'),3)
+  assert.equal(writes.length,2)
+  assert.equal(writes[1].recent[0].id,'x')
+  const local = load('core/init/deeplink/localTrack',{'@/utils/common':{formatPlayTime2:()=> '1:00'}})
+  assert.equal(local.buildLocalMusicInfoByFilePath({path:'/a.b.mp3',name:'a.b.mp3'}).name,'a.b')
+  assert.equal(local.buildLocalMusicInfo('/a.mp3',{name:'曲目',interval:60}).meta.filePath,'/a.mp3')
+}
 async function searchTest(kind) {
   const info = () => ({key:null, list:[], limit:30})
   const state = {listInfos:{all:info(),wy:info(),kw:info()}, sources:['wy','kw','all'], maxPages:{}}
@@ -114,6 +136,6 @@ async function seekTest() {
   await changed
   assert.equal(player.progress.nowPlayTime,2)
 }
-Promise.all([seekTest(),searchTest('music'),searchTest('songlist'),selectionTest()])
+Promise.all([libraryTest(),seekTest(),searchTest('music'),searchTest('songlist'),selectionTest()])
   .then(()=>console.log('Seek races, rollback, search offline, stale response, retry and queue ordering passed'))
   .catch(error=>{console.error(error);process.exitCode=1})
