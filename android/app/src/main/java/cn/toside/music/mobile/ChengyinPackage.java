@@ -45,7 +45,7 @@ public final class ChengyinPackage implements ReactPackage {
             }, null);
             edge = new RadialGradient(x,y,Math.min(x,y),
               new int[]{0x00000000,0x34000000,0x28ffffff,0x00ffffff,0x10000000,0x70ffffff,0x38000000},
-              new float[]{0f,.69f,.71f,.75f,.97f,.99f,1f},Shader.TileMode.CLAMP);
+              new float[]{0f,.61f,.63f,.66f,.97f,.99f,1f},Shader.TileMode.CLAMP);
           }
           @Override protected void onDraw(Canvas canvas) {
             float x=getWidth()/2f, y=getHeight()/2f, r=Math.min(x,y);
@@ -61,7 +61,7 @@ public final class ChengyinPackage implements ReactPackage {
             paint.setStrokeWidth(Math.max(0.6f,r/540f));
             for(int i=0;i<42;i++){
               paint.setColor(i%2==0 ? 0x22ffffff : 0x10000000);
-              canvas.drawCircle(x,y,r*(.72f+i*.0059f),paint);
+              canvas.drawCircle(x,y,r*(.64f+i*.0078f),paint);
             }
           }
         };

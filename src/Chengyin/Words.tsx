@@ -5,19 +5,18 @@ import player from '@/store/player/state'
 import { useTheme } from '@/store/theme/hook'
 import { useLibraryValue } from './library'
 
-import { timedWords, type Word } from './logic'
+import { characterTimes, type Word } from './logic'
 
 function wordColor(ms: number, start: number, end: number, muted: string, accent: string) {
   const from = processColor(muted)
   const to = processColor(accent)
   if (typeof from !== 'number' || typeof to !== 'number') return accent
-  const fraction = 0.65 + 0.35 * Math.min(1, (ms - start) / Math.max(1, (end - start) * 0.7))
+  const fraction = 0.16 + 0.84 * Math.min(1, (ms - start) / Math.max(1, (end - start) * 0.85))
   const channel = (shift: number) => Math.round(((from >>> shift) & 255) * (1 - fraction) + ((to >>> shift) & 255) * fraction)
   return 'rgba(' + [channel(16), channel(8), channel(0), channel(24) / 255].join(',') + ')'
 }
 
 const Highlight = ({ words, motion }: { words: Word[], motion: boolean }) => {
-  const theme = useTheme()
   const [ms, update] = useState(player.progress.nowPlayTime * 1000)
   useEffect(() => {
     let base = player.progress.nowPlayTime * 1000
@@ -38,7 +37,7 @@ const Highlight = ({ words, motion }: { words: Word[], motion: boolean }) => {
         clock = setInterval(() => {
           const elapsed = Math.max(0, Math.min(1200, Date.now() - stamp))
           update(base + elapsed * player.playRate)
-        }, 60)
+        }, motion ? 32 : 80)
       }
     }
     const listener = AppState.addEventListener('change', state => {
@@ -54,20 +53,29 @@ const Highlight = ({ words, motion }: { words: Word[], motion: boolean }) => {
       global.state_event.off('playProgressChanged', sync)
       global.state_event.off('playStateChanged', sync)
     }
-  }, [])
-  const accent = theme['c-font']
-  const muted = theme['c-font-label']
-  return <>{words.map((word, index) => (
-    <Text key={index} style={{
-      fontWeight: ms >= word.at ? '800' : '400',
-      color: ms < word.at ? muted : !motion || ms >= word.end ? accent : wordColor(ms, word.at, word.end, muted, accent),
-    }}>{word.text}</Text>
-  ))}</>
+  }, [motion])
+  return <WordPaint words={words} motion={motion} ms={ms}/>
 }
 
-export default function Words({ time, text }: { time: number, text: string }) {
+export function WordPaint({words,motion,ms}:{words:Word[],motion:boolean,ms:number}) {
+  const theme=useTheme()
+  const accent = theme['c-primary']
+  const ink = theme['c-font']
+  const index=words.findIndex(w=>ms<w.end)
+  const cursor=index<0?words.length:index
+  const current=words[cursor]
+  const active=current && ms>=current.at
+  return <>
+    <Text style={{fontWeight:'800',color:accent}}>{words.slice(0,cursor).map(w=>w.text).join('')}</Text>
+    {active && <Text style={{fontWeight:'800',color:motion?wordColor(ms,current.at,current.end,ink,accent):accent}}>{current.text}</Text>}
+    <Text style={{fontWeight:'800',color:ink}}>{words.slice(cursor+(active?1:0)).map(w=>w.text).join('')}</Text>
+  </>
+}
+
+export default function Words({ time, text, next }: { time:number,text:string,next?:number }) {
   const { lxlrc } = usePlayerMusicInfo()
   const motion = useLibraryValue('motion')
-  const words = useMemo(() => lxlrc ? timedWords(lxlrc, time, text) : [], [lxlrc, time, text])
-  return words.length ? <Highlight words={words} motion={motion} /> : <>{text}</>
+  const end = next ?? player.progress.maxPlayTime * 1000
+  const words = useMemo(()=>characterTimes(lxlrc??'',time,text,end),[lxlrc,time,text,end])
+  return <Highlight words={words} motion={motion}/>
 }

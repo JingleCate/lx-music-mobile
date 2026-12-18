@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { validateLists } from '../src/Chengyin/backup.ts'
-import { reorder, bookmarkMatches, queueLayout, progressAt, lyricIndex, accentColor, rank, sleepLabel, timedWords } from '../src/Chengyin/logic.ts'
+import { reorder, bookmarkMatches, queueLayout, progressAt, lyricIndex, accentColor, rank, sleepLabel, characterTimes, timedWords } from '../src/Chengyin/logic.ts'
 const timeline = Array.from({length:1000}, (_, i) => ({time:Math.floor(i/2)*100}))
 for (let ms = -1; ms <= 50100; ms += 17) {
   assert.equal(lyricIndex(timeline,ms), timeline.findLastIndex(line=>line.time<=ms))
@@ -58,3 +58,31 @@ assert.deepEqual(reorder(original,3,1),['a','d','b','c'])
 assert.deepEqual(reorder(original,1,1),original)
 assert.deepEqual(reorder(original,2,-1),original)
 assert.deepEqual(original,['a','b','c','d'])
+
+import { catalog, due, lifetime } from '../src/Chengyin/catalog.ts'
+const clock = Date.now
+try {
+  let now = 1700000000000
+  Date.now = () => now
+  const requests = []
+  const read = async fresh => { requests.push(fresh); return 'ok' }
+  const id = 'list:wy:42'
+  await Promise.all([catalog(id,false,read),catalog(id,false,read)])
+  now += lifetime - 1
+  assert.equal(due(id),1)
+  await catalog(id,false,read)
+  now++
+  await catalog(id,false,read)
+  await catalog(id,true,read)
+  await catalog('list:kg:42',false,read)
+  assert.deepEqual(requests,[true,false,true,true,true])
+  await assert.rejects(catalog('failure',false,async()=>{throw Error('offline')}))
+  assert.equal(due('failure'),0)
+  assert.equal(await catalog('failure',false,read),'ok')
+  console.log('Catalog TTL, concurrent loads, manual refresh, platform isolation and retries passed')
+} finally { Date.now = clock }
+
+assert.deepEqual(characterTimes('[00:01.00]<0,600>甲乙<900,200>丙',1000,'甲乙丙').map(w=>[w.at,w.end]),[[1000,1300],[1300,1600],[1900,2100]])
+assert.deepEqual(characterTimes('',1000,'甲乙',2000).map(w=>w.at),[1000,1500])
+assert.equal(characterTimes('',500,'甲',500)[0].end>500,true)
+console.log('Per-character timing, rests and line-only estimates passed')

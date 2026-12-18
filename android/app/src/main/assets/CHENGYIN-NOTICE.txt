@@ -1,5 +1,5 @@
-Chengyin v0.3.0-beta.6 is an unofficial modified build of LX Music Mobile by lyswhut and contributors.
-Source: https://github.com/JingleCate/lx-music-mobile/tree/v0.3.0-beta.6
+Chengyin v0.3.0 is an unofficial modified build of LX Music Mobile by lyswhut and contributors.
+Source: https://github.com/JingleCate/lx-music-mobile/tree/v0.3.0
 Upstream: https://github.com/lyswhut/lx-music-mobile
 Changes: Android identity, player, lyrics, navigation, search, settings, library and release workflow.
 See README.md for upstream terms.

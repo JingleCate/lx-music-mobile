@@ -2,7 +2,8 @@ import { SettingTitle } from './Controls'
 import { Button } from './gluestack'
 import { SettingRows, Toggle } from './ui'
 import { View } from 'react-native'
-import Text from '@/components/common/Text'
+import Glyph from './Glyph'
+import { Label } from './Controls'
 import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
 import { updateSetting } from '@/core/common'
@@ -26,9 +27,9 @@ export default function Appearance() {
       <View style={{ flexDirection: 'row', gap: 10, paddingVertical:16 }}>
         {['浅色', '深色', '跟随系统'].map((name, i) => (
           <Button key={name} accessibilityRole="radio" accessibilityState={{ checked: mode === i }}
-            style={{ flex: 1, alignItems: 'center' }} onPress={() => { select(i) }}>
+            style={{ flex: 1, alignItems: 'center',gap:8 }} onPress={() => { select(i) }}>
             <View style={{ width: '100%', borderRadius: 12, borderWidth: 2, overflow: 'hidden', flexDirection: 'row',
-              borderColor: mode === i ? theme['c-primary'] : theme['c-border-background'] }}>
+              borderColor: mode === i ? theme['c-primary'] : theme.isDark?'#3a3a40':'#e8e9ed' }}>
               {(i === 2 ? [0, 1] : [i]).map(dark => (
                 <View key={dark} style={{ flex: 1, padding: 8, backgroundColor: dark ? '#101012' : '#f7f7f8' }}>
                   <View style={{ height: 5, width: '60%', backgroundColor: theme['c-primary'], borderRadius: 4 }} />
@@ -36,20 +37,20 @@ export default function Appearance() {
                 </View>
               ))}
             </View>
-            <Text size={13} style={{ marginTop: 6 }}>{name}</Text>
+            <Label size={13} bold={mode===i} active={mode===i}>{name}</Label>
           </Button>
         ))}
       </View>
       <View style={{paddingVertical:10}}>
-      <Text style={{ marginBottom: 6 }}>主题色</Text>
+      <Label size={14}>主题色</Label>
       <View style={{ flexDirection: 'row' }}>
         {palette.map(([name, light, dark], i) => {
           const selected = (prefs.accent ?? 0) === i
           return (
             <Button key={name} accessibilityLabel={name} accessibilityRole="radio" accessibilityState={{ checked: selected }}
               onPress={() => { change(() => ({ accent: i })) }} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.isDark ? dark : light }}>
-                {selected ? <Text color={theme.isDark ? '#101012' : '#fff'}>✓</Text> : null}
+              <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.isDark ? dark : light }}>
+                {selected ? <Glyph name="check" size={17} color={theme.isDark ? '#101012' : '#fff'}/> : null}
               </View>
             </Button>
           )

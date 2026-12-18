@@ -94,3 +94,17 @@ export function reorder<T>(items:readonly T[], from:number, to:number) {
   }
   return result
 }
+
+// Split multi-character timing tags without taking time from gaps between them.
+export function characterTimes(raw:string,start:number,text:string,next?:number) {
+  const timed=raw ? timedWords(raw,start,text) : []
+  const end=next && next>start ? next : start+Math.max(1600,Math.min(6000,Array.from(text).length*280))
+  const spans=timed.length ? timed : [{at:start,end,text}]
+  const units:Word[]=[]
+  for(const span of spans){
+    const chars=Array.from(span.text)
+    const duration=(span.end-span.at)/chars.length
+    chars.forEach((char,i)=>units.push({text:char,at:span.at+i*duration,end:span.at+(i+1)*duration}))
+  }
+  return units
+}

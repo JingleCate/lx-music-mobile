@@ -1,4 +1,25 @@
-# 澄音 v0.3.0 开发计划
+# 澄音开发与验收
+
+[正式版变更](./CHANGELOG.md) · [使用指南](./TODO.md)
+
+## 本地开发
+
+使用 Node.js 22、JDK 17 和 Android SDK 36。在 chengyin 分支的仓库根目录执行以下命令。
+
+```sh
+npm ci --legacy-peer-deps
+node node_modules/typescript/lib/tsc.js --noEmit
+node --experimental-strip-types scripts/chengyin-test.mjs
+node scripts/backup-test.cjs
+node scripts/source-test.cjs
+node scripts/player-test.cjs
+node scripts/interaction-test.cjs
+node scripts/ui-test.cjs
+```
+
+正式发布由 [Android 工作流](./.github/workflows/chengyin-check.yml) 核验签名、包名、架构和版本。
+
+## 历史开发计划
 
 基线为 v0.2.0-beta.3。按下表顺序交付，每项以验收证据为准。保留现有播放引擎、数据格式与原生服务，分批替换调用入口。
 
@@ -132,3 +153,10 @@ maestro test .maestro/smoke.yaml
 - 播放页跟随拖动收回底栏，迷你播放器与导航合并。歌单与音乐库布局、队列排序、暂停歌词定位和 Material Symbols Rounded 图标已合并。
 - 统一设置分隔与导入确认，更新同步备份及诊断面板。关于页可选择正式版或预览版，选择保存在本机，仅手动检查更新。
 - 待验收：覆盖升级、字体与进度环、横竖屏收起和回弹、暂停时连续点选歌词、拖动队列后切歌、更新通道与联网提示。
+
+## 0.3.0 正式版 · 2026-12-19
+
+- 统一 Lucide 图标，调整设置、歌曲菜单、播放诊断及半透明底栏。更新应用图标、唱臂和封面光影。
+- 加入正反向页面过渡、按压回弹、弹窗及抽屉动效。当前歌词放大加粗，优先使用逐字时间，普通行歌词按时长估算。
+- 统一平台偏好，前台音乐库支持 15 分钟刷新和下拉刷新。
+- 发布目标为长期签名 ARM64 正式版。后续实机复核覆盖升级、不同字体缩放、歌词同步、系统返回与减少动效。

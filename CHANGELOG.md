@@ -1,4 +1,17 @@
-# lx-music-mobile change log
+# 澄音更新记录
+
+## [0.3.0](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.3.0) · Android ARM64
+
+- 采用橙子耳机图标、Lucide 图标与四栏导航。
+- 重做唱片机、迷你播放器、歌词和歌曲菜单，支持手势收起、逐字着色及减少动效。
+- 搜索和音乐库共用平台偏好，支持歌单与榜单缓存、定时刷新和手动刷新。
+- 支持队列拖动、歌单备份、播放诊断和更新通道选择。
+
+[澄音历史发行版](https://github.com/JingleCate/lx-music-mobile/releases)
+
+---
+
+## 上游历史记录
 
 All notable changes to this project will be documented in this file.
 

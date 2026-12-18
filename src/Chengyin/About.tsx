@@ -1,3 +1,4 @@
+import Brand from './Brand'
 import { change, useLibraryValue } from './library'
 import { useEffect, useRef, useState } from 'react'
 import { View, Text } from 'react-native'
@@ -11,7 +12,7 @@ import Glyph from './Glyph'
 import { version, releases } from './version'
 import { useNotice } from './notice'
 import { checkUpdates, compareVersions, type Release } from './updates'
-import { surfaceColor } from './design'
+import { neutral, panel, surfaceColor } from './design'
 
 export default function About(){
   const t=useTheme()
@@ -27,6 +28,7 @@ export default function About(){
     change(()=>({updateChannel:next}))
   }
   const [list,set]=useState<Release[]>([])
+  const [notes,setNotes]=useState('')
   const [busy,wait]=useState(false)
   const [status,report]=useState('')
   const [expanded,expand]=useState('')
@@ -43,9 +45,10 @@ export default function About(){
       const result=await checkUpdates(controller.signal,channel)
       if(active.current!==controller) return
       set(result)
+      const installed=result.find(r=>compareVersions(r.tag_name,version)===0)
+      if(installed?.body?.trim()) setNotes(installed.body.trim())
       const newer=compareVersions(result[0].tag_name,version)>0
       report(newer?'发现新版本 '+result[0].tag_name:'当前通道没有更新版本')
-      if(newer) expand('更新记录')
     }catch(error){
       if(active.current!==controller) return
       set([])
@@ -55,7 +58,7 @@ export default function About(){
       if(active.current===controller){active.current=null;wait(false)}
     }
   }
-  const card={backgroundColor:surfaceColor(t.isDark),borderRadius:20,paddingHorizontal:16,marginBottom:18}
+  const card={...panel(t.isDark),paddingHorizontal:16,marginBottom:18}
   const newer=list.length>0 && compareVersions(list[0].tag_name,version)>0
   const section=(title:string,icon:string,body:string)=><View>
     <Button accessibilityState={{expanded:expanded===title}} style={[row,{minHeight:56,justifyContent:'space-between'}]} onPress={()=>expand(expanded===title?'':title)}>
@@ -64,18 +67,26 @@ export default function About(){
     {expanded===title&&<Text selectable style={{color:t['c-font'],fontSize:14,lineHeight:23,paddingBottom:16}}>{body}</Text>}
   </View>
   return <>
-    <View style={[card,{alignItems:'center',gap:10,paddingVertical:20}]}>
-      <View style={{backgroundColor:t['c-primary-alpha-800'],padding:16,borderRadius:24}}><Glyph name="music" filled color={t['c-primary-font-active']} size={40}/></View>
-      <Label size={25} bold>澄音</Label>
-      <Label muted size={13}>{version} · {version.includes('-')?'测试版':'正式版'} · ARM64</Label>
-      <View style={[row,{backgroundColor:t['c-content-background'],borderRadius:16,padding:4,alignSelf:'stretch'}]}>
+    <View style={[card,{gap:14,paddingVertical:18}]}>
+      <View style={[row,{gap:14}]}>
+        <View style={{backgroundColor:'#fff',borderRadius:18}}><Brand/></View>
+        <View style={{flex:1,gap:3}}>
+          <Label size={22} bold>澄音</Label>
+          <Label muted size={13}>{version} · ARM64</Label>
+        </View>
+      </View>
+      <View style={{gap:8}}>
+      <Label muted size={13}>更新通道</Label>
+      <View style={[row,{backgroundColor:neutral(t.isDark),borderRadius:14,padding:4}]}>
+
         {(['stable','preview'] as const).map(id=><Button key={id} accessibilityRole="radio" accessibilityState={{checked:channel===id}} onPress={()=>choose(id)}
-          style={({pressed})=>[row,{gap:6,flex:1,justifyContent:'center',minHeight:44,borderRadius:13,opacity:pressed?0.7:1,backgroundColor:channel===id?t['c-primary-alpha-800']:'transparent'}]}>
+          style={({pressed})=>[row,{gap:6,flex:1,justifyContent:'center',minHeight:40,borderRadius:11,opacity:pressed?0.7:1,backgroundColor:channel===id?surfaceColor(t.isDark):'transparent'}]}>
           {channel===id&&<Glyph name="check" color={t['c-primary-font-active']} size={18}/>}
           <Label active={channel===id} bold={channel===id}>{id==='stable'?'正式版':'预览版'}</Label>
         </Button>)}
       </View>
       <Label muted size={12} lines={2}>{channel==='stable'?'仅检查正式版，不会降级当前版本。':'同时检查正式版、测试版和候选版。'}</Label>
+      </View>
       {!!status&&<Label active={!!list.length} lines={2}>{status}</Label>}
       <View style={[row,{gap:8}]}>
         <DialogButton primary={!newer} busy={busy} label={busy?'检查中':status?'重新检查':'检查更新'} icon="refresh-cw" press={()=>{void check()}}/>
@@ -83,12 +94,12 @@ export default function About(){
       </View>
     </View>
     <View style={card}><SettingRows>
-      {section('更新记录','clock',list.length?list.slice(0,3).map(r=>r.tag_name+'  '+r.published_at.slice(0,10)+'\n'+(r.body?.trim()||'暂无说明')).join('\n\n'):'本次界面调整\n· 音乐库与歌单详情改版\n· 队列拖动排序、迷你播放器歌词\n· 更新图标、设置与弹窗\n\n点击检查更新可读取最近三个发布版本的说明。')}
+      {section('更新记录','later',version+'\n'+(notes||'· 更新应用图标、唱片机和迷你播放器\n· 当前歌词放大加粗，主题色逐字着色\n· 优化换页、卡片、弹窗和返回动效\n· 搜索与音乐库共用平台，支持定时和手动刷新'))}
       {section('应用信息','information-circle-outline','包名  app.chengyin.mobile\n当前版本  '+version+'\n适用架构  ARM64\n基于 LX Music Mobile 的独立 Android 分支。')}
       {section('隐私与数据','server-outline','检查更新会访问 GitHub。同步使用你设置的服务器。音源脚本启用后可访问网络，请只导入可信脚本。卸载前请将歌单导出到应用外。')}
-      {section('开源许可与使用说明','book-open','基于 lyswhut 与贡献者的 LX Music Mobile 修改，遵循 Apache License 2.0。图标采用 Google Material Symbols Rounded 字体子集。应用不附带音乐或音源脚本。')}
+      {section('开源许可与使用说明','book-open','基于 lyswhut 与贡献者的 LX Music Mobile 修改，遵循 Apache License 2.0。界面图标使用 Lucide（ISC / MIT 许可）。应用不附带音乐或音源脚本。')}
     </SettingRows></View>
-    <View style={[row,{gap:10}]}>
+    <View style={[row,{gap:10,paddingHorizontal:12}]}>
       <DialogButton icon="copy" label="复制版本" press={()=>{Clipboard.setString('澄音 '+version+' ARM64');toast('已复制版本信息')}}/>
       <DialogButton icon="link" label="项目主页" press={()=>{void openUrl('https://github.com/JingleCate/lx-music-mobile')}}/>
     </View>

@@ -177,16 +177,15 @@ export default function Queue({close}:{close:()=>void}) {
           const song = 'progress' in item ? item.metadata.musicInfo : item
           return <View>
             {items.length > 0 && index === items.length && <View style={{height:44,justifyContent:"center"}}><Label muted>当前列表 · {songs.length}</Label></View>}
-            <Animated.View style={[inline,{transform:[{translateY:displacement(index)}],height:64,backgroundColor:index===drag.current?.from?theme['c-primary-alpha-800']:'transparent'}]}>{handle(index)}<SongRow item={song} queue playing={playing} active={current.id === song.id}
+            <Animated.View style={[inline,{transform:[{translateY:displacement(index)}],height:64,backgroundColor:index===drag.current?.from?theme['c-primary-alpha-800']:'transparent'}]}><SongRow item={song} queue playing={playing} active={current.id === song.id}
               onPlay={() => { if (playerListId) void playSelection(playerListId, item.id) }} />
-            {current.id!==song.id && <Action title="移出队列" icon="remove-circle-outline" size={18} press={()=>{void revise(item.id)}}/>}</Animated.View>
+            {current.id!==song.id && <Action title="移出队列" icon="remove-circle-outline" size={18} press={()=>{void revise(item.id)}}/>}{handle(index)}</Animated.View>
           </View>
         }
         const item = row.item
         const song = 'progress' in item.musicInfo ? item.musicInfo.metadata.musicInfo : item.musicInfo
         return (
           <Animated.View style={{ transform:[{translateY:displacement(index)}], flexDirection: 'row', alignItems: 'center', backgroundColor:index===drag.current?.from?theme['c-primary-alpha-800']:'transparent', height:74, paddingVertical: 5 }}>
-            {handle(index)}
             <View style={{flex:1}}><SongRow item={song} queue /></View>
             {index > 0 ? button('置顶', () => {
               moveTempToFront(item)
@@ -195,6 +194,7 @@ export default function Queue({close}:{close:()=>void}) {
               const current = player.tempPlayList.indexOf(item)
               if (current >= 0) removeTempPlayList(current)
             })}
+            {handle(index)}
           </Animated.View>
         )
       }} />

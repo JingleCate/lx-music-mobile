@@ -1,53 +1,62 @@
-// Google Material Symbols Rounded, 24 optical size, weight 450. See assets/MaterialSymbols-LICENSE.txt.
-export const symbols: Record<string, number> = {
-  'home': 0xe9b2, // home
-  'book-open': 0xe030, // library_music
-  'sliders': 0xe429, // tune
-  'search': 0xef7a, // search
-  'clock': 0xe425, // timer
-  'music': 0xe405, // music_note
-  'activity': 0xf190, // monitoring
-  'x': 0xe5cd, // close
-  'chevron-left': 0xe5c4, // arrow_back
-  'chevron-right': 0xe5cc, // chevron_right
-  'chevron-down': 0xe313, // keyboard_arrow_down
-  'refresh-cw': 0xe5d5, // refresh
-  'heart': 0xe87e, // favorite
-  'skip-back': 0xe045, // skip_previous
-  'skip-forward': 0xe044, // skip_next
-  'folder-plus': 0xe2cc, // create_new_folder
-  'trash-2': 0xe92e, // delete
-  'check': 0xe668, // check
-  'volume-2': 0xe050, // volume_up
-  'plus': 0xe145, // add
-  'more': 0xe5d3, // more_horiz
-  'later': 0xefd6, // schedule
-  'playlist': 0xe03b, // playlist_add
-  'link': 0xe250, // link
-  'list': 0xe03d, // queue_music
-  'play': 0xe037, // play_arrow
-  'pause': 0xe034, // pause
-  'repeat': 0xe040, // repeat
-  'repeat-one': 0xe041, // repeat_one
-  'shuffle': 0xe043, // shuffle
-  'pulse-outline': 0xe71c, // animation
-  'color-palette-outline': 0xe40a, // palette
-  'cloud-offline-outline': 0xe2c1, // cloud_off
-  'grid-outline': 0xe9b0, // grid_view
-  'information-circle-outline': 0xe88e, // info
-  'sync-outline': 0xe627, // sync
-  'download-outline': 0xf090, // download
-  'share-outline': 0xe80d, // share
-  'save-outline': 0xe161, // save
-  'radio-outline': 0xe03e, // radio
-  'text-outline': 0xe262, // text_fields
-  'reorder-three-outline': 0xe25d, // drag_handle
-  'language-outline': 0xe8e2, // translate
-  'server-outline': 0xe1db, // storage
-  'locate-outline': 0xe55c, // my_location
-  'remove-circle-outline': 0xf08f, // remove_circle
-  'edit': 0xf097, // edit
-  'copy': 0xe14d, // content_copy
-  'warning': 0xf083, // warning
-  'folder': 0xe2c7, // folder
+import { type LucideIcon, Disc3, AudioLines, History, HardDrive, Captions, TextCursorInput, CloudUpload, AlignCenter, House, LibraryBig, SlidersHorizontal, Search, Timer, Music2, Activity, X, ChevronLeft, ChevronRight, ChevronDown, RefreshCw, Heart, SkipBack, SkipForward, FolderPlus, Trash2, Check, Volume2, Plus, Ellipsis, Clock3, ListPlus, Link2, ListMusic, Play, Pause, Repeat, Repeat1, Shuffle, Waves, Palette, CloudOff, LayoutGrid, Info, RefreshCcw, Download, Share2, Save, Radio, Type, GripVertical, Languages, Server, Locate, CircleMinus, Pencil, Copy, TriangleAlert, Folder } from 'lucide-react-native'
+
+export const symbols: Record<string, LucideIcon> = {
+  'platform': Disc3,
+  'quality': AudioLines,
+  'history': History,
+  'storage': HardDrive,
+  'captions': Captions,
+  'font-size': TextCursorInput,
+  'backup': CloudUpload,
+  'align': AlignCenter,
+  'home': House,
+  'book-open': LibraryBig,
+  'sliders': SlidersHorizontal,
+  'search': Search,
+  'clock': Timer,
+  'music': Music2,
+  'activity': Activity,
+  'x': X,
+  'chevron-left': ChevronLeft,
+  'chevron-right': ChevronRight,
+  'chevron-down': ChevronDown,
+  'refresh-cw': RefreshCw,
+  'heart': Heart,
+  'skip-back': SkipBack,
+  'skip-forward': SkipForward,
+  'folder-plus': FolderPlus,
+  'trash-2': Trash2,
+  'check': Check,
+  'volume-2': Volume2,
+  'plus': Plus,
+  'more': Ellipsis,
+  'later': Clock3,
+  'playlist': ListPlus,
+  'link': Link2,
+  'list': ListMusic,
+  'play': Play,
+  'pause': Pause,
+  'repeat': Repeat,
+  'repeat-one': Repeat1,
+  'shuffle': Shuffle,
+  'pulse-outline': Waves,
+  'color-palette-outline': Palette,
+  'cloud-offline-outline': CloudOff,
+  'grid-outline': LayoutGrid,
+  'information-circle-outline': Info,
+  'sync-outline': RefreshCcw,
+  'download-outline': Download,
+  'share-outline': Share2,
+  'save-outline': Save,
+  'radio-outline': Radio,
+  'text-outline': Type,
+  'reorder-three-outline': GripVertical,
+  'language-outline': Languages,
+  'server-outline': Server,
+  'locate-outline': Locate,
+  'remove-circle-outline': CircleMinus,
+  'edit': Pencil,
+  'copy': Copy,
+  'warning': TriangleAlert,
+  'folder': Folder,
 }

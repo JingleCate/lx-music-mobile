@@ -1,3 +1,7 @@
+import { Pulse } from './Motion'
+import Entrance from './Entrance'
+import Tonearm from './Tonearm'
+import { Flow, Reflection } from './Surface'
 import { MiniContent, miniHeight } from './BottomBar'
 import { lyricIndex } from './logic'
 import { usePlaying } from './usePlaying'
@@ -41,8 +45,8 @@ export default function Player({ componentId, dock, dismiss }: { componentId:str
       const tag = findNodeHandle(artwork.current)
       if (tag) void NativeModules.ChengyinArtwork.sample(tag).then((value: string | null) => {
         if (live) setColor(value)
-      }).catch(() => {})
-    }, 360)
+      }).catch(() => { if (live) setColor(null) })
+    }, 300)
     return () => { live = false; clearTimeout(timer) }
   }, [tint, song.pic, loaded])
   const lastColor = useRef<string|null>(null)
@@ -82,10 +86,13 @@ export default function Player({ componentId, dock, dismiss }: { componentId:str
     return () => sub.remove()
   }, [])
   const arm = useRef(new Animated.Value(playing ? 1 : 0)).current
+  const trackId = useRef(song.id)
   const swipe = useRef(new Animated.Value(0)).current
   useEffect(() => {
     const move = (toValue:number,duration:number)=>Animated.timing(arm,{toValue,duration:motion?duration:0,easing:Easing.inOut(Easing.cubic),useNativeDriver:true})
-    const movement = playing ? Animated.sequence([move(0,150),move(1,450)]) : move(0,280)
+    const changed=trackId.current!==song.id
+    trackId.current=song.id
+    const movement = !playing ? move(0,310) : changed ? Animated.sequence([move(0,210),move(1,460)]) : move(1,390)
     movement.start()
     return () => movement.stop()
   }, [arm, motion, playing, song.id])
@@ -131,50 +138,39 @@ export default function Player({ componentId, dock, dismiss }: { componentId:str
     {tint && previous && <Animated.View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,left:0,right:0,backgroundColor:previous,opacity:glow.interpolate({inputRange:[0,1],outputRange:[t.isDark?0.2:0.25,0]})}}/>}
     <Animated.View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,left:0,right:0,opacity:glow}}>
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: color || t['c-primary'], opacity: t.isDark ? 0.14 : 0.17 }} />
-      {Array.from({length: 6}, (_, i) => {
-        const radius = width * (0.32 + i * 0.1)
-        return <View key={i} style={{ position:'absolute', left:width/2-radius, top: top+size*0.58-radius, width:radius*2, height:radius*2, borderRadius:radius, backgroundColor:color || t['c-primary'], opacity:0.025 }} />
-      })}
+      <Flow color={color || t['c-primary']} running={playing && foreground && motion}/>
     </Animated.View>
-    <View pointerEvents="none" style={{ position: 'absolute', top: -width * 0.48, left: -width * 0.35, width: width * 1.32, height: width * 1.32, borderRadius: width, backgroundColor: color || t['c-primary'], opacity: 0.055 }} />
+    {tint && !!song.pic && <View pointerEvents="none" style={{position:'absolute',opacity:0,left:0,top:top}}>
+      <View key={song.pic ?? song.id} ref={artwork} collapsable={false}><Art size={48} url={song.pic} onReady={onArtworkReady}/></View>
+    </View>}
     <View {...handlers} style={[between, { paddingHorizontal: 12 }]}>
       <View style={{width:88,alignItems:'flex-start'}}><Action icon="chevron-down" title="返回" press={close} /></View>
-      <View accessible accessibilityLabel={page ? '歌词' : '封面'} style={{ width: 29, height: 5, borderRadius: 3, backgroundColor: t['c-border-background'] }}>
-        <Animated.View style={{ width: 15, height: 5, borderRadius: 3, backgroundColor: t['c-font'], opacity: 0.72, transform: [{ translateX: motion ? Animated.multiply(swipe, 14) : page * 14 }] }} />
+      <View accessible accessibilityLabel={page ? '歌词' : '封面'} style={[row,{gap:6}]}>
+        {[0,1].map(i=><Animated.View key={i} style={{height:4,borderRadius:3,backgroundColor:t['c-font'],
+          width:motion?swipe.interpolate({inputRange:[0,1],outputRange:i?[6,18]:[18,6]}):page===i?18:6,
+          opacity:page===i?0.78:0.24}}/>)}
       </View><View style={row}><Sleep compact /><Debug compact /></View>
     </View>
     <View style={{ flex: 1, flexDirection: landscape ? 'row' : 'column', alignItems: 'stretch' }}>
-    <PagerView onPageScroll={e => swipe.setValue(e.nativeEvent.position + e.nativeEvent.offset)} onPageSelected={e => setPage(e.nativeEvent.position)} style={{ flex: 1, minHeight: size + 12 }}>
-      <View {...handlers} key="cover" collapsable={false} style={{ justifyContent: 'center', alignItems: 'center' }}><View style={{ width: size, height: size * 0.94, borderRadius: size * 0.1, backgroundColor: t.isDark ? '#27272a' : '#fafafa', alignItems: 'center', justifyContent: 'center', elevation: 8 }}>
-          <View style={{ width: size * 0.79, height: size * 0.79, borderRadius: size, backgroundColor: color || t['c-primary-alpha-800'], borderWidth: 2, borderColor: '#0001', alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{position:'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius:size, backgroundColor: t.isDark ? '#11182766' : '#ffffff66', borderColor:'#ffffff55', borderWidth: 3}} />
+    <PagerView onPageScroll={e => swipe.setValue(e.nativeEvent.position + e.nativeEvent.offset)} onPageSelected={e => setPage(e.nativeEvent.position)} style={{ flex: 1, minHeight: size + 26 }}>
+      <View {...handlers} key="cover" collapsable={false} style={{ paddingTop:size*0.055,justifyContent: 'center', alignItems: 'center' }}><View style={{ width: size, height: size * 0.94, borderRadius: size * 0.1, backgroundColor: t.isDark ? '#27272a' : '#fafafa', alignItems: 'center', justifyContent: 'center', borderWidth:1,borderColor:t.isDark?'#ffffff14':'#ffffffbd',shadowColor:color||t['c-font'],elevation:7 }}>
+          <View style={{ width: size * 0.81, height: size * 0.81, borderRadius: size, backgroundColor: color || t['c-primary-alpha-800'], overflow:'hidden',borderWidth:size*0.012,borderColor:t.isDark?'#38383d':'#ededee', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{position:'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius:size, backgroundColor: t.isDark ? '#24252ddd' : '#77767a99', borderColor:'#ffffff55', borderWidth: 3}} />
             <Grooves pointerEvents="none" style={{position:'absolute',width:'100%',height:'100%'}}/>
-            <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><View ref={artwork} collapsable={false} style={{ borderRadius: size, overflow: 'hidden' }}><Art onReady={onArtworkReady} size={size * 0.55} url={song.pic} /></View></Animated.View>
+            <Reflection/>
+            <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><View style={{ borderRadius:size,overflow:'hidden',borderColor:'#ffffff99',borderWidth:1.2 }}><Art size={size * 0.49} url={song.pic} /></View></Animated.View>
           </View>
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', top: size * 0.07, right: size * 0.068, width: 8, height: size * 0.52,
-            transform: [{ translateY: -size * 0.26 }, { rotate: arm.interpolate({ inputRange: [0,1], outputRange: ['-2deg','6deg'] }) }, { translateY: size * 0.26 }],
-            borderRadius: 4, backgroundColor: '#737780', elevation: 5 }}>
-            <View style={{ marginLeft: 1, width: 5, flex: 1, backgroundColor: '#cccfd4', borderLeftWidth: 2, borderColor: '#fff', borderRadius: 3 }} />
-            <View style={{ position: 'absolute', bottom: -size * 0.134, left: -size * 0.033, height: size * 0.15, width: 8,
-              transform: [{rotate:'28deg'}], backgroundColor: '#b2b6be', borderLeftWidth: 2, borderRightWidth: 2, borderLeftColor: '#fafafa', borderRightColor: '#747883', borderRadius: 4, elevation: 4 }}>
-              <View style={{ position: 'absolute', bottom: -4, left: -6, width: 16, height: 25, borderRadius: 6, borderBottomWidth: 4, borderBottomColor: '#858993', backgroundColor: '#eceef0', elevation: 5, alignItems: 'center' }}>
-                <View style={{ width: 5, height: 5, marginTop: 5, borderRadius: 3, backgroundColor: '#a1a1aa' }} />
-              </View>
-            </View>
-          </Animated.View>
-          <View pointerEvents="none" style={{position:'absolute', top:size*0.07-14, right:size*0.068-10, width:28, height:28, borderRadius:14, backgroundColor:'#d8dbe0', borderTopColor:'#ffffff', borderTopWidth:2, borderBottomWidth:3, borderBottomColor:'#a2a7b0', elevation:7, alignItems:'center',justifyContent:'center'}}>
-            <View style={{width:15,height:15,borderRadius:8,backgroundColor:'#fafafa',elevation:2}} />
-          </View>
+          <Tonearm size={size} arm={arm}/>
         </View></View>
       <View key="lyrics" collapsable={false} style={{ flex: 1, paddingHorizontal: 14 }}>
-        {song.lrc || song.lxlrc ? <Lyrics /> : <View style={{flex:1,alignItems:'center',justifyContent:'center'}}><Label muted>暂无歌词</Label></View>}
+        {song.lrc || song.lxlrc ? <Lyrics visible={page===1} /> : <View style={{flex:1,alignItems:'center',justifyContent:'center'}}><Label muted>暂无歌词</Label></View>}
       </View>
     </PagerView>
     <View style={{ flex: landscape ? 1 : undefined, justifyContent: 'center', paddingHorizontal: inset, gap: small ? 2 : 5 }}>
-      <View style={between}><View style={{ flex: 1, gap: 5 }}>
-        <Label size={small ? 22 : 26} bold>{song.name}</Label>
+      <View style={between}><Entrance key={song.id}><View style={{ gap: 5 }}>
+        <Label size={small ? 22 : 27} bold>{song.name}</Label>
         <Label muted size={13}>{[song.singer, song.album].filter(Boolean).join(' · ')}</Label>
-      </View><Action title={liked ? '取消喜欢' : '喜欢'} active={liked} icon="heart" press={liked ? uncollectMusic : collectMusic} /></View>
+      </View></Entrance><Action title={liked ? '取消喜欢' : '喜欢'} active={liked} icon="heart" press={liked ? uncollectMusic : collectMusic} /></View>
       <View style={{ minHeight: 32, justifyContent: 'center' }}>
         <Label muted size={14}>{seek === null && !playing && status ? status : page ? '' : lines[index]?.text}</Label>
       </View>
@@ -187,7 +183,7 @@ export default function Player({ componentId, dock, dismiss }: { componentId:str
       <View style={[between,{ marginBottom: small ? 4 : 14 }]}>
         <Action size={23} title="播放模式" icon={mode === 'random' ? 'shuffle' : 'repeat'} active={mode === 'singleLoop'} press={cycle} />
         <Action title="上一首" icon="skip-back" press={() => { void playPrev() }} />
-        <Pressable accessibilityRole="button" accessibilityLabel={playing ? '暂停' : '播放'} onPress={togglePlay} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.94 : 1 }], borderRadius: 32, borderWidth: 2, borderColor: t['c-font'], width: 62, height: 62, alignItems: 'center', justifyContent: 'center' })}><Glyph name={playing ? "pause" : "play"} color={t['c-font']} size={26} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={playing ? '暂停' : '播放'} onPress={togglePlay} style={({ pressed }) => ({ opacity:pressed?0.85:1, borderRadius: 32, backgroundColor:t['c-font'], width: 62, height: 62, alignItems: 'center', justifyContent: 'center' })}>{({pressed})=><Pulse pressed={pressed} depth={0.76}><Glyph name={playing ? "pause" : "play"} color={t['c-content-background']} size={25} /></Pulse>}</Pressable>
         <Action title="下一首" icon="skip-forward" press={() => { void playNext() }} />
         <QueueButton compact />
       </View>

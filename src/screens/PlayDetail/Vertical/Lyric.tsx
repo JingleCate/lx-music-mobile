@@ -3,17 +3,15 @@ import { toast } from '@/utils/tools'
 import Words from '@/Chengyin/Words'
 import { useLibraryValue } from '@/Chengyin/library'
 import { memo, useMemo, useEffect, useRef, useCallback } from 'react'
-import { Pressable, View, FlatList, type FlatListProps, type LayoutChangeEvent, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native'
+import { Animated, Easing, Text, Pressable, View, FlatList, type FlatListProps, type LayoutChangeEvent, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native'
 // import { useLayout } from '@/utils/hooks'
 import { type Line, useLrcPlay, useLrcSet } from '@/plugins/lyric'
 import { createStyle } from '@/utils/tools'
 // import { useComponentIds } from '@/store/common/hook'
 import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
-import { AnimatedColorText } from '@/components/common/Text'
 import { setSpText } from '@/utils/pixelRatio'
 import playerState from '@/store/player/state'
-import { scrollTo } from '@/utils/scroll'
 import PlayLine, { type PlayLineType } from '../components/PlayLine'
 // import { screenkeepAwake } from '@/utils/nativeModules/utils'
 // import { log } from '@/utils/log'
@@ -21,72 +19,31 @@ import PlayLine, { type PlayLineType } from '../components/PlayLine'
 
 type FlatListType = FlatListProps<Line>
 
-// const useLock = () => {
-//   const showCommentRef = useRef(false)
-
-
-//   useEffect(() => {
-//     let appstateListener = AppState.addEventListener('change', (state) => {
-//       switch (state) {
-//         case 'active':
-//           if (showLyricRef.current && !showCommentRef.current) screenkeepAwake()
-//           break
-//         case 'background':
-//           screenUnkeepAwake()
-//           break
-//       }
-//     })
-//     return () => {
-//       appstateListener.remove()
-//     }
-//   }, [])
-//   useEffect(() => {
-//     let listener: ReturnType<typeof onNavigationComponentDidDisappearEvent>
-//     showCommentRef.current = !!componentIds.comment
-//     if (showCommentRef.current) {
-//       if (showLyricRef.current) screenUnkeepAwake()
-//       listener = onNavigationComponentDidDisappearEvent(componentIds.comment as string, () => {
-//         if (showLyricRef.current && AppState.currentState == 'active') screenkeepAwake()
-//       })
-//     }
-
-//     const rm = global.state_event.on('componentIdsUpdated', (ids) => {
-
-//     })
-
-//     return () => {
-//       if (listener) listener.remove()
-//     }
-//   }, [])
-// }
-
 interface LineProps {
+  next?: number
+  visible:boolean
   jump: (time: number) => void
   line: Line
   lineNum: number
   activeLine: number
   onLayout: (lineNum: number, height: number, width: number) => void
 }
-const LrcLine = memo(({ line, lineNum, activeLine, onLayout, jump }: LineProps) => {
+const LrcLine = memo(({ line, lineNum, activeLine, onLayout, jump, next, visible }: LineProps) => {
   const theme = useTheme()
   const lrcFontSize = useSettingValue('playDetail.vertical.style.lrcFontSize')
   const textAlign = useSettingValue('playDetail.style.align')
   const size = lrcFontSize / 10
   const selected = activeLine === lineNum
-  const lineHeight = setSpText(size + 2) * 1.42
-
-  const colors = useMemo(() => {
-    const active = activeLine == lineNum
-    return active ? [
-      theme['c-font'],
-      theme['c-primary-font-active'],
-      1,
-    ] as const : [
-      theme['c-font'],
-      theme['c-font-label'],
-      Math.abs(activeLine-lineNum) <= 1 ? 0.56 : 0.38,
-    ] as const
-  }, [activeLine, lineNum, theme])
+  const motion=useLibraryValue('motion')
+  const large=setSpText(Math.round(size*1.15))
+  const emphasis=useRef(new Animated.Value(selected?1:0)).current
+  useEffect(()=>{
+    const toValue=selected?1:0
+    if(!motion || !visible){emphasis.setValue(toValue);return}
+    const animation=Animated.timing(emphasis,{toValue,duration:240,easing:Easing.out(Easing.cubic),useNativeDriver:true,isInteraction:false})
+    animation.start()
+    return ()=>animation.stop()
+  },[emphasis,selected,motion,visible])
 
   const handleLayout = ({ nativeEvent }: LayoutChangeEvent) => {
     onLayout(lineNum, nativeEvent.layout.height, nativeEvent.layout.width)
@@ -97,31 +54,29 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout, jump }: LineProps) 
   // https://stackoverflow.com/a/72822360
   return (
     <Pressable accessibilityRole="button" onPress={()=>jump(line.time / 1000)} style={styles.line} onLayout={handleLayout}>
-      <AnimatedColorText style={{
-        ...styles.lineText,
-        fontWeight: selected ? '800' : '400',
-        textAlign,
-        lineHeight,
-      }} textBreakStrategy="simple" color={colors[0]} opacity={colors[2]} size={selected ? size + 2 : size}>{activeLine === lineNum ? <Words text={line.text} time={line.time} /> : line.text}</AnimatedColorText>
-      {
-        line.extendedLyrics.map((lrc, index) => {
-          return (<AnimatedColorText style={{
-            ...styles.lineTranslationText,
-            textAlign,
-            lineHeight: lineHeight * 0.75,
-          }} textBreakStrategy="simple" key={index} color={colors[1]} opacity={colors[2]} size={size * 0.75}>{lrc}</AnimatedColorText>)
-        })
-      }
+      <Animated.View style={{
+        alignSelf:textAlign==='left'?'flex-start':textAlign==='right'?'flex-end':'center',
+        maxWidth:'100%', opacity:emphasis.interpolate({inputRange:[0,1],outputRange:[0.48,1]}),
+        transform:[{scale:emphasis.interpolate({inputRange:[0,1],outputRange:[setSpText(size)/large,1]})}],
+      }}>
+        <Text style={{fontSize:large,lineHeight:Math.ceil(large*1.42),textAlign,
+          fontWeight:selected?'800':'400',color:theme['c-font'],includeFontPadding:false}}
+          textBreakStrategy="simple">
+          {selected && visible ? <Words text={line.text} time={line.time} next={next}/> : line.text}
+        </Text>
+        {line.extendedLyrics.map((lrc,index)=><Text key={index} style={{textAlign,paddingTop:4,
+          color:theme['c-font'],opacity:0.76,fontSize:large*0.73,lineHeight:Math.ceil(large*1.05)}}>{lrc}</Text>)}
+      </Animated.View>
     </Pressable>
   )
 }, (prevProps, nextProps) => {
-  return prevProps.line === nextProps.line &&
-    Math.abs(prevProps.activeLine-nextProps.lineNum)>1 &&
-    Math.abs(nextProps.activeLine-nextProps.lineNum)>1
+  return prevProps.line===nextProps.line && prevProps.next===nextProps.next &&
+    prevProps.visible===nextProps.visible && prevProps.lineNum===nextProps.lineNum &&
+    (prevProps.activeLine===prevProps.lineNum)===(nextProps.activeLine===nextProps.lineNum)
 })
 const wait = async() => new Promise(resolve => setTimeout(resolve, 100))
 
-export default () => {
+export default function Lyrics({visible=true}:{visible?:boolean}) {
   const motion = useLibraryValue('motion')
   const animate = useRef(motion)
   animate.current = motion
@@ -132,29 +87,13 @@ export default () => {
   const isPauseScrollRef = useRef(true)
   const scrollTimoutRef = useRef<NodeJS.Timeout | null>(null)
   const delayScrollTimeout = useRef<NodeJS.Timeout | null>(null)
-  const lineRef = useRef({ line: 0, prevLine: 0 })
+  const lineRef = useRef({ line: -1, prevLine: -1 })
   const isFirstSetLrc = useRef(true)
   const scrollInfoRef = useRef<NativeSyntheticEvent<NativeScrollEvent>['nativeEvent'] | null>(null)
   const listLayoutInfoRef = useRef<{ spaceHeight: number, lineHeights: number[] }>({ spaceHeight: 0, lineHeights: [] })
-  const scrollCancelRef = useRef<(() => void) | null>(null)
   const isShowLyricProgressSetting = useSettingValue('playDetail.isShowLyricProgressSetting')
-  // useLock()
-  // const [imgUrl, setImgUrl] = useState(null)
-  // const theme = useGetter('common', 'theme')
-  // const { onLayout, ...layout } = useLayout()
-
-  // useEffect(() => {
-  //   const url = playMusicInfo ? playMusicInfo.musicInfo.img : null
-  //   if (imgUrl == url) return
-  //   setImgUrl(url)
-  // // eslint-disable-next-line react-hooks/exhaustive-deps
-  // }, [playMusicInfo])
-
-  // const imgWidth = useMemo(() => layout.width * 0.75, [layout.width])
   const handleScrollToActive = (index = lineRef.current.line) => {
     if (index < 0) return
-    scrollCancelRef.current?.()
-    scrollCancelRef.current = null
     if (flatListRef.current) {
       const { spaceHeight, lineHeights } = listLayoutInfoRef.current
       let offset = spaceHeight + lineHeights[index] / 2
@@ -164,8 +103,9 @@ export default () => {
       }
       if (animate.current && scrollInfoRef.current && sequential && Number.isFinite(offset)) {
         try {
-          scrollCancelRef.current = scrollTo(flatListRef.current, scrollInfoRef.current, offset - scrollInfoRef.current.layoutMeasurement.height * 0.42, 420, () => {
-            scrollCancelRef.current = null
+          flatListRef.current.scrollToOffset({
+            offset:Math.max(0,offset-scrollInfoRef.current.layoutMeasurement.height*0.42),
+            animated:true,
           })
         } catch {}
       } else {
@@ -197,10 +137,6 @@ export default () => {
       clearTimeout(scrollTimoutRef.current)
       scrollTimoutRef.current = null
     }
-    if (scrollCancelRef.current) {
-      scrollCancelRef.current()
-      scrollCancelRef.current = null
-    }
   }
 
   const onScrollEndDrag = () => {
@@ -218,7 +154,6 @@ export default () => {
 
   useEffect(() => {
     return () => {
-      scrollCancelRef.current?.()
       if (delayScrollTimeout.current) {
         clearTimeout(delayScrollTimeout.current)
         delayScrollTimeout.current = null
@@ -260,23 +195,18 @@ export default () => {
   }, [lyricLines])
 
   useEffect(() => {
-    if (line < 0) return
+    if (line < 0) { lineRef.current.line=-1; return }
     lineRef.current.prevLine = lineRef.current.line
     lineRef.current.line = line
     if (!flatListRef.current || isPauseScrollRef.current) return
 
     if (delayScrollTimeout.current) clearTimeout(delayScrollTimeout.current)
-    if (!playerState.isPlay || line - lineRef.current.prevLine != 1) {
-      handleScrollToActive()
-      return
-    }
-
-    delayScrollTimeout.current = setTimeout(() => {
-      delayScrollTimeout.current = null
-      handleScrollToActive()
-    }, 600)
+    const frame=requestAnimationFrame(()=>{
+      if(!isPauseScrollRef.current && visible) handleScrollToActive()
+    })
+    return ()=>cancelAnimationFrame(frame)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [line])
+  }, [line,visible])
 
   useEffect(() => {
     requestAnimationFrame(() => {
@@ -312,7 +242,7 @@ export default () => {
 
   const renderItem: FlatListType['renderItem'] = ({ item, index }) => {
     return (
-      <LrcLine jump={handlePlayLine} line={item} lineNum={index} activeLine={line} onLayout={handleLineLayout} />
+      <LrcLine visible={visible} next={lyricLines[index+1]?.time} jump={handlePlayLine} line={item} lineNum={index} activeLine={line} onLayout={handleLineLayout} />
     )
   }
   const getkey: FlatListType['keyExtractor'] = (item, index) => `${index}${item.text}`
@@ -337,6 +267,7 @@ export default () => {
         onMomentumScrollEnd={onScrollEndDrag}
         fadingEdgeLength={100}
         initialNumToRender={Math.max(line + 10, 10)}
+        scrollEventThrottle={16}
         onScrollToIndexFailed={handleScrollToIndexFailed}
         onScroll={handleScroll}
       />
@@ -359,20 +290,5 @@ const styles = createStyle({
     paddingTop: 10,
     paddingBottom: 10,
     // opacity: 0,
-  },
-  lineText: {
-    textAlign: 'center',
-    // fontSize: 16,
-    // lineHeight: 20,
-    // paddingTop: 5,
-    // paddingBottom: 5,
-    // opacity: 0,
-  },
-  lineTranslationText: {
-    textAlign: 'center',
-    // fontSize: 13,
-    // lineHeight: 17,
-    paddingTop: 5,
-    // paddingBottom: 5,
   },
 })

@@ -1,13 +1,12 @@
-import { Text } from 'react-native'
+import { View } from 'react-native'
 import { symbols } from './symbols'
 
 export default function Glyph({ name, size, color, filled = false }: {
   name: string, size: number, color: string, filled?: boolean
 }) {
-  const solid = filled || ['play','pause','skip-back','skip-forward'].includes(name)
-  return <Text accessible={false} allowFontScaling={false} style={{
-    fontFamily: solid ? 'ChengyinRounded1' : 'ChengyinRounded0',
-    color, fontSize:size, lineHeight:size, width:size, height:size,
-    textAlign:'center', includeFontPadding:false,
-  }}>{String.fromCodePoint(symbols[name] ?? symbols['information-circle-outline'])}</Text>
+  const Icon = symbols[name] ?? symbols['information-circle-outline']
+  const solid = (filled && name === 'heart') || ['play','pause','skip-back','skip-forward'].includes(name)
+  return <View pointerEvents="none" accessible={false} style={{width:size,height:size,alignItems:'center',justifyContent:'center'}}>
+    <Icon size={size} color={color} strokeWidth={filled ? 2.35 : 1.9} fill={solid ? color : 'none'} />
+  </View>
 }

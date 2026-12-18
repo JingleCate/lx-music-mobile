@@ -1,10 +1,12 @@
+import { Page } from './Entrance'
+import { Pulse } from './Motion'
 import About from './About'
 import { clearCache, getCacheSize } from '@/plugins/player/utils'
 import { SettingTitle } from './Controls'
 import { FieldInput, Button } from './gluestack'
 import { SettingRows, Toggle } from './ui'
 import { Dialog, ChoiceRow, DialogButton } from './ui'
-import { surfaceColor, radius } from './design'
+import { panel as panelStyle, textSize, neutral } from './design'
 import { ScrollView, BackHandler } from 'react-native'
 import Debug from './Debug'
 import Glyph from './Glyph'
@@ -28,9 +30,9 @@ import { toast } from '@/utils/tools'
 import { Label, row, Action } from './Controls'
 import { version } from './version'
 import Appearance from './Appearance'
-import { change } from './library'
+import { change, platforms, useLibraryValue } from './library'
 
-export default function Preferences() {
+export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
   const theme = useTheme()
   const [cacheSize, setCacheSize]=useState('')
   useEffect(()=>{void getCacheSize().then(bytes=>setCacheSize((bytes/1048576).toFixed(1)+' MB')).catch(()=>{})},[])
@@ -90,13 +92,18 @@ export default function Preferences() {
       const response = await fetch(url.trim(), { signal: controller.signal })
       if (!response.ok) throw new Error()
       await handleImportScript(await response.text())
+      setUrl('');show('')
     } catch { toast('音源下载失败') } finally { clearTimeout(timer); setBusy(false) }
   }
   const sources = useUserApiList()
+  const platform = useLibraryValue('platform')
+  const [picking,pickPlatform] = useState(false)
   const logSearch = useSettingValue('search.isShowHistorySearch')
   const selected = useSettingValue('common.apiSource')
   const status = useStatus()
   const [panel, open] = useState('')
+  const nested=panel==='同步与备份'||panel==='关于澄音'
+  useEffect(()=>{scrollTop()},[nested])
   const [backup, summary]=useState<Awaited<ReturnType<typeof snapshotInfo>>>()
   const [backupBusy, locking]=useState(false)
   const [backupError, failed]=useState(false)
@@ -112,6 +119,7 @@ export default function Preferences() {
     finally{await refreshBackup();locking(false)}
   }
   const [more, show] = useState('')
+  useEffect(()=>{if(panel!=='音源'){show('');setUrl('')}},[panel])
   const [testing, test] = useState(false)
   const check = async() => {
     if (testing || status.message === 'initing') return
@@ -131,10 +139,10 @@ export default function Preferences() {
     return () => back.remove()
   }, [panel])
   const line = { ...row, justifyContent: 'space-between' as const, minHeight: 56 }
-  const card = { borderRadius: radius.card, backgroundColor: surfaceColor(theme.isDark), paddingHorizontal: 16, marginBottom: 22, marginTop: 9 }
-  const option=(icon:string,title:string,value:string,press:()=>void)=><Button style={line} onPress={press}>
-    <SettingTitle title={title} icon={icon}/>
-    <View style={[row,{gap:5}]}><Label muted size={13}>{value}</Label><Glyph name="chevron-right" size={18} color={theme['c-font-label']}/></View>
+  const card = { ...panelStyle(theme.isDark), paddingHorizontal: 16, marginBottom: 24, marginTop: 10 }
+  const option=(icon:string,title:string,value:string,press:()=>void)=><Button style={({pressed})=>[line,{opacity:pressed?0.58:1}]} onPress={press}>
+    {({pressed})=><><Pulse pressed={pressed} depth={0.96}><SettingTitle title={title} icon={icon}/></Pulse>
+    <View style={[row,{gap:5,maxWidth:'50%'}]}><View style={{flexShrink:1}}><Label muted size={13}>{value}</Label></View><Glyph name="chevron-right" size={18} color={theme['c-font-label']}/></View></>}
   </Button>
   const fold = (title: string) => <Button accessibilityRole="button" style={({pressed}) => [line, { opacity: pressed ? 0.5 : 1 }] } onPress={() => open(title)}>
     <View style={[row, { gap: 10 }]}>
@@ -146,7 +154,7 @@ export default function Preferences() {
       <Glyph name="chevron-right" color={theme['c-font-label']} size={19} />
     </View>
   </Button>
-  if (panel === '同步与备份' || panel === '关于澄音') return <>
+  if (nested) return <Page depth={1} inline>
     <View style={[row,{ marginBottom:18 }]}><Action icon="chevron-left" title="返回设置" press={() => open('')} /><Label bold size={21}>{panel}</Label></View>
     {panel === '关于澄音' ? <About/> : <>
       <View style={[card,{paddingVertical:18,gap:14}]}>
@@ -198,44 +206,47 @@ export default function Preferences() {
       else if (mode.current === 'import') void perform(async()=>{await handleImportList(path)})
       else void perform(async()=>{await handleExportList(path)})
     }} />
-  </>
-  return <>
+  </Page>
+  return <Page depth={0} inline>
     <View style={[row, { justifyContent: 'space-between' }]}>
-      <Label size={26} bold>设置</Label>
+      <Label size={textSize.title} bold>设置</Label>
     </View>
     <View style={[card, { marginTop: 18 }]}><Appearance /></View>
     <Label muted size={13} bold>播放与音源</Label>
     <View style={card}><SettingRows>
-      <Button style={line} onPress={() => open('音源')}><SettingTitle title="自定义音源" icon="radio-outline"/><View style={{maxWidth:'60%'}}><Label muted>{sources.find(item => item.id === selected)?.name || '未启用'}  ›</Label></View></Button>
-      {option('volume-2','默认音质',qualityOptions.find(v=>v[0]===quality)?.[1]??quality,()=>choices('player.playQuality','默认音质',qualityOptions))}
+      {option('platform','音乐平台',platforms.find(([id])=>id===platform)?.[1]??'',()=>pickPlatform(true))}
+      {option('radio-outline','自定义音源',sources.find(item=>item.id===selected)?.name||'未启用',()=>open('音源'))}
+      {option('quality','默认音质',qualityOptions.find(v=>v[0]===quality)?.[1]??quality,()=>choices('player.playQuality','默认音质',qualityOptions))}
       {option('repeat','播放模式',modes.find(v=>v[0]===playMode)?.[1]??'顺序播放',()=>choices('player.togglePlayMethod','播放模式',modes))}
     </SettingRows></View>
     <Label muted size={13} bold>歌词与交互</Label>
     <View style={card}><SettingRows>
-      {option('text-outline','歌词字号',String(font/10),()=>choices('playDetail.vertical.style.lrcFontSize','歌词字号',[[180,'小'],[210,'标准'],[240,'大'],[270,'特大']]))}
-      {option('reorder-three-outline','对齐方式',align==='center'?'居中':align==='left'?'左对齐':'右对齐',()=>choices('playDetail.style.align','对齐方式',[['left','左对齐'],['center','居中'],['right','右对齐']]))}
+      {option('font-size','歌词字号',String(font/10),()=>choices('playDetail.vertical.style.lrcFontSize','歌词字号',[[180,'小'],[210,'标准'],[240,'大'],[270,'特大']]))}
+      {option('align','对齐方式',align==='center'?'居中':align==='left'?'左对齐':'右对齐',()=>choices('playDetail.style.align','对齐方式',[['left','左对齐'],['center','居中'],['right','右对齐']]))}
       <View style={line}><SettingTitle title="显示翻译" icon="language-outline"/><Toggle label="显示翻译" value={translation} onChange={v=>updateSetting({'player.isShowLyricTranslation':v})}/></View>
-      <View style={line}><SettingTitle title="歌词时间轴" icon="clock"/><Toggle label="歌词时间轴" value={timeline} onChange={v=>updateSetting({'playDetail.isShowLyricProgressSetting':v})}/></View>
+      <View style={line}><SettingTitle title="歌词时间轴" icon="captions"/><Toggle label="歌词时间轴" value={timeline} onChange={v=>updateSetting({'playDetail.isShowLyricProgressSetting':v})}/></View>
     </SettingRows></View>
     <Dialog icon="radio-outline" title="自定义音源" scroll={false} visible={panel === '音源'} dismiss={() => open('')}>
-        <ScrollView keyboardShouldPersistTaps="handled">
+        <ScrollView style={{flexShrink:1}} keyboardShouldPersistTaps="handled">
       <View style={[row,{gap:8,marginBottom:10}]}>
-        <DialogButton label="从文件导入" icon="folder-plus" press={()=>pick('source')}/>
-        <DialogButton label="从链接导入" icon="link" press={()=>show(more==='link'?'':'link')}/>
+        <DialogButton label="文件导入" icon="folder-plus" press={()=>pick('source')}/>
+        <DialogButton label="链接导入" primary={more==='link'} icon="link" press={()=>show(more==='link'?'':'link')}/>
       </View>
-      {more === 'link' && <View style={line}>
-        <FieldInput style={input} placeholderTextColor={theme['c-font-label']} placeholder="音源链接" value={url} autoCapitalize="none" onChangeText={setUrl} />
-        <Button disabled={busy} onPress={() => { void download() }}><Label active>{busy ? '下载中' : '导入'}</Label></Button>
+      {more === 'link' && <View style={[row,{gap:8,backgroundColor:neutral(theme.isDark),paddingHorizontal:12,borderRadius:14,marginBottom:14}]}>
+        <FieldInput autoFocus keyboardType="url" autoCorrect={false} style={input} placeholderTextColor={theme['c-font-label']} placeholder="音源链接" value={url} autoCapitalize="none" onChangeText={setUrl} />
+        <Button disabled={busy||!url.trim()} style={{minHeight:44,justifyContent:"center",opacity:url.trim()?1:0.45}} onPress={() => { void download() }}><Label active>{busy ? '下载中' : '导入'}</Label></Button>
       </View>}
+      <View style={{marginTop:10,marginBottom:8}}><Label muted size={13}>{sources.length?'已导入':'尚未导入音源'}</Label></View>
       {sources.map(item => {
         const active = selected === item.id
         const state = !active ? '点击启用' : status.status ? '已加载 · ' + Object.keys(global.lx.qualityList).length + ' 个平台 · ' + [...new Set(Object.values(global.lx.qualityList).flat())].join(' / ') : status.message === 'initing' ? '正在初始化' : status.message || '加载失败'
-        return <View key={item.id} style={line}>
+        return <View key={item.id} style={[row,{paddingLeft:12,gap:9,borderRadius:14,marginBottom:6,backgroundColor:active?theme['c-primary-alpha-800']:neutral(theme.isDark)}]}>
+          <Glyph name={active?'check':'radio-outline'} size={18} color={theme[active?'c-primary-font-active':'c-font-label']}/>
           <Button style={{ flex: 1, paddingVertical: 12, gap: 5 }} onPress={() => alert(item.name, active ? state + '\n重新加载此音源？' : '脚本可以访问网络，请确认来源可信。', [
             { text: '取消' }, { text: active ? '重新加载' : '启用', onPress: () => setApiSource(item.id) },
           ])}>
-            <Label active={active}>{active?'✓  ':''}{item.name} {item.version}</Label>
-            <Label active={active && status.status} muted size={12}>{state}</Label>
+            <Label bold active={active}>{item.name}  {item.version}</Label>
+            <Label lines={0} muted size={12}>{state}</Label>
           </Button>
           <Action icon="trash-2" title="移除音源" press={() => alert('移除音源？', item.name, [
             { text: '取消' }, { text: '移除', style: 'destructive', onPress: () => {
@@ -245,9 +256,9 @@ export default function Preferences() {
           ])} />
         </View>
       })}
-        {sources.some(item => item.id === selected) && <Button style={line} disabled={testing || status.message === 'initing'} onPress={() => { void check() }}><Label active>{testing ? '测试中…' : status.message === 'initing' ? '正在加载…' : '测试当前音源'}</Label><Label muted size={12}>初始化与接口</Label></Button>}
+        {sources.some(item => item.id === selected) && <Button style={line} disabled={testing || status.message === 'initing'} onPress={() => { void check() }}><Label active>{testing ? '测试中…' : status.message === 'initing' ? '正在加载…' : '测试当前音源'}</Label><Glyph name="activity" size={19} color={theme['c-primary-font-active']}/></Button>}
         </ScrollView>
-        <View style={[row,{marginTop:14}]}><DialogButton primary label="完成" icon="check" press={()=>open('')}/></View>
+        <View style={[row,{marginTop:14}]}><DialogButton primary label="完成" press={()=>open('')}/></View>
     </Dialog>
     <ChoosePath ref={picker} onConfirm={path => {
       if (mode.current === 'source') handleImportLocalFile(path)
@@ -264,13 +275,16 @@ export default function Preferences() {
           danger={a.style==='destructive'||a.text==='清空'||a.text==='清理'} press={()=>{ask(undefined);a.onPress?.()}}/>)}</View>}
     </Dialog>
     <Label muted size={13} bold>数据管理</Label>
+    <Dialog title="音乐平台" icon="music" visible={picking} dismiss={()=>pickPlatform(false)}>
+      <View style={{gap:6}}>{platforms.map(([id,title])=><ChoiceRow key={id} label={title} selected={platform===id} press={()=>{change(()=>({platform:id}));pickPlatform(false)}}/>)}</View>
+    </Dialog>
     <View style={card}><SettingRows>
-      <View style={line}><SettingTitle title="记录搜索历史" icon="search"/>
+      <View style={line}><SettingTitle title="记录搜索历史" icon="history"/>
         <Toggle label="记录搜索历史" value={logSearch}
           onChange={value => updateSetting({ 'search.isShowHistorySearch': value })} />
       </View>
       <Button style={line} onPress={() => alert('清空最近播放？', '歌单不受影响', [{ text: '取消' }, { text: '清空', onPress: () => change(() => ({ recent: [] })) }])}><SettingTitle title="清空最近播放" icon="trash-2"/></Button>
-      {option('server-outline','清理播放缓存',cacheSize,()=>alert('清理播放缓存？','保留歌单和本地歌曲。',[{text:'取消'},{text:'清理',onPress:()=>{void clearCache().then(()=>getCacheSize()).then(bytes=>setCacheSize((bytes/1048576).toFixed(1)+' MB')).catch(()=>toast('清理失败'))}}]))}
+      {option('storage','清理播放缓存',cacheSize,()=>alert('清理播放缓存？','保留歌单和本地歌曲。',[{text:'取消'},{text:'清理',onPress:()=>{void clearCache().then(()=>getCacheSize()).then(bytes=>setCacheSize((bytes/1048576).toFixed(1)+' MB')).catch(()=>toast('清理失败'))}}]))}
       {fold('同步与备份')}
     </SettingRows></View>
     <Label muted size={13} bold>其他</Label>
@@ -278,5 +292,5 @@ export default function Preferences() {
       <Debug />
       {fold('关于澄音')}
     </SettingRows></View>
-  </>
+  </Page>
 }

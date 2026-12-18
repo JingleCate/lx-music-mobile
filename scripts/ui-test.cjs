@@ -154,7 +154,7 @@ const dialogCode = ts.transpileModule(fs.readFileSync('src/Chengyin/ui.tsx','utf
 }).outputText
 const dependencies = {
   ...mocks, './gluestack':kit, './library':{}, './Glyph':{default:hidden},
-  './design':{radius:{modal:24},space:{page:20}},
+  './design':{radius:{modal:24},space:{page:20},neutral:()=> '#f2f3f5'},
   'react-native':{...native,Text:hidden,ActivityIndicator:hidden,StyleSheet:{create:v=>v},processColor:()=>0},
 }
 new Function('exports','require',dialogCode)(dialogUI,id=>dependencies[id])

@@ -1,3 +1,5 @@
+import { dockOverlap } from './design'
+import { Page } from './Entrance'
 import PromptHost from './PromptHost'
 import Collection from './Collection'
 import { useMyList } from '@/store/list/hook'
@@ -9,7 +11,7 @@ import { useTheme } from '@/store/theme/hook'
 import { useStatusbarHeight } from '@/store/common/hook'
 import settingState from '@/store/setting/state'
 import BottomBar from './BottomBar'
-import { space } from './design'
+import { space, canvas } from './design'
 import { playSelection, replay } from './playback'
 import { addTempPlayList } from '@/core/player/tempPlayList'
 import { getListMusics } from '@/core/list'
@@ -17,7 +19,7 @@ import { useNotice } from './notice'
 import { useLibraryValue, useHistory, type Entry } from './library'
 import { ListStatus } from './Controls'
 import Listen from './Listen'
-import type { Category, platforms } from './Search'
+import type { Category } from './Search'
 
 const Preferences = lazy(() => import('./Preferences'))
 const Discover = lazy(() => import('./Discover'))
@@ -41,7 +43,7 @@ export default function Shell() {
   const lists = useMyList()
   const [songs, setSongs] = useState<Song[]>([])
   const [query, type] = useState('')
-  const [source, choose] = useState<typeof platforms[number][0]>('all')
+  const source = useLibraryValue('platform')
   const [kind, classify] = useState<Category>('歌曲')
   const ref = useRef<FlatList<Song | Entry>>(null)
   useEffect(() => {
@@ -107,17 +109,19 @@ export default function Shell() {
   }, [history])
   const data = list === 'recent' ? historySongs : songs
   const title = list==='recent'?'最近播放':list==='love'?'喜欢的歌':list==='default'?'默认歌单':lists.find(l=>l.id===list)?.name ?? '歌单'
-  return <View style={{ flex: 1, paddingTop: top, backgroundColor: theme.isDark ? '#09090b' : '#f6f6f7' }}>
+  return <View style={{ flex: 1, paddingTop: top, backgroundColor: canvas(theme.isDark) }}>
     <StatusBar />
     <PromptHost />
     <SongMenuHost>
     <Suspense fallback={<View style={{flex:1}}><ListStatus busy icon="music" message="加载中" /></View>}>
-    {tab === 2 ? <Discover /> : tab === 1 ? <Search query={query} type={type} source={source} choose={choose} kind={kind} classify={classify} /> : tab===3 ?
-      <FlatList ref={ref} data={[]} renderItem={()=>null} contentContainerStyle={{padding:space.page}} ListHeaderComponent={<Preferences/>}/> :
-      <>
+    <Page depth={tab}>
+    {tab === 2 ? <Discover /> : tab === 1 ? <Search query={query} type={type} source={source} kind={kind} classify={classify} /> : tab===3 ?
+      <FlatList ref={ref} data={[]} renderItem={()=>null} contentContainerStyle={{padding:space.page,paddingBottom:space.page+dockOverlap}} ListHeaderComponent={<Preferences scrollTop={()=>ref.current?.scrollToOffset({offset:0,animated:false})}/>}/> :
+      <Page depth={list?1:0}>
         <View style={{flex:1,display:list?'none':'flex'}}><Listen recent={historySongs.length} select={id=>{setSongs([]);select(id)}}/></View>
         {!!list && <Collection<Song|Entry> key={list} listId={list} info={{id:list,name:title}} tracks={data} play={(item,batch)=>{void play(item,batch)}} back={()=>select('')} empty={()=>go(1)}/>}
-      </>}
+      </Page>}
+    </Page>
     </Suspense>
     </SongMenuHost>
     <BottomBar tab={tab} go={go} openPlayer={openPlayer} measure={measure}/>

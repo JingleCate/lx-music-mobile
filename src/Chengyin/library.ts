@@ -11,7 +11,9 @@ export interface Entry {
   singer: string
   song?: LX.Music.MusicInfoOnline
 }
+export const platforms = [['wy','网易'],['kw','酷我'],['kg','酷狗'],['tx','企鹅'],['mg','咪咕']] as const
 export interface Model {
+  platform: typeof platforms[number][0]
   recent: Entry[]
   order: string[]
   pinned: string[]
@@ -25,7 +27,7 @@ export interface Model {
   updateChannel?: 'stable' | 'preview'
 }
 const key = '@chengyin/library/v1'
-const defaults: Model = { recent: [], order: [], pinned: [], grid: true, motion: true, tint: true }
+const defaults: Model = { platform:'wy', recent: [], order: [], pinned: [], grid: true, motion: true, tint: true }
 let model = defaults
 const listeners = new Set<() => void>()
 let writes = Promise.resolve()

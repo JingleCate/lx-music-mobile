@@ -36,7 +36,7 @@ export function FieldInput({style, editable, accessibilityLabel, ...props}: Text
 }
 
 const ModalRoot = modal(View)
-type Props = React.PropsWithChildren<{ visible?: boolean, onRequestClose: () => void, animationType: 'fade' | 'slide' }>
+type Props = React.PropsWithChildren<{ visible?: boolean, onRequestClose: () => void, animationType: 'fade' | 'slide' | 'none' }>
 export function Surface({ visible = true, onRequestClose, animationType, children }: Props) {
   if (!visible) return null
   return <ModalRoot isOpen onClose={onRequestClose} animationPreset={animationType} useRNModal style={{flex: 1}}>

@@ -1,3 +1,4 @@
+import Light from './Light'
 import Accent from './Accent'
 import { useLrcPlay } from '@/plugins/lyric'
 import { Button } from './gluestack'
@@ -10,7 +11,7 @@ import { useTheme } from '@/store/theme/hook'
 import { useKeyboard } from '@/utils/hooks'
 import { playNext, playPrev, togglePlay } from './playback'
 import { Label, row, Action, Art } from './Controls'
-import { surfaceColor } from './design'
+import { glass, dockOverlap } from './design'
 import QueueButton from './QueueButton'
 import Glyph from './Glyph'
 const tabs = [['home','聆听'],['search','搜索'],['book-open','音乐库'],['sliders','设置']]
@@ -30,17 +31,18 @@ function Tab({icon,name,selected,press,motion}:{icon:string,name:string,selected
   const theme=useTheme()
   const scale=useRef(new Animated.Value(1)).current
   const bounce=()=>{
+    scale.stopAnimation()
     if(motion) Animated.sequence([
-      Animated.timing(scale,{toValue:0.8,duration:70,useNativeDriver:true}),
-      Animated.spring(scale,{toValue:1,speed:24,bounciness:12,useNativeDriver:true}),
+      Animated.timing(scale,{toValue:0.84,duration:80,useNativeDriver:true}),
+      Animated.spring(scale,{toValue:1,speed:24,bounciness:6,useNativeDriver:true}),
     ]).start()
     press()
   }
   return <Pressable accessibilityRole="tab" accessibilityState={{selected}} style={{flex:1,alignItems:'center',gap:4,paddingVertical:10}} onPress={bounce}>
-    <Animated.View style={{transform:[{scale}]}}>
+    <Animated.View style={{transform:[{scale},{translateY:scale.interpolate({inputRange:[0.84,1],outputRange:[2,0]})}]}}>
       <Glyph name={icon} filled={selected} size={23} color={theme[selected?'c-primary-font-active':'c-font-label']}/>
     </Animated.View>
-    <Label muted size={11}>{name}</Label>
+    <Label muted bold={selected} active={selected} size={11}>{name}</Label>
   </Pressable>
 }
 
@@ -51,9 +53,9 @@ export function MiniContent({openPlayer}:{openPlayer:()=>void}) {
   const playing = usePlaying()
   const status = useStatusText()
   return <>
-        <Button onPress={openPlayer} style={[row, { flex: 1, gap: 10 }]}><View style={{width:50,height:50,alignItems:'center',justifyContent:'center'}}>
+        <Button onPress={openPlayer} style={[row, { flex: 1, gap: 12 }]}><View style={{width:50,height:50,alignItems:'center',justifyContent:'center'}}>
           <View style={{borderRadius:21,overflow:'hidden'}}><Art size={42} url={music.pic}/></View><Progress/>
-        </View><View style={{ flex: 1, gap: 4 }}><Label bold>{music.name}</Label><Subtitle playing={playing} fallback={(!playing && status ? status : music.singer) || ""}/></View></Button>
+        </View><View style={{ flex: 1, gap: 1 }}><Label bold>{music.name}</Label><Subtitle playing={playing} fallback={(!playing && status ? status : music.singer) || ""}/></View></Button>
         <Action icon={playing ? 'pause' : 'play'} title={playing ? '暂停' : '播放'} press={togglePlay} /><QueueButton compact />
   </>
 }
@@ -65,14 +67,13 @@ export default function BottomBar({ tab, go, openPlayer, measure }: {
   const { keyboardShown } = useKeyboard()
   const theme = useTheme()
   const music = usePlayerMusicInfo()
-  const surface = surfaceColor(theme.isDark)
   const motion=useLibraryValue('motion')
   const offset=useRef(new Animated.Value(0)).current
   const opacity=useRef(new Animated.Value(1)).current
   useEffect(()=>{
     if(!motion) { opacity.setValue(1);return }
-    opacity.setValue(0.35)
-    const fade=Animated.timing(opacity,{toValue:1,duration:200,useNativeDriver:true})
+    opacity.setValue(0.5)
+    const fade=Animated.timing(opacity,{toValue:1,duration:240,useNativeDriver:true})
     fade.start()
     return ()=>fade.stop()
   },[music.id,motion,opacity])
@@ -89,10 +90,15 @@ export default function BottomBar({ tab, go, openPlayer, measure }: {
     onPanResponderTerminate:()=>{reset()},
   })
   return <>
-    {!keyboardShown && <View onLayout={e=>measure(e.nativeEvent.layout)} style={{backgroundColor:surface,borderTopLeftRadius:22,borderTopRightRadius:22,elevation:5}}>
+    {!keyboardShown && <View onLayout={e=>measure(e.nativeEvent.layout)} style={{
+      ...glass(theme.isDark),backgroundColor:theme.isDark?"rgba(26,26,31,0.9)":"rgba(255,255,255,0.91)", marginTop:-dockOverlap,borderTopLeftRadius:26,borderTopRightRadius:26,
+      borderBottomWidth:0,elevation:9,zIndex:3,paddingTop:4,
+    }}>
+      <Light dock topOnly radius={26} cover={tab!==3 && music.id?music.pic:null}/>
       {tab !== 3 && !!music.id && <Animated.View {...gestures.panHandlers} style={[row, { transform:[{translateX:offset}],opacity,marginHorizontal:14,height:miniHeight,paddingVertical:7 }]}>
         <MiniContent openPlayer={openPlayer}/>
       </Animated.View>}
+      {tab!==3 && !!music.id && <View style={{height:0.6,marginHorizontal:22,backgroundColor:theme.isDark?'#ffffff1c':'#161d3011'}}/>}
       <View style={row}>{tabs.map(([icon,name],i)=><Tab key={name} icon={icon} name={name} selected={i===tab} motion={motion} press={()=>go(i)}/>)}</View>
     </View>}
   </>

@@ -1,157 +1,42 @@
-# 澄音 · Chengyin
-
-基于 [LX Music Mobile](https://github.com/lyswhut/lx-music-mobile) 的 Android 分支，围绕常听歌单、最近播放和歌词阅读重新设计。澄音使用独立包名，可与原版分别安装。
-
-[下载与更新记录](https://github.com/JingleCate/lx-music-mobile/releases) · [开发计划](./ROADMAP.md) · [操作指南](./TODO.md) · [许可](./LICENSE)
-
-## 安装前
-
-- 从本仓库的发行页选择适合设备的安装包，查看对应版本的签名与校验说明。
-- 澄音的应用标识为 `app.chengyin.mobile`。原版的设置、歌单和缓存不会自动迁移。迁移前请先备份。
-- 安装包版本以发行页为准。设计原型的版本号与安卓安装包分开管理。
-
-## 开发进度
-
-新版采用聆听、搜索、音乐库、设置四栏导航。支持主题色选择、滑动切换封面与歌词、底部队列和定时停止。导入可信音源后请确认启用，已加载仅表示脚本注册了接口。真机兼容性仍待验证。
-
-## 本地开发
-
-使用 Node.js 22、JDK 17 和 Android SDK。具体 SDK 与 NDK 版本见 [安卓构建配置](./android/build.gradle)。
-
-```sh
-git clone --branch chengyin https://github.com/JingleCate/lx-music-mobile.git
-cd lx-music-mobile
-npm ci --legacy-peer-deps
-node --experimental-strip-types scripts/chengyin-test.mjs
-npm run build-test
-```
-
-以上命令检查歌单与歌词逻辑并打包脚本。安卓编译和签名步骤见 [构建工作流](./.github/workflows/chengyin-check.yml)。
-
-## 来源与许可
-
-感谢 [lyswhut](https://github.com/lyswhut) 和上游贡献者。项目保留 Apache License 2.0 及上游项目协议。以下原版说明中的发布地址仅适用于 LX Music。
-
-<details>
-<summary>展开上游项目说明与协议</summary>
-
-
-<p align="center"><a href="https://github.com/lyswhut/lx-music-mobile"><img width="200" src="https://github.com/lyswhut/lx-music-mobile/blob/master/doc/images/icon.png" alt="lx-music logo"></a></p>
-
-<h1 align="center">LX Music 移动版</h1>
-
+<p align="center"><img src="./doc/chengyin.svg" width="96" alt="戴耳机的橙子"></p>
+<h1 align="center">澄音 · Chengyin</h1>
+<p align="center">为 Android 设计的音乐播放器</p>
 <p align="center">
-  <a href="https://github.com/lyswhut/lx-music-mobile/releases"><img src="https://img.shields.io/github/release/lyswhut/lx-music-mobile" alt="Release version"></a>
-  <a href="https://github.com/lyswhut/lx-music-mobile/actions/workflows/release.yml"><img src="https://github.com/lyswhut/lx-music-mobile/workflows/Build/badge.svg" alt="Build status"></a>
-  <a href="https://github.com/lyswhut/lx-music-mobile/actions/workflows/beta-pack.yml"><img src="https://github.com/lyswhut/lx-music-mobile/workflows/Build%20Beta/badge.svg" alt="Build status"></a>
-  <a href="https://github.com/facebook/react-native"><img src="https://img.shields.io/github/package-json/dependency-version/lyswhut/lx-music-mobile/react-native/master" alt="React native version"></a>
-  <!-- <a href="https://github.com/lyswhut/lx-music-mobile/releases"><img src="https://img.shields.io/github/downloads/lyswhut/lx-music-mobile/latest/total" alt="Downloads"></a> -->
-  <a href="https://github.com/lyswhut/lx-music-mobile/tree/dev"><img src="https://img.shields.io/github/package-json/v/lyswhut/lx-music-mobile/dev" alt="Dev branch version"></a>
-  <!-- <a href="https://github.com/lyswhut/lx-music-mobile/blob/master/LICENSE"><img src="https://img.shields.io/github/license/lyswhut/lx-music-mobile" alt="License"></a> -->
+  <a href="https://github.com/JingleCate/lx-music-mobile/releases/latest">下载正式版</a> ·
+  <a href="./TODO.md">使用指南</a> ·
+  <a href="./FAQ.md">常见问题</a> ·
+  <a href="./CHANGELOG.md">更新记录</a>
 </p>
 
-<p align="center">一个基于 React Native 开发的音乐软件</p>
+澄音是基于 [LX Music Mobile](https://github.com/lyswhut/lx-music-mobile) 的独立社区分支。打开「聆听」就能找到喜欢的歌、最近播放和自己的歌单。播放时左右滑动切换唱片与歌词，下拉回到迷你播放器。
 
-## 说明
+## 安装与升级
 
-所用技术栈：
+1. 从 [v0.3.0 发行页](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.3.0) 下载 **Chengyin-v0.3.0-arm64-v8a.apk**，适用于支持 ARM64 的 Android 设备。
+2. 旧版澄音用户请先到「设置 → 同步与备份」导出歌单。签名一致时可直接覆盖安装。若系统提示签名冲突，请先核实备份，避免卸载导致数据丢失。
+3. 在「设置 → 音乐平台」选择常用平台。搜索和音乐库共用此选择。澄音不附带音乐文件或自定义音源，请仅使用可信且有权使用的内容。
 
-- React Native
-- Redux
+应用包名为 `app.chengyin.mobile`，可与原版并存。两款应用的数据相互独立。
 
-已支持的平台：
+## 从哪里开始
 
-- Android 5 及以上
+| 页面 | 可以做什么 |
+| --- | --- |
+| 聆听 | 管理喜欢的歌和自建歌单，查看最近播放，拖动调整队列 |
+| 搜索 | 按歌曲、歌手、专辑或歌单查找，可关闭搜索历史 |
+| 音乐库 | 浏览推荐歌单和排行榜，收藏歌单或播放全部，下拉刷新 |
+| 设置 | 调整主题色、封面取色和歌词样式，管理音源、备份与更新 |
 
-***注：目前没有计划支持 iOS 和 HarmonyOS NEXT**。*<br>
-*桌面版项目地址：<https://github.com/lyswhut/lx-music-desktop>*<br>
-*LX Music 项目发展调整与新项目计划：https://github.com/lyswhut/lx-music-desktop/issues/1912*
+播放页的唱片与背景跟随封面配色。当前歌词放大加粗，主题色逐字推进。只有行时间戳时，逐字进度为估算值。偏好静态界面时，可以打开「设置 → 减少动效」。
 
-软件变化请查看[更新日志](https://github.com/lyswhut/lx-music-mobile/blob/master/CHANGELOG.md)。
+## 开发与反馈
 
-软件下载请查看 [GitHub Releases](https://github.com/lyswhut/lx-music-mobile/releases)。
+开发分支为 [chengyin](https://github.com/JingleCate/lx-music-mobile/tree/chengyin)。项目使用 React Native、TypeScript 和 Android 原生模块。开发环境与验证步骤见 [开发计划](./ROADMAP.md) 和 [构建工作流](./.github/workflows/chengyin-check.yml)。
 
-使用常见问题请参阅[移动版常见问题](https://lyswhut.github.io/lx-music-doc/mobile/faq)。
+反馈问题时，请附应用版本、复现步骤和预期结果。分享诊断日志前，请移除私人地址、令牌及其他个人信息。
 
-目前本项目的原始发布地址只有 [**GitHub**](https://github.com/lyswhut/lx-music-mobile/releases)，其他渠道均为第三方转载发布，与本项目无关！
+## 许可与致谢
 
-为了提高使用门槛，本软件内的默认设置、UI 操作不以新手友好为目标，所以使用前建议先根据你的喜好浏览调整一遍软件设置，阅读一遍[音乐播放列表机制](https://lyswhut.github.io/lx-music-doc/mobile/faq/playlist)。
+本分支保留 [Apache License 2.0](./LICENSE) 与[上游项目说明及协议](https://github.com/lyswhut/lx-music-mobile#readme)，仅供非商业学习交流。澄音由社区独立维护，不代表上游官方发行版。
 
-### 数据同步服务
-
-从 v1.0.0 起，我们发布了一个独立的[数据同步服务](https://github.com/lyswhut/lx-music-sync-server#readme)。如果你有服务器，可以将其部署到服务器上作为私人多端同步服务使用，详情看该项目说明。
-
-## 贡献代码
-
-本项目欢迎 PR，但为了 PR 能顺利合并，需要注意以下几点：
-
-- 对于添加新功能的 PR，建议在提交 PR 前先创建 Issue 进行说明，以确认该功能是否确实需要；
-- 对于修复 bug 的 PR，请提供修复前后的说明及重现方式；
-- 对于其他类型的 PR，则适当附上说明。
-
-贡献代码步骤：
-
-1. 参照[源码使用方法](https://lyswhut.github.io/lx-music-doc/mobile/use-source-code)设置开发环境；
-2. 克隆本仓库代码并切换至 `dev` 分支进行开发；
-3. 提交 PR 至 `dev` 分支。
-
-<!--
-## 用户界面
-
-<p><img width="100%" src="https://github.com/lyswhut/lx-music-mobile/blob/master/doc/images/app.png" alt="lx-music mobile UI"></p> -->
-
-## 项目协议
-
-本项目基于 [Apache License 2.0](https://github.com/lyswhut/lx-music-mobile/blob/master/LICENSE) 许可证发行，以下协议是对于 Apache License 2.0 的补充，如有冲突，以以下协议为准。
-
----
-
-*词语约定：本协议中的“本项目”指 LX Music（洛雪音乐）移动版项目；“使用者”指签署本协议的使用者；“官方音乐平台”指对本项目内置的包括酷我、酷狗、咪咕等音乐源的官方平台统称；“版权数据”指包括但不限于图像、音频、名字等在内的他人拥有所属版权的数据。*
-
-### 一、数据来源
-
-1.1 本项目的各官方平台在线数据来源原理是从其公开服务器中拉取数据（与未登录状态在官方平台 APP 获取的数据相同），经过对数据简单地筛选与合并后进行展示，因此本项目不对数据的合法性、准确性负责。
-
-1.2 本项目本身没有获取某个音频数据的能力，本项目使用的在线音频数据来源来自软件设置内“自定义源”设置所选择的“源”返回的在线链接。例如播放某首歌，本项目所做的只是将希望播放的歌曲名、艺术家等信息传递给“源”，若“源”返回了一个链接，则本项目将认为这就是该歌曲的音频数据而进行使用，至于这是不是正确的音频数据本项目无法校验其准确性，所以使用本项目的过程中可能会出现希望播放的音频与实际播放的音频不对应或者无法播放的问题。
-
-1.3 本项目的非官方平台数据（例如“我的列表”内列表）来自使用者本地系统或者使用者连接的同步服务，本项目不对这些数据的合法性、准确性负责。
-
-### 二、版权数据
-
-2.1 使用本项目的过程中可能会产生版权数据。对于这些版权数据，本项目不拥有它们的所有权。为了避免侵权，使用者务必在 **24 小时内** 清除使用本项目的过程中所产生的版权数据。
-
-### 三、音乐平台别名
-
-3.1 本项目内的官方音乐平台别名为本项目内对官方音乐平台的一个称呼，不包含恶意。如果官方音乐平台觉得不妥，可联系本项目更改或移除。
-
-### 四、资源使用
-
-4.1 本项目内使用的部分包括但不限于字体、图片等资源来源于互联网。如果出现侵权可联系本项目移除。
-
-### 五、免责声明
-
-5.1 由于使用本项目产生的包括由于本协议或由于使用或无法使用本项目而引起的任何性质的任何直接、间接、特殊、偶然或结果性损害（包括但不限于因商誉损失、停工、计算机故障或故障引起的损害赔偿，或任何及所有其他商业损害或损失）由使用者负责。
-
-### 六、使用限制
-
-6.1 本项目完全免费，且开源发布于 GitHub 面向全世界人用作对技术的学习交流。本项目不对项目内的技术可能存在违反当地法律法规的行为作保证。
-
-6.2 **禁止在违反当地法律法规的情况下使用本项目。** 对于使用者在明知或不知当地法律法规不允许的情况下使用本项目所造成的任何违法违规行为由使用者承担，本项目不承担由此造成的任何直接、间接、特殊、偶然或结果性责任。
-
-### 七、版权保护
-
-7.1 音乐平台不易，请尊重版权，支持正版。
-
-### 八、非商业性质
-
-8.1 本项目仅用于对技术可行性的探索及研究，不接受任何商业（包括但不限于广告等）合作及捐赠。
-
-### 九、接受协议
-
-9.1 若你使用了本项目，即代表你接受本协议。
-
----
-
-若对此有疑问请 mail to: lyswhut+qq.com (请将 `+` 替换成 `@`)
-
-</details>
+感谢 [lyswhut](https://github.com/lyswhut) 和 [LX Music Mobile 的所有贡献者](https://github.com/lyswhut/lx-music-mobile/graphs/contributors) 提供播放引擎、歌单管理和同步基础。感谢 [React Native](https://reactnative.dev/)、[gluestack](https://gluestack.io/)、[Lucide](https://lucide.dev/) 及其他开源项目的维护者，也感谢每一位参与测试和反馈的用户。

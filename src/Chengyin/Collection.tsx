@@ -1,7 +1,9 @@
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+import { dockOverlap } from './design'
+import { useStatusbarHeight } from '@/store/common/hook'
 import Accent from './Accent'
 import Glyph from './Glyph'
-import { surfaceColor } from './design'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { FlatList, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { usePlayerMusicInfo } from '@/store/player/hook'
@@ -9,7 +11,7 @@ import { addTempPlayList } from '@/core/player/tempPlayList'
 import { LIST_IDS } from '@/config/constant'
 import { usePlaying } from './usePlaying'
 import { Action, Art, Label, ListStatus, row } from './Controls'
-import { Button, FieldInput } from './gluestack'
+import { Button } from './gluestack'
 import { useNotice } from './notice'
 import { type Entry } from './library'
 import SongRow from './SongRow'
@@ -29,26 +31,25 @@ interface Props<T extends Track> {
   favorite?: boolean
   toggle?: () => void
   busy?: boolean
+  refresh?: () => void
   retry?: () => void
   more?: () => void
   empty?: () => void
   listId?: string
 }
-export default function Collection<T extends Track>({info, tracks, total, back, play, all, favorite, toggle, busy, retry, more, empty, listId}:Props<T>) {
+export default function Collection<T extends Track>({info, tracks, total, back, play, all, favorite, toggle, busy, refresh, retry, more, empty, listId}:Props<T>) {
   const t = useTheme()
+  const shade='back'+useId().replace(/[^a-z0-9]/gi,'')
   const toast = useNotice()
   const current = usePlayerMusicInfo()
   const playing = usePlaying()
-  const [filter, search] = useState<string|null>(null)
+  const top = useStatusbarHeight()
   const [expanded, expand] = useState(false)
   const [working, wait] = useState(false)
   const [compact, collapse] = useState(false)
   const live = useRef(true)
   useEffect(() => { live.current = true; return () => { live.current = false } }, [])
-  const data = useMemo(() => {
-    const q = filter?.trim().toLowerCase()
-    return q ? tracks.filter(s => (s.name+' '+s.singer).toLowerCase().includes(q)) : tracks
-  },[tracks,filter])
+  const data = tracks
   const run = async(action:'play'|'shuffle'|'queue') => {
     if (working || !tracks.length) return
     wait(true)
@@ -74,32 +75,46 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
     } catch { toast('获取歌单失败，请重试') } finally { if (live.current) wait(false) }
   }
   const meta = [info.author, info.time, info.play_count && info.play_count+' 次播放'].filter(Boolean).join(' · ')
-  const paper = surfaceColor(t.isDark)
+  const paper = t['c-border-background']
   const bg = t['c-content-background']
   const toolbar = !!tracks.length && <View style={[row,{backgroundColor:bg,minHeight:54}]}>
     <View style={{flex:1}}><Label bold>{total || tracks.length} 首歌曲</Label></View>
-    {compact && <Action icon="play" title="播放全部" press={()=>{void run('play')}}/>}
     <Action icon="shuffle" title="随机播放" press={()=>{void run('shuffle')}}/>
     {listId!=='recent' && <Action icon="playlist" title="加入稍后播放" press={()=>{void run('queue')}}/>}
   </View>
-  return <View style={{flex:1,backgroundColor:bg}}>
-    <View style={[row,{paddingHorizontal:8}]}>
+  return <View style={{flex:1,marginTop:-top,backgroundColor:bg}}>
+    {!compact && <>
+      <View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height:top+102,zIndex:1}}>
+        <Svg width="100%" height="100%">
+          <Defs><LinearGradient id={shade} x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0" stopColor="#080d17" stopOpacity={0.44}/>
+            <Stop offset="0.4" stopColor="#080d17" stopOpacity={0.36}/>
+            <Stop offset="1" stopColor="#080d17" stopOpacity={0}/>
+          </LinearGradient></Defs>
+          <Rect width="100%" height="100%" fill={'url(#'+shade+')'}/>
+        </Svg>
+      </View>
+      <Button accessibilityLabel="返回" accessibilityRole="button" onPress={back}
+        style={({pressed})=>({position:'absolute',top:top+4,left:10,zIndex:2,width:46,height:46,alignItems:'center',justifyContent:'center',opacity:pressed?0.6:1})}>
+        <Glyph name="chevron-left" color="#fff" size={27}/>
+      </Button>
+    </>}
+    {compact && <View style={[row,{position:"absolute",top:0,left:0,right:0,zIndex:2,paddingTop:top,backgroundColor:bg,paddingHorizontal:8}]}>
       <Action icon="chevron-left" title="返回" press={back}/>
-      <View style={{flex:1}}><Label bold size={17}>{compact ? info.name : info.chart ? '排行榜' : '歌单'}</Label></View>
-      {compact && toggle && <Action icon="heart" title={favorite?'取消收藏':'收藏歌单'} active={favorite} press={toggle}/>}
-      <Action icon="search" title="歌单内搜索" active={filter!==null} press={()=>search(filter===null?'':null)}/>
-    </View>
-    {filter!==null && <FieldInput autoFocus value={filter} onChangeText={search} placeholder={more?'搜索已加载歌曲':'搜索歌名或歌手'} placeholderTextColor={t['c-font-label']} style={{height:46,marginHorizontal:20,color:t['c-font']}}/>}
-    <FlatList<T | null> data={[null,...data]} stickyHeaderIndices={[1]} windowSize={7} maxToRenderPerBatch={8} keyboardShouldPersistTaps="handled"
-      onScroll={e=>collapse(e.nativeEvent.contentOffset.y>100)} scrollEventThrottle={64}
-      contentContainerStyle={{paddingHorizontal:18,paddingBottom:24}}
+      <View style={{flex:1}}><Label bold size={17}>{info.name}</Label></View>
+      <Action icon="play" title="播放全部" press={()=>{void run('play')}}/>
+      {toggle && <Action icon="heart" title={favorite?'取消收藏':'收藏歌单'} active={favorite} press={toggle}/>}
+    </View>}
+    <FlatList<T | null> onRefresh={refresh} refreshing={!!busy && !!tracks.length} progressViewOffset={top+44} data={[null,...data]} windowSize={7} maxToRenderPerBatch={8} keyboardShouldPersistTaps="handled"
+      onScroll={e=>collapse(e.nativeEvent.contentOffset.y>150)} scrollEventThrottle={64}
+      contentContainerStyle={{paddingHorizontal:20,paddingBottom:24+dockOverlap}}
       ListHeaderComponent={<View style={{gap:12}}>
-        <View style={{marginHorizontal:-18,overflow:'hidden'}}>
+        <View style={{marginHorizontal:-20,overflow:'hidden'}}>
           <Art wide url={info.img || picture(tracks[0])}/>
           <Accent pointerEvents="none" ink={bg} style={{position:'absolute',top:0,bottom:0,left:0,right:0}}/>
         </View>
-        <View style={{marginTop:-42,gap:10}}>
-          <Label size={25} bold lines={2}>{info.name}</Label>
+        <View style={{marginTop:-52,gap:8}}>
+          <Label size={26} bold lines={2}>{info.name}</Label>
           {!!meta && <Label size={14} lines={2}>{meta}</Label>}
           {!!info.desc && <Button onPress={()=>expand(!expanded)}><Label muted size={13} lines={expanded?0:2}>{info.desc}</Label></Button>}
         </View>
@@ -107,8 +122,8 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
           {toggle && <Button style={[row,{gap:8,flex:1,backgroundColor:paper,borderRadius:26,height:48,justifyContent:'center'}]} onPress={toggle}>
             <Glyph name="heart" filled={favorite} size={20} color={t[favorite?'c-primary':'c-font']}/><Label>{favorite?'已收藏':'收藏'}</Label>
           </Button>}
-          <Button disabled={working || !tracks.length} onPress={()=>{void run('play')}} style={[row,{gap:8,flex:1,height:48,backgroundColor:paper,borderRadius:26,justifyContent:'center'}]}>
-            <Glyph name="play" size={18} color={t['c-font']}/><Label bold>{working?'加载中…':'播放全部'}</Label>
+          <Button disabled={working || !tracks.length} onPress={()=>{void run('play')}} style={[row,{gap:8,flex:1,height:48,backgroundColor:t['c-font'],borderRadius:26,justifyContent:'center'}]}>
+            <Glyph name="play" size={18} color={bg}/><Label bold inverse>{working?'加载中…':'播放全部'}</Label>
           </Button>
         </View>
       </View>}
@@ -119,7 +134,7 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
         <View style={{width:30}}><Label size={12} active={item.id===current.id || (!!info.chart && index<=3)} muted>{String(index).padStart(2,'0')}</Label></View>
         <SongRow item={item} active={item.id===current.id} playing={playing} onPlay={()=>play(item)}/>
       </View>}
-      ListFooterComponent={busy?<ListStatus busy icon="music" message="加载中"/>:retry?<ListStatus icon="refresh-cw" message="加载失败" action="重试" onPress={retry}/>:more?<Button style={{padding:16,alignItems:'center'}} onPress={more}><Label active>加载更多</Label></Button>:!data.length?<ListStatus icon="music" message={filter?'没有匹配结果':'暂无歌曲'} action={empty?'搜索歌曲':undefined} onPress={empty}/>:null}
+      ListFooterComponent={busy?<ListStatus busy icon="music" message="加载中"/>:retry?<ListStatus icon="refresh-cw" message="加载失败" action="重试" onPress={retry}/>:more?<Button style={{padding:16,alignItems:'center'}} onPress={more}><Label active>加载更多</Label></Button>:!data.length?<ListStatus icon="music" message="暂无歌曲" action={empty?'搜索歌曲':undefined} onPress={empty}/>:null}
     />
   </View>
 }

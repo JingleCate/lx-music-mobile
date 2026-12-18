@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#071437" android:pathData="M17,54a37,37 0,1 1,74,0H85a31,31 0,1 0,-62,0Z"/>
+    <path android:fillColor="#3877CA" android:pathData="M18,54a36,36 0,0 1,72,0a35.3,35.3 0,0 0,-72,0Z"/>
+    <path android:fillColor="#FF8200" android:pathData="M23,66a31,29 0,1 0,62,0a31,29 0,1 0,-62,0"/>
+    <path android:fillColor="#EC5100" android:pathData="M24,73C38,96 70,96 84,73C76,102 32,102 24,73"/>
+    <path android:fillColor="#FFF3B6" android:pathData="M31.5,53C31,48 39,40 45,41Q49,42 44,45Q38,47 34,53Q32,55 31.5,53ZM47,45C46,44 49,42 49.7,43Q50,44 47,45"/>
+    <path android:fillColor="#398403" android:pathData="M50,39C50,36 48,34 49,33Q52,31 52.6,35C56,24 65,24 73,25Q70,36 58,37Q54,37 54,39Q52,41 50,39Z"/>
+    <path android:fillColor="#91D800" android:pathData="M52.6,38C55,25 65,24 73,25C67,31 57,30 52.6,38"/>
+    <path android:fillColor="#EDFF95" android:pathData="M49.4,34Q50,32.5 51,33Q51,34 49.4,34"/>
+    <path android:strokeColor="#040D31" android:strokeWidth="2.6" android:strokeLineCap="round"
+        android:pathData="M37,59C39,62 44,62 46,58.5M62,58.5C64,62 69,62 71,59M49.5,65C51.5,68.5 56.5,68.5 58.5,65"/>
+    <path android:fillColor="#061337" android:pathData="M29,54C31,45 12,47 11,62C10,73 15,79 23,80Q29,81 28,74Q26,67 29,54Z"/>
+    <path android:fillColor="#338FFF" android:pathData="M13,67Q11,56 22,51Q14,56 13,67"/>
+    <path android:fillColor="#244781" android:pathData="M28,54Q24,64 27,74Q25.5,64 28,54"/>
+    <group android:pivotX="54" android:scaleX="-1">
+    <path android:fillColor="#061337" android:pathData="M29,54C31,45 12,47 11,62C10,73 15,79 23,80Q29,81 28,74Q26,67 29,54Z"/>
+    <path android:fillColor="#338FFF" android:pathData="M13,67Q11,56 22,51Q14,56 13,67"/>
+    <path android:fillColor="#244781" android:pathData="M28,54Q24,64 27,74Q25.5,64 28,54"/>
+    </group>
+</vector>
