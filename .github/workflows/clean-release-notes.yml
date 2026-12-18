@@ -1,0 +1,35 @@
+name: Clean device references in existing notes
+on:
+  push:
+    branches: [chengyin]
+    paths: ['.github/workflows/clean-release-notes.yml']
+permissions:
+  contents: write
+jobs:
+  clean:
+    if: github.repository == 'JingleCate/lx-music-mobile' && github.event.head_commit.message == 'Clean device references in Chengyin notes'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update only matching release descriptions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          base = 'repos/' + os.environ['GITHUB_REPOSITORY'] + '/releases'
+          def api(path, body=None):
+              args = ['gh','api',path]
+              if body is not None:
+                  args += ['-X','PATCH','--input','-']
+              return json.loads(subprocess.check_output(args, input=body))
+          pattern = re.compile(r'colo(?:r|s)\s*os(?:\s*\d+(?:\.\d+)*)?\s*', re.I)
+          for release in api(base+'?per_page=100'):
+              if not re.fullmatch(r'v0\.[23]\.0-beta\.\d+', release['tag_name']): continue
+              path = base+'/'+str(release['id'])
+              original = api(path)['body'] or ''
+              cleaned = pattern.sub('', original)
+              if original == cleaned: continue
+              api(path,json.dumps({'body':cleaned}).encode())
+              assert api(path)['body'] == cleaned
+              print(release['tag_name'], 'verified')
+          PY
