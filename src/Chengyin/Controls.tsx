@@ -1,7 +1,7 @@
 import { Button } from './gluestack'
 import { textSize } from './design'
 import React, { useRef } from 'react'
-import { View, Text, StyleSheet } from 'react-native'
+import { ActivityIndicator, View, Text, StyleSheet } from 'react-native'
 import Glyph from './Glyph'
 import { useTheme } from '@/store/theme/hook'
 import Image from '@/components/common/Image'
@@ -38,4 +38,20 @@ export function Sleep({ compact = false }: { compact?: boolean }) {
     </Button>
     <Timer ref={ref} timeInfo={time} />
   </>
+}
+
+export function ListStatus({ icon, message, action, onPress, busy }: {
+  icon: string, message: string, action?: string, onPress?: () => void, busy?: boolean
+}) {
+  const t = useTheme()
+  return <View style={{ alignItems: 'center', paddingVertical: 22, gap: 10 }} accessibilityLiveRegion="polite">
+    {busy ? <ActivityIndicator color={t['c-primary']} /> : <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: t['c-primary-alpha-800'], alignItems: 'center', justifyContent: 'center' }}>
+      <Glyph name={icon} size={23} color={t['c-primary-font-active']} />
+    </View>}
+    <Text style={{ fontSize: 14, textAlign: 'center', color: t['c-font-label'] }}>{message}</Text>
+    {action && onPress && <Button accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({
+      minHeight: 44, justifyContent: 'center', paddingHorizontal: 20, borderRadius: 22,
+      backgroundColor: t['c-primary-alpha-800'], opacity: pressed ? 0.6 : 1,
+    })}><Label active bold size={14}>{action}</Label></Button>}
+  </View>
 }

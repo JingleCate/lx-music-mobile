@@ -1,11 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AppState, Text } from 'react-native'
+import { AppState, Text, processColor } from 'react-native'
 import { usePlayerMusicInfo } from '@/store/player/hook'
 import player from '@/store/player/state'
 import { useTheme } from '@/store/theme/hook'
 import { useLibrary } from './library'
 
 import { timedWords, type Word } from './logic'
+
+function wordColor(ms: number, start: number, end: number, muted: string, accent: string) {
+  const from = processColor(muted)
+  const to = processColor(accent)
+  if (typeof from !== 'number' || typeof to !== 'number') return accent
+  const fraction = Math.min(1, (ms - start) / Math.max(1, (end - start) * 0.7))
+  const channel = (shift: number) => Math.round(((from >>> shift) & 255) * (1 - fraction) + ((to >>> shift) & 255) * fraction)
+  return 'rgba(' + [channel(16), channel(8), channel(0), channel(24) / 255].join(',') + ')'
+}
 
 const Highlight = ({ words }: { words: Word[] }) => {
   const theme = useTheme()
@@ -46,10 +55,11 @@ const Highlight = ({ words }: { words: Word[] }) => {
       global.state_event.off('playStateChanged', sync)
     }
   }, [])
+  const accent = theme['c-primary-font-active']
+  const muted = theme['c-font-label']
   return <>{words.map((word, index) => (
     <Text key={index} style={{
-      color: ms < word.at ? theme['c-font-label'] : theme['c-primary-font-active'],
-      textDecorationLine: ms >= word.at && ms < word.end ? 'underline' : 'none',
+      color: ms < word.at ? muted : ms >= word.end ? accent : wordColor(ms, word.at, word.end, muted, accent),
     }}>{word.text}</Text>
   ))}</>
 }

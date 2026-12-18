@@ -7,7 +7,7 @@ import { ActivityIndicator, BackHandler, View, FlatList, ScrollView } from 'reac
 import { getList, getSortList, getListDetail } from '@/core/songlist'
 import { getBoardsList, getListDetail as chart } from '@/core/leaderboard'
 import { useTheme } from '@/store/theme/hook'
-import { Art, Label, Action, row } from './Controls'
+import { ListStatus, Art, Label, Action, row } from './Controls'
 import { playSelection } from './playback'
 
 type Tile = { name: string, id: string, img?: string, chart?: boolean }
@@ -61,7 +61,7 @@ export default function Discover({ initial, back }: { initial?: Tile & { source:
     void load().catch(() => { if (live) fail('加载失败，点击重试') }).finally(() => { if (live) wait(false) })
     return () => { live = false }
   }, [selected, refresh, platform, page])
-  const empty = <Button style={{ paddingVertical: 18 }} onPress={() => reload(refresh + 1)}><Label muted>暂无内容，点此重试</Label></Button>
+  const empty = <ListStatus icon="music" message="暂无内容" action="重新加载" onPress={() => reload(refresh + 1)} />
   const header = <>
     <View style={[row,{ marginBottom: 16 }]}>
       {selected && <Action title="返回音乐库" icon="chevron-left" press={() => open()} />}
@@ -69,7 +69,7 @@ export default function Discover({ initial, back }: { initial?: Tile & { source:
       <Action icon="refresh-cw" title="刷新" press={() => { turn(1); reload(refresh + 1) }} />
     </View>
     {busy && <ActivityIndicator color={t['c-primary']} />}
-    {!!failure && !busy && <Button onPress={() => reload(refresh + 1)} style={{paddingVertical:12}}><Label active>{failure}</Label></Button>}
+    {!!failure && !busy && <ListStatus icon="cloud-offline-outline" message={failure.replace("，点击重试", "")} action="重试" onPress={() => reload(refresh + 1)} />}
   </>
   if (selected) return <FlatList key={selected.id} contentContainerStyle={{padding:20}} data={songs} keyExtractor={item => item.id}
       ListHeaderComponent={header} ListEmptyComponent={!busy && !failure ? empty : null}

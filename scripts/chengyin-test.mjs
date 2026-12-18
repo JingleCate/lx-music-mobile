@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { validateLists } from '../src/Chengyin/backup.ts'
-import { accentColor, rank, sleepLabel, timedWords } from '../src/Chengyin/logic.ts'
+import { lyricIndex, accentColor, rank, sleepLabel, timedWords } from '../src/Chengyin/logic.ts'
+const timeline = Array.from({length:1000}, (_, i) => ({time:Math.floor(i/2)*100}))
+for (let ms = -1; ms <= 50100; ms += 17) {
+  assert.equal(lyricIndex(timeline,ms), timeline.findLastIndex(line=>line.time<=ms))
+}
+assert.equal(lyricIndex([],0),-1)
+assert.equal(lyricIndex(timeline,0),1)
 const data = { pinned: ['x', 'a'], order: ['b', 'a', 'c'], recent: [
   { list: 'c', id: '1' }, { list: 'b', id: '2' }, { list: 'c', id: '1' },
 ] }

@@ -1,13 +1,11 @@
-import { playback } from '@/core/player/session'
 import { getListMusics, setTempList } from '@/core/list'
 import { playListById } from '@/core/player/player'
-import { setCurrentTime } from '@/plugins/player/utils'
 import { LIST_IDS } from '@/config/constant'
 import { toast } from '@/utils/tools'
 import type { Entry } from './library'
 
 export { togglePlay, playNext, playPrev, collectMusic, uncollectMusic } from '@/core/player/player'
-export const seekTo = async(seconds: number) => playback.seek(() => setCurrentTime(seconds))
+export { seekTo } from '@/core/player/seek'
 
 // The search, discovery and history views share one persistent temporary list.
 // Serialize writes and skip superseded taps before invoking the player.

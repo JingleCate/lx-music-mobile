@@ -3,8 +3,7 @@ import SongRow from './SongRow'
 import { SongMenuHost } from './SongMenu'
 import Discover from './Discover'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { View, Pressable, FlatList, BackHandler } from 'react-native'
-import Glyph from './Glyph'
+import { View, FlatList, BackHandler } from 'react-native'
 import StatusBar from '@/components/common/StatusBar'
 import { useTheme } from '@/store/theme/hook'
 import { useStatusbarHeight } from '@/store/common/hook'
@@ -17,7 +16,7 @@ import { playSelection, replay, togglePlay } from './playback'
 import { getListMusics } from '@/core/list'
 import { useNotice } from './notice'
 import { useLibrary, useHistory, rank, type Entry } from './library'
-import { Label } from './Controls'
+import { ListStatus } from './Controls'
 import Preferences from './Preferences'
 import Listen from './Listen'
 
@@ -81,11 +80,9 @@ export default function Shell() {
     <SongMenuHost>
     {tab === 2 ? <Discover /> : tab === 1 ? <Search query={query} type={type} source={source} choose={choose} kind={kind} classify={classify} /> : <FlatList<Song | Entry> keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} ref={ref} data={data} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.page }} ListHeaderComponent={header}
       keyExtractor={(item, i) => item.id + i} ListEmptyComponent={tab >= 2 ? null :
-        <View style={{ alignItems: 'center', gap: 10, paddingVertical: 24 }}>
-          <Glyph name={list === 'recent' ? 'clock' : list === 'love' ? 'heart' : 'music'} size={25} color={theme['c-font-label']} />
-          <Label muted size={14}>{list === 'recent' ? '暂无播放记录' : list === 'love' ? '暂无喜欢的歌曲' : '歌单暂无歌曲'}</Label>
-          <Pressable onPress={() => go(1)} style={{ padding: 10 }}><Label active>搜索歌曲</Label></Pressable>
-        </View>}
+        <ListStatus icon={list === 'recent' ? 'clock' : list === 'love' ? 'heart' : 'music'}
+          message={list === 'recent' ? '暂无播放记录' : list === 'love' ? '暂无喜欢的歌曲' : '歌单暂无歌曲'}
+          action="搜索歌曲" onPress={() => go(1)} />}
       renderItem={({ item }) => <SongRow item={item} active={music.id === item.id} playing={playing} onPlay={() => { void play(item) }} />} />}
     </SongMenuHost>
     <BottomBar tab={tab} go={go} openPlayer={openPlayer} />

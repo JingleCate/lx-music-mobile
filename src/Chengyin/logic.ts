@@ -60,3 +60,14 @@ export function sleepLabel(seconds: number) {
   return [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60]
     .slice(left >= 3600 ? 0 : 1).map(n => String(n).padStart(2, '0')).join(':')
 }
+
+export function lyricIndex(lines: readonly { time: number }[], ms: number) {
+  let low = 0
+  let high = lines.length
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2)
+    if (lines[mid].time <= ms) low = mid + 1
+    else high = mid
+  }
+  return low - 1
+}

@@ -95,8 +95,15 @@ export default function Preferences() {
   }, [panel])
   const line = { ...row, justifyContent: 'space-between' as const, minHeight: 52, borderBottomWidth: 0.5, borderColor: theme['c-border-background'] }
   const card = { borderRadius: radius.card, backgroundColor: surfaceColor(theme.isDark), paddingHorizontal: 16, marginBottom: 22, marginTop: 9 }
-  const fold = (title: string) => <Button style={({pressed}) => [line, { opacity: pressed ? 0.5 : 1 }] } onPress={() => open(title)}>
-    <Label>{title}</Label><Glyph name="chevron-right" color={theme['c-font-label']} size={19} />
+  const fold = (title: string) => <Button accessibilityRole="button" style={({pressed}) => [line, { opacity: pressed ? 0.5 : 1 }] } onPress={() => open(title)}>
+    <View style={[row, { gap: 10 }]}>
+      <Glyph name={title === '关于澄音' ? 'information-circle-outline' : 'sync-outline'} color={theme['c-primary-font-active']} size={21} />
+      <Label>{title}</Label>
+    </View>
+    <View style={[row, { gap: 6 }]}>
+      <Label muted size={13}>{title === '关于澄音' ? version : enabled ? sync.status ? '已连接' : '未连接' : '同步已关闭'}</Label>
+      <Glyph name="chevron-right" color={theme['c-font-label']} size={19} />
+    </View>
   </Button>
   if (panel === '同步与备份' || panel === '关于澄音') return <>
     <View style={[row,{ marginBottom:18 }]}><Action icon="chevron-left" title="返回设置" press={() => open('')} /><Label bold size={21}>{panel}</Label></View>

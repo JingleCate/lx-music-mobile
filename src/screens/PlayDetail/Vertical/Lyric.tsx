@@ -69,7 +69,7 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
   const lrcFontSize = useSettingValue('playDetail.vertical.style.lrcFontSize')
   const textAlign = useSettingValue('playDetail.style.align')
   const size = lrcFontSize / 10
-  const lineHeight = setSpText(size) * 1.3
+  const lineHeight = setSpText(size) * 1.45
 
   const colors = useMemo(() => {
     const active = activeLine == lineNum
@@ -148,24 +148,22 @@ export default () => {
   // const imgWidth = useMemo(() => layout.width * 0.75, [layout.width])
   const handleScrollToActive = (index = lineRef.current.line) => {
     if (index < 0) return
+    scrollCancelRef.current?.()
+    scrollCancelRef.current = null
     if (flatListRef.current) {
-      // console.log('handleScrollToActive', index)
-      if (animate.current && scrollInfoRef.current && lineRef.current.line - lineRef.current.prevLine == 1) {
-        let offset = listLayoutInfoRef.current.spaceHeight
-        for (let line = 0; line < index; line++) {
-          offset += listLayoutInfoRef.current.lineHeights[line]
-        }
-        offset += (listLayoutInfoRef.current.lineHeights[line] ?? 0) / 2
+      const { spaceHeight, lineHeights } = listLayoutInfoRef.current
+      let offset = spaceHeight + lineHeights[index] / 2
+      const sequential = lineRef.current.line - lineRef.current.prevLine === 1
+      if (sequential) {
+        for (let i = 0; i < index && Number.isFinite(offset); i++) offset += lineHeights[i]
+      }
+      if (animate.current && scrollInfoRef.current && sequential && Number.isFinite(offset)) {
         try {
-          scrollCancelRef.current = scrollTo(flatListRef.current, scrollInfoRef.current, offset - scrollInfoRef.current.layoutMeasurement.height * 0.42, 600, () => {
+          scrollCancelRef.current = scrollTo(flatListRef.current, scrollInfoRef.current, offset - scrollInfoRef.current.layoutMeasurement.height * 0.42, 420, () => {
             scrollCancelRef.current = null
           })
         } catch {}
       } else {
-        if (scrollCancelRef.current) {
-          scrollCancelRef.current()
-          scrollCancelRef.current = null
-        }
         try {
           flatListRef.current.scrollToIndex({
             index,
@@ -209,12 +207,13 @@ export default () => {
       isPauseScrollRef.current = false
       if (!playerState.isPlay) return
       handleScrollToActive()
-    }, 3000)
+    }, 2400)
   }
 
 
   useEffect(() => {
     return () => {
+      scrollCancelRef.current?.()
       if (delayScrollTimeout.current) {
         clearTimeout(delayScrollTimeout.current)
         delayScrollTimeout.current = null
@@ -326,6 +325,7 @@ export default () => {
         ListFooterComponent={spaceComponent}
         onScrollBeginDrag={handleScrollBeginDrag}
         onScrollEndDrag={onScrollEndDrag}
+        onMomentumScrollEnd={onScrollEndDrag}
         fadingEdgeLength={100}
         initialNumToRender={Math.max(line + 10, 10)}
         onScrollToIndexFailed={handleScrollToIndexFailed}

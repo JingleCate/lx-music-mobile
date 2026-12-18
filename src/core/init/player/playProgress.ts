@@ -1,6 +1,8 @@
+import { trace } from '@/Chengyin/trace'
+import { positionReader, resetSeek, seekTo } from '@/core/player/seek'
 import { updateListMusics } from '@/core/list'
 import { setMaxplayTime, setNowPlayTime } from '@/core/player/progress'
-import { setCurrentTime, getDuration, getPosition } from '@/plugins/player'
+import { getDuration, getPosition } from '@/plugins/player'
 import { formatPlayTime2 } from '@/utils/common'
 import { savePlayInfo } from '@/utils/data'
 import { throttleBackgroundTimer } from '@/utils/tools'
@@ -27,19 +29,21 @@ export default () => {
   let isScreenOn = true
 
   const getCurrentTime = () => {
-    let id = playerState.musicInfo.id
+    const apply = positionReader()
     void getPosition().then(position => {
-      if (!position || id != playerState.musicInfo.id) return
-      setNowPlayTime(position)
+      if (!apply(position)) return
       if (!playerState.isPlay) return
 
       if (settingState.setting['player.isSavePlayTime'] && !playerState.playMusicInfo.isTempPlay && isScreenOn) {
         delaySavePlayInfo()
       }
-    })
+    }).catch(() => {})
   }
   const getMaxTime = async() => {
-    setMaxplayTime(await getDuration())
+    const song = playerState.musicInfo.id
+    const duration = await getDuration()
+    if (song !== playerState.musicInfo.id) return
+    setMaxplayTime(duration)
 
     if (playerState.playMusicInfo.musicInfo && 'source' in playerState.playMusicInfo.musicInfo && !playerState.playMusicInfo.musicInfo.interval) {
       // console.log(formatPlayTime2(playProgress.maxPlayTime))
@@ -73,8 +77,7 @@ export default () => {
   const setProgress = (time: number, maxTime?: number) => {
     if (!playerState.musicInfo.id) return
     // console.log('setProgress', time, maxTime)
-    setNowPlayTime(time)
-    void setCurrentTime(time)
+    void seekTo(time).catch(() => {})
 
     if (maxTime != null) setMaxplayTime(maxTime)
 
@@ -83,7 +86,7 @@ export default () => {
 
 
   const handlePlay = () => {
-    void getMaxTime()
+    void getMaxTime().catch(error => trace('读取歌曲时长', error))
     // prevProgressStatus = 'normal'
     // handleSetTaskBarState(playProgress.progress, prevProgressStatus)
     startUpdateTimeout()
@@ -96,6 +99,7 @@ export default () => {
   }
 
   const handleStop = () => {
+    resetSeek()
     clearUpdateTimeout()
     setNowPlayTime(0)
     setMaxplayTime(0)
@@ -113,6 +117,7 @@ export default () => {
 
 
   const handleSetPlayInfo = () => {
+    resetSeek()
     // restorePlayTime = playProgress.nowPlayTime
     // void setCurrentTime(playerState.progress.nowPlayTime)
     // setMaxplayTime(playProgress.maxPlayTime)
@@ -161,7 +166,9 @@ export default () => {
 
   // 修复在某些设备上屏幕状态改变事件未触发导致的进度条未更新的问题
   AppState.addEventListener('change', (state) => {
-    if (state == 'active' && !isScreenOn) handleScreenStateChanged('ON')
+    if (state !== 'active') return
+    if (!isScreenOn) handleScreenStateChanged('ON')
+    else if (playerState.isPlay) getCurrentTime()
   })
 
   global.app_event.on('play', handlePlay)

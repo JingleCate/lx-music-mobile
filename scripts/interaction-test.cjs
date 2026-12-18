@@ -50,7 +50,7 @@ async function selectionTest() {
   let songs = []
   const played = []
   const service = load('Chengyin/playback',{
-    '@/core/player/session':{}, '@/plugins/player/utils':{},
+    '@/core/player/seek':{},
     '@/utils/tools':{toast(message){ throw Error(message) }},
     '@/config/constant':{LIST_IDS:{TEMP:'temp',DOWNLOAD:'download'}},
     '@/core/player/player':{playListById:async (_,id)=>played.push(id)},
@@ -70,6 +70,50 @@ async function selectionTest() {
   assert.deepEqual(played,['b'])
   assert.equal(songs[0].id,'b')
 }
-Promise.all([searchTest('music'),searchTest('songlist'),selectionTest()])
-  .then(()=>console.log('Search offline, stale response, retry and queue ordering passed'))
+async function seekTest() {
+  const player = { musicInfo:{id:'a'}, progress:{nowPlayTime:10} }
+  const commands = []
+  const seek = load('core/player/seek', {
+    '@/store/player/state':{default:player},
+    './session':{ playback:{seek:run=>run()} },
+    './progress':{setNowPlayTime:value=>{player.progress.nowPlayTime=value}},
+    '@/plugins/player/utils':{setCurrentTime:()=>new Promise((resolve,reject)=>commands.push({resolve,reject}))},
+  })
+  const late = seek.positionReader()
+  assert.equal(seek.positionReader()(10),true)
+  assert.equal(late(8),false)
+  assert.equal(seek.positionReader()(0),false)
+  const old = seek.positionReader()
+  const first = seek.seekTo(80)
+  assert.equal(player.progress.nowPlayTime,80)
+  assert.equal(old(11),false)
+  const during = seek.positionReader()
+  assert.equal(during(12),false)
+  commands[0].resolve()
+  await first
+  assert.equal(during(13),false)
+  assert.equal(seek.positionReader()(12),false)
+  assert.equal(seek.positionReader()(81),true)
+  const second = seek.seekTo(50)
+  const last = seek.seekTo(0)
+  commands[1].reject(Error('obsolete'))
+  await second
+  assert.equal(player.progress.nowPlayTime,0)
+  commands[2].resolve()
+  await last
+  assert.equal(seek.positionReader()(0),true)
+  const failed = seek.seekTo(35)
+  commands[3].reject(Error('failed'))
+  await assert.rejects(failed,/failed/)
+  assert.equal(player.progress.nowPlayTime,0)
+  const changed = seek.seekTo(42)
+  seek.resetSeek()
+  player.musicInfo.id='b'
+  player.progress.nowPlayTime=2
+  commands[4].reject(Error('changed'))
+  await changed
+  assert.equal(player.progress.nowPlayTime,2)
+}
+Promise.all([seekTest(),searchTest('music'),searchTest('songlist'),selectionTest()])
+  .then(()=>console.log('Seek races, rollback, search offline, stale response, retry and queue ordering passed'))
   .catch(error=>{console.error(error);process.exitCode=1})

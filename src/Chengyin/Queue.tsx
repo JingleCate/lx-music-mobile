@@ -2,7 +2,7 @@ import SongRow from './SongRow'
 import { usePlayInfo, usePlayerMusicInfo } from '@/store/player/hook'
 import { getList } from '@/core/player/playInfo'
 import { playSelection } from './playback'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FlatList, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
@@ -27,21 +27,37 @@ export default function Queue() {
     global.state_event.on('playTempPlayListChanged', update)
     return () => { global.state_event.off('playTempPlayListChanged', update) }
   }, [])
+  const rows = useMemo(() => [
+    ...items.map(item => ({ kind: 'later' as const, item })),
+    ...songs.map(item => ({ kind: 'song' as const, item })),
+  ], [items, songs])
   const button = (name: string, onPress: () => void) => (
     <TouchableOpacity accessibilityRole="button" style={{ padding: 10, minHeight: 46, justifyContent: 'center' }} onPress={onPress}>
       <Text size={14} color={theme['c-primary-font-active']}>{name}</Text>
     </TouchableOpacity>
   )
   return (
-    <FlatList style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 18 }} data={songs}
-      keyExtractor={(_, index) => String(index)}
+    <FlatList style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 18 }} data={rows} initialNumToRender={10} maxToRenderPerBatch={8} windowSize={7}
+      keyExtractor={(row, index) => row.kind === 'song' ? 'song-' + row.item.id + '-' + (index - items.length) : 'later-' + row.item.musicInfo.id + '-' + index}
       ListHeaderComponent={<View>
         {current.id ? <Text numberOfLines={1} color={theme['c-primary-font-active']}>正在播放 · {current.name}</Text> : null}
         {items.length ? <Text size={15} style={{ marginVertical: 12 }}>稍后播放 · {items.length}</Text> : null}
-        {items.map((item, index) => {
+      </View>}
+      ListEmptyComponent={!current.id ? <Text color={theme['c-font-label']}>队列为空</Text> : null}
+      renderItem={({ item: row, index }) => {
+        if (row.kind === 'song') {
+          const item = row.item
+          const song = 'progress' in item ? item.metadata.musicInfo : item
+          return <View>
+            {index === items.length ? <Text size={15} style={{ marginVertical: 12 }}>当前列表 · {songs.length}</Text> : null}
+            <SongRow item={song} queue active={current.id === song.id}
+              onPlay={() => { if (playerListId) void playSelection(playerListId, item.id) }} />
+          </View>
+        }
+        const item = row.item
         const song = 'progress' in item.musicInfo ? item.musicInfo.metadata.musicInfo : item.musicInfo
         return (
-          <View key={index} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}>
             <Text color={theme['c-font-label']} style={{ width: 32 }}>{index + 1}</Text>
             <View style={{flex:1}}><SongRow item={song} queue /></View>
             {index > 0 ? button('置顶', () => {
@@ -53,14 +69,6 @@ export default function Queue() {
             })}
           </View>
         )
-        })}
-        {songs.length ? <Text size={15} style={{ marginVertical: 12 }}>当前列表 · {songs.length}</Text> : null}
-      </View>}
-      ListEmptyComponent={!items.length && !current.id ? <Text color={theme['c-font-label']}>队列为空</Text> : null}
-      renderItem={({ item }) => {
-        const song = 'progress' in item ? item.metadata.musicInfo : item
-        return <SongRow item={song} queue active={current.id === song.id}
-          onPlay={() => { if (playerListId) void playSelection(playerListId, item.id) }} />
       }} />
   )
 }

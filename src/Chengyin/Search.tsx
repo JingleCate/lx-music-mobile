@@ -1,6 +1,6 @@
 import { FieldInput, Button } from './gluestack'
 import { useEffect, useMemo, useState } from 'react'
-import { View, FlatList, ActivityIndicator, BackHandler } from 'react-native'
+import { View, FlatList, BackHandler } from 'react-native'
 import { getSearchHistory, addHistoryWord, clearHistoryList } from '@/core/search/search'
 import { useSettingValue } from '@/store/setting/hook'
 import { usePlayerMusicInfo } from '@/store/player/hook'
@@ -10,7 +10,7 @@ import { useSearchResults } from './useSearchResults'
 import { usePlaying } from './usePlaying'
 import { playSelection } from './playback'
 import { surfaceColor, space } from './design'
-import { Label, Art, row, Action } from './Controls'
+import { ListStatus, Label, Art, row, Action } from './Controls'
 import Glyph from './Glyph'
 import SongRow from './SongRow'
 import Discover from './Discover'
@@ -92,7 +92,7 @@ export default function Search({query, type, source, choose, kind, classify}: Pr
   </>
   return <FlatList<Item> data={data} ListHeaderComponent={header} contentContainerStyle={{padding:space.page}}
     keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" keyExtractor={(item,i) => ('title' in item ? item.title : item.id) + ':' + i}
-    ListEmptyComponent={!query.trim() ? null : loading ? <ActivityIndicator color={theme['c-primary']} /> : <Label muted>{failed ? hint : '没有匹配结果'}</Label>}
+    ListEmptyComponent={!query.trim() ? null : <ListStatus busy={loading} icon={failed ? 'cloud-offline-outline' : 'search'} message={loading ? '正在搜索' : failed ? hint : '没有匹配结果'} />}
     ListFooterComponent={!group && (more || failed) ? <Button disabled={loading} onPress={next} style={{alignItems:'center',padding:20}}>
       <Label active>{loading ? '加载中…' : failed ? '重新加载' : '加载更多'}</Label>
     </Button> : null}
