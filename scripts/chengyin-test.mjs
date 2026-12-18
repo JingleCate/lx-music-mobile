@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { validateLists } from '../src/Chengyin/backup.ts'
-import { lyricIndex, accentColor, rank, sleepLabel, timedWords } from '../src/Chengyin/logic.ts'
+import { bookmarkMatches, queueLayout, progressAt, lyricIndex, accentColor, rank, sleepLabel, timedWords } from '../src/Chengyin/logic.ts'
 const timeline = Array.from({length:1000}, (_, i) => ({time:Math.floor(i/2)*100}))
 for (let ms = -1; ms <= 50100; ms += 17) {
   assert.equal(lyricIndex(timeline,ms), timeline.findLastIndex(line=>line.time<=ms))
@@ -32,3 +32,22 @@ assert.throws(() => validateLists([{ ...playlist, list: [null] }]))
 assert.throws(() => validateLists([{ ...playlist, list: [{ name: '缺失编号' }] }]))
 validateLists([{ ...playlist, list: [{ name: '旧版' }] }], true)
 console.log('Chengyin checks passed')
+
+assert.equal(progressAt(75, 300, 240),60)
+assert.equal(progressAt(-5,300,240),0)
+assert.equal(progressAt(310,300,240),240)
+assert.equal(progressAt(80,0,240),0)
+
+for (const later of [0,1,17,1000]) {
+  let offset = later ? 46 : 0
+  for (let i=0;i<later+1000;i++) {
+    const layout=queueLayout(i,later)
+    assert.equal(layout.offset,offset)
+    offset+=layout.length
+  }
+  assert.equal(offset,later*74+64000+(later?90:0))
+}
+const bookmark={source:'wy',id:'1'}
+assert.equal(bookmarkMatches(bookmark,{...bookmark,chart:false}),true)
+assert.equal(bookmarkMatches(bookmark,{...bookmark,chart:true}),false)
+assert.equal(bookmarkMatches(bookmark,{...bookmark,source:'kg'}),false)

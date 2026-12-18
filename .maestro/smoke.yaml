@@ -3,10 +3,19 @@ appId: app.chengyin.mobile
 - launchApp:
     clearState: false
 - scrollUntilVisible:
-    element: "我的音乐"
+    element: "我的歌单"
     direction: DOWN
+- tapOn: "喜欢的歌"
+- assertVisible: "歌单内搜索"
+- back
+- tapOn: "播放队列"
+- assertVisible: "关闭队列"
+- tapOn: "关闭队列"
 - tapOn: "搜索"
-- assertVisible: "搜索歌曲、歌手或专辑"
+- assertVisible: "搜索歌曲"
+- tapOn: "歌单"
+- assertVisible: "搜索歌单"
+- tapOn: "歌曲"
 - tapOn: "网易"
 - tapOn: "音乐库"
 - assertVisible: "推荐歌单"
@@ -37,5 +46,5 @@ appId: app.chengyin.mobile
 - back
 - tapOn: "聆听"
 - scrollUntilVisible:
-    element: "我的音乐"
+    element: "我的歌单"
     direction: DOWN

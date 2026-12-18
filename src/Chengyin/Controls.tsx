@@ -8,9 +8,9 @@ import Image from '@/components/common/Image'
 import Timer, { type TimeoutExitEditModalType, useTimeInfo } from '@/components/TimeoutExitEditModal'
 
 export const row = { flexDirection: 'row', alignItems: 'center' } as const
-export function Label({ children, size = textSize.body, white, muted, bold, active }: React.PropsWithChildren<{ white?: boolean, size?: number, muted?: boolean, bold?: boolean, active?: boolean }>) {
+export function Label({ children, size = textSize.body, lines = 1, white, muted, bold, active }: React.PropsWithChildren<{ lines?: number, white?: boolean, size?: number, muted?: boolean, bold?: boolean, active?: boolean }>) {
   const t = useTheme()
-  return <Text numberOfLines={1} style={{ fontSize: size, fontWeight: bold ? '600' : '400', color: white ? '#fff' : t[active ? 'c-primary-font-active' : muted ? 'c-font-label' : 'c-font'] }}>{children}</Text>
+  return <Text numberOfLines={lines} style={{ fontSize: size, fontWeight: bold ? '600' : '400', color: white ? '#fff' : t[active ? 'c-primary-font-active' : muted ? 'c-font-label' : 'c-font'] }}>{children}</Text>
 }
 export function Action({ icon, title, press, size = 21, active }: { icon: string, title: string, press: () => void, size?: number, active?: boolean }) {
   const t = useTheme()
@@ -32,9 +32,9 @@ export function Sleep({ compact = false }: { compact?: boolean }) {
   const time = useTimeInfo()
   const theme = useTheme()
   return <>
-    <Button accessibilityRole="button" accessibilityLabel="定时停止" style={[row, { gap: 9, minHeight: 46, paddingHorizontal: compact ? 9 : 0 }]} onPress={() => ref.current?.show()}>
-      <Glyph name="clock" size={17} color={theme[time.active ? 'c-primary-font-active' : 'c-font-label']} />
-      {(!compact || time.active) && <Label size={compact ? 12 : 15} active={time.active}>{time.active ? '定时中' : '定时停止'}</Label>}
+    <Button accessibilityRole="button" accessibilityLabel={time.active ? "定时停止，已开启" : "定时停止"} style={[row, { gap: 9, minHeight: 44, minWidth: 44, justifyContent: 'center' }]} onPress={() => ref.current?.show()}>
+      <Glyph name="clock" size={21} color={theme[time.active ? 'c-primary-font-active' : 'c-font-label']} />
+      {!compact && <Label size={15} active={time.active}>{time.active ? '定时中' : '定时停止'}</Label>}
     </Button>
     <Timer ref={ref} timeInfo={time} />
   </>
@@ -53,5 +53,13 @@ export function ListStatus({ icon, message, action, onPress, busy }: {
       minHeight: 44, justifyContent: 'center', paddingHorizontal: 20, borderRadius: 22,
       backgroundColor: t['c-primary-alpha-800'], opacity: pressed ? 0.6 : 1,
     })}><Label active bold size={14}>{action}</Label></Button>}
+  </View>
+}
+
+export function SettingTitle({icon, title}:{icon:string,title:string}) {
+  const t=useTheme()
+  return <View style={[row,{gap:10,flexShrink:1}]}>
+    <Glyph name={icon} color={t['c-primary-font-active']} size={20}/>
+    <Label>{title}</Label>
   </View>
 }

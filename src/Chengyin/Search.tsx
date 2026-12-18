@@ -75,15 +75,23 @@ export default function Search({query, type, source, choose, kind, classify}: Pr
   const header = <>
     <View style={[row, { width: '100%', borderRadius: 15, borderWidth: 1.5, borderColor: focused ? theme['c-primary'] : 'transparent', backgroundColor: surface, paddingHorizontal: 12 }]}>
       <Glyph name="search" size={19} color={theme['c-font-label']} />
-      <FieldInput accessibilityLabel="搜索歌曲、歌手或专辑" onFocus={() => focus(true)} onBlur={() => focus(false)} value={query} onSubmitEditing={save} onChangeText={type} placeholder="搜索歌曲、歌手或专辑" placeholderTextColor={theme['c-font-label']} returnKeyType="search" style={{ flex: 1, height: 48, color: theme['c-font'], paddingHorizontal: 10 }} />
+      <FieldInput accessibilityLabel={'搜索' + kind} onFocus={() => focus(true)} onBlur={() => focus(false)} value={query} onSubmitEditing={save} onChangeText={type} placeholder={'搜索' + kind} placeholderTextColor={theme['c-font-label']} returnKeyType="search" style={{ flex: 1, height: 48, color: theme['c-font'], paddingHorizontal: 10 }} />
       {!!query && <Action title="清空" icon="x" press={() => type('')} />}
     </View>
     <View style={[row,{ backgroundColor: surface, borderRadius: 22, padding: 4, marginTop: 14 }]}>{platforms.map(([id, name]) => <Button accessibilityRole="tab" accessibilityState={{ selected: source === id }} style={({pressed}) => ({ flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 19, opacity: pressed ? 0.6 : 1, backgroundColor: source === id ? theme['c-primary-alpha-800'] : 'transparent' })} key={id} onPress={() => choose(id)}><Label size={13} bold={source === id} muted active={source === id}>{name}</Label></Button>)}</View>
-    {query.trim() ? <View style={[between,{marginVertical:14}]}>
-      {categories.map(value => <Button key={value} style={{paddingVertical:8}} onPress={() => classify(value)}>
+    <View style={[between,{marginVertical:14}]}>
+      {categories.map(value => <Button key={value} accessibilityRole="tab" accessibilityState={{selected:kind === value}} style={{minHeight:44,justifyContent:'center',alignItems:'center',flex:1}} onPress={() => classify(value)}>
         <Label active={kind === value} bold={kind === value} muted>{value}</Label>
       </Button>)}
-    </View> : <>
+    </View>
+    {!!query.trim() && focused && logSearch && <View style={[row,{flexWrap:'wrap',gap:8}]}>
+      {history.filter(h=>h!==query && h.toLowerCase().includes(query.trim().toLowerCase())).slice(0,4).map(h=>
+        <Button key={h} onPress={()=>type(h)} style={{padding:10,borderRadius:16,backgroundColor:surface}}><Label>{h}</Label></Button>)}
+    </View>}
+    {!query.trim() && <>
+      {(!logSearch || !history.length) && !focused && <View style={{alignItems:'center',paddingTop:56,opacity:0.32}}>
+        <Glyph name="search" color={theme['c-font-label']} size={46}/>
+      </View>}
       {logSearch && !!history.length && <><View style={between}><Label size={18} bold>搜索历史</Label><Action icon="trash-2" title="清空搜索历史" press={() => { clearHistoryList(); remember([]) }} /></View>
       <View style={[row,{flexWrap:'wrap',gap:10}]}>{history.slice(0,10).map(word => <Button key={word} onPress={() => type(word)} style={{ padding: 10, backgroundColor: surface, borderRadius: 12 }}><Label>{word}</Label></Button>)}</View></>}
     </>}

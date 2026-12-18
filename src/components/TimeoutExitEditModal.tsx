@@ -1,4 +1,5 @@
-import { Button, Surface, SwitchRoot } from '@/Chengyin/gluestack'
+import { Dialog } from '@/Chengyin/ui'
+import { Button, SwitchRoot } from '@/Chengyin/gluestack'
 import { forwardRef, useImperativeHandle, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import Slider from '@react-native-community/slider'
@@ -50,11 +51,8 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
   const soft = theme['c-primary-alpha-900']
   const ink = theme.isDark ? '#101012' : '#ffffff'
   return (
-    <Surface visible onRequestClose={close} animationType="slide">
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' }}>
-        <Button style={{ flex: 1 }} accessibilityLabel="关闭" onPress={close} />
-        <ScrollView style={{ flexGrow: 0, maxHeight: '90%', backgroundColor: theme['c-content-background'], borderTopLeftRadius: 24, borderTopRightRadius: 24 }}
-          contentContainerStyle={{ padding: 22, gap: 14 }}>
+    <Dialog visible dismiss={close}>
+        <ScrollView style={{flexShrink:1}} contentContainerStyle={{gap:14,paddingVertical:6}}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text size={18}>定时停止</Text>
             <Button onPress={close} hitSlop={12}><Text>关闭</Text></Button>
@@ -77,7 +75,7 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text>播完当前歌曲再停止</Text>
-            <SwitchRoot accessibilityLabel="播完当前歌曲再停止" value={finish} trackColor={{ true: accent }}
+            <SwitchRoot accessibilityLabel="播完当前歌曲再停止" value={finish} thumbColor={finish?accent:theme['c-content-background']} trackColor={{ true: soft }}
               onValueChange={value => { updateSetting({ 'player.timeoutExitPlayed': value }) }} />
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -87,7 +85,6 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
             </Button>
           </View>
         </ScrollView>
-      </View>
-    </Surface>
+    </Dialog>
   )
 })

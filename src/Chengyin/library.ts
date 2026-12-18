@@ -15,6 +15,7 @@ export interface Model {
   recent: Entry[]
   order: string[]
   pinned: string[]
+  saved?: Array<import('./Collection').Bookmark>
   grid: boolean
   motion: boolean
   tint: boolean

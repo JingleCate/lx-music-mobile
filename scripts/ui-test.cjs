@@ -120,3 +120,30 @@ showTrack(999)
 assert.equal(artworks,1002)
 render(null)
 console.log('1000 mounted song rows: 2 artwork renders on track change')
+
+const bar = {}
+const barCode = ts.transpileModule(fs.readFileSync('src/Chengyin/SeekBar.tsx','utf8'), {
+  fileName:'SeekBar.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
+}).outputText
+let responder
+const touchView = p => { if (p.onResponderGrant) responder = p; return p.children ?? null }
+new Function('exports','require',barCode)(bar,id => id === './logic' ? load('src/Chengyin/logic') :
+  id === 'react-native' ? {View:touchView} : mocks[id])
+const commits = []
+const previews = []
+render(e(bar.default,{duration:240,position:10,dragging:false,preview:v=>previews.push(v),commit:v=>commits.push(v)}))
+responder.onLayout({nativeEvent:{layout:{width:300}}})
+const touch = locationX => ({nativeEvent:{locationX}})
+responder.onResponderGrant(touch(225))
+responder.onResponderRelease(touch(225))
+assert.deepEqual(previews,[180])
+assert.deepEqual(commits,[180])
+responder.onResponderGrant(touch(220))
+responder.onResponderMove(touch(45))
+responder.onResponderRelease(touch(30))
+responder.onResponderGrant(touch(10))
+responder.onResponderTerminate()
+assert.deepEqual(commits,[180,24])
+assert.equal(previews.at(-1),null)
+render(null)
+console.log('SeekBar tap, drag and cancellation passed')

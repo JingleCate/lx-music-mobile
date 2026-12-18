@@ -38,6 +38,6 @@ export function Overlay({ children, isOpen, onRequestClose, isKeyboardDismissabl
   isOpen: boolean, onRequestClose: () => void, isKeyboardDismissable: boolean,
   animationPreset: 'fade' | 'slide' | 'none', useRNModal?: boolean
 }>) {
-  return <Modal transparent visible={isOpen} animationType={animationPreset}
+  return <Modal transparent statusBarTranslucent visible={isOpen} animationType={animationPreset}
     onRequestClose={() => { if (isKeyboardDismissable) onRequestClose() }}>{children}</Modal>
 }

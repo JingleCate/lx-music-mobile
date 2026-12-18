@@ -1,3 +1,4 @@
+import { SettingTitle } from './Controls'
 import { Button } from './gluestack'
 import { Toggle } from './ui'
 import { View } from 'react-native'
@@ -55,7 +56,7 @@ export default function Appearance() {
       </View>
       {(['tint', 'motion'] as const).map(key => (
         <View key={key} style={{ flexDirection: 'row', minHeight: 48, alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text>{key === 'motion' ? '减少动效' : '封面取色'}</Text>
+          <SettingTitle icon={key==='motion'?'pulse-outline':'color-palette-outline'} title={key==='motion'?'减少动效':'封面取色'}/>
           <Toggle label={key === 'motion' ? '减少动效' : '封面取色'} value={key === 'motion' ? !prefs.motion : prefs.tint} onChange={value => { change(() => ({ [key]: key === 'motion' ? !value : value })) }} />
         </View>
       ))}

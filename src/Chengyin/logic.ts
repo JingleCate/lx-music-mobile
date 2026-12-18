@@ -71,3 +71,18 @@ export function lyricIndex(lines: readonly { time: number }[], ms: number) {
   }
   return low - 1
 }
+
+export function progressAt(x: number, width: number, duration: number) {
+  return width > 0 ? Math.max(0, Math.min(1, x / width)) * duration : 0
+}
+
+export function queueLayout(index: number, later: number) {
+  const header = later ? 46 : 0
+  const section = later && index >= later ? 44 : 0
+  const offset = header + Math.min(index,later)*74 + Math.max(0,index-later)*64
+  return {index, offset:offset+(index>later?section:0), length:index<later?74:64+(index===later?section:0)}
+}
+
+export function bookmarkMatches(a: {source:string,id:string,chart?:boolean}, b: {source:string,id:string,chart?:boolean}) {
+  return a.id===b.id && a.source===b.source && !!a.chart===!!b.chart
+}

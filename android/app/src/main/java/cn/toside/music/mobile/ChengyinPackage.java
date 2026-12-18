@@ -7,6 +7,12 @@ import android.os.Build;
 import java.util.LinkedHashSet;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.SweepGradient;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
+import com.facebook.react.uimanager.SimpleViewManager;
+import com.facebook.react.uimanager.ThemedReactContext;
 import android.graphics.Color;
 import android.view.View;
 import com.facebook.react.ReactPackage;
@@ -22,7 +28,43 @@ public final class ChengyinPackage implements ReactPackage {
   }
 
   @Override public List<ViewManager> createViewManagers(ReactApplicationContext context) {
-    return Collections.emptyList();
+    return Collections.<ViewManager>singletonList(new SimpleViewManager<View>() {
+      @Override public String getName() { return "ChengyinGrooves"; }
+      @Override protected View createViewInstance(ThemedReactContext ctx) {
+        return new View(ctx) {
+          private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+          private Shader reflection, edge;
+          @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+            float x = w/2f, y = h/2f;
+            if (x<=0 || y<=0) return;
+            reflection = new SweepGradient(x,y,new int[] {
+              0x16000000,0x09ffffff,0x76ffffff,0x08ffffff,0x22000000,
+              0x16000000,0x09ffffff,0x66ffffff,0x08ffffff,0x22000000,0x16000000
+            }, null);
+            edge = new RadialGradient(x,y,Math.min(x,y),
+              new int[]{0x00000000,0x34000000,0x28ffffff,0x00ffffff,0x10000000,0x70ffffff,0x38000000},
+              new float[]{0f,.69f,.71f,.75f,.97f,.99f,1f},Shader.TileMode.CLAMP);
+          }
+          @Override protected void onDraw(Canvas canvas) {
+            float x=getWidth()/2f, y=getHeight()/2f, r=Math.min(x,y);
+            if (r<=0) return;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.WHITE);
+            paint.setShader(reflection);
+            canvas.drawCircle(x,y,r,paint);
+            paint.setShader(edge);
+            canvas.drawCircle(x,y,r,paint);
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(0.6f,r/540f));
+            for(int i=0;i<42;i++){
+              paint.setColor(i%2==0 ? 0x22ffffff : 0x10000000);
+              canvas.drawCircle(x,y,r*(.72f+i*.0059f),paint);
+            }
+          }
+        };
+      }
+    });
   }
 
   public static final class Artwork extends ReactContextBaseJavaModule {

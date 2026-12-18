@@ -1,4 +1,5 @@
-import { Surface, Button } from './gluestack'
+import { Sheet } from './ui'
+import { Button } from './gluestack'
 import { useState, useCallback, useRef, createContext, useContext, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
@@ -70,15 +71,13 @@ export function SongMenuHost({ children }: { children: ReactNode }) {
     </Button>
   return <MenuContext.Provider value={open}>
     {children}
-    {target && <Surface animationType="fade" onRequestClose={choose ? () => browse(false) : close}>
-      <View style={{flex:1,backgroundColor:'#0006',alignItems:'center',justifyContent:'center'}}>
-        <Button onPress={close} style={{position:'absolute',top:0,left:0,right:0,bottom:0}} />
-        <View style={{width:'84%',maxWidth:380,maxHeight:'66%',backgroundColor:t['c-content-background'],borderRadius:22,paddingHorizontal:22,paddingVertical:14}}>
+    {target && <Sheet close={close} back={choose ? () => browse(false) : close}>
+        <View style={{paddingHorizontal:22,flexShrink:1}}>
           <View style={[row,{minHeight:46}]}><View style={{flex:1}}><Label bold size={17}>{choose ? '加入歌单' : target.name}</Label></View>
             <Button accessibilityLabel="关闭" hitSlop={10} onPress={close}><Glyph name="x" size={22} color={t['c-font-label']} /></Button>
           </View>
           <ScrollView>
-            {choose ? lists.filter(l => l.id !== 'love').map(l => entry('music',l.name,() => { void save(l.id) }, l.id)) : <>
+            {choose ? lists.filter(l => l.id !== 'love').map(l => entry('music',l.id === 'default' ? '默认歌单' : l.name,() => { void save(l.id) }, l.id)) : <>
               {entry('heart',liked ? '取消喜欢' : '喜欢',() => { void save('love') })}
               {entry('later','稍后播放',() => {
                 addTempPlayList([{listId:LIST_IDS.PLAY_LATER,musicInfo:target}])
@@ -89,7 +88,6 @@ export function SongMenuHost({ children }: { children: ReactNode }) {
             </>}
           </ScrollView>
         </View>
-      </View>
-    </Surface>}
+    </Sheet>}
   </MenuContext.Provider>
 }

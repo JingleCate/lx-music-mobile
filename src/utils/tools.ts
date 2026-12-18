@@ -3,7 +3,7 @@ import { Platform, ToastAndroid, BackHandler, Linking, Dimensions, Alert, Appear
 import Clipboard from '@react-native-clipboard/clipboard'
 import { storageDataPrefix } from '@/config/constant'
 import { gzipFile, readFile, temporaryDirectoryPath, unGzipFile, unlink, writeFile } from '@/utils/fs'
-import { getSystemLocales, isIgnoringBatteryOptimization, isNotificationsEnabled, requestNotificationPermission, requestIgnoreBatteryOptimization, shareText } from '@/utils/nativeModules/utils'
+import { getSystemLocales, isIgnoringBatteryOptimization, requestIgnoreBatteryOptimization, shareText } from '@/utils/nativeModules/utils'
 import musicSdk from '@/utils/musicSdk'
 import { getData, removeData, saveData } from '@/plugins/storage'
 import BackgroundTimer from 'react-native-background-timer'
@@ -241,47 +241,17 @@ export const clipboardWriteText = (str: string) => {
 }
 
 
-export const checkNotificationPermission = async() => {
-  const isHide = await getData(storageDataPrefix.notificationTipEnable)
-  if (isHide != null) return
-  const enabled = await isNotificationsEnabled()
-  if (enabled) return
-  return new Promise<void>((resolve) => {
-    Alert.alert(
-      global.i18n.t('notifications_check_title'),
-      global.i18n.t('notifications_check_tip'),
-      [
-        {
-          text: global.i18n.t('never_show'),
-          onPress: () => {
-            void saveData(storageDataPrefix.notificationTipEnable, '1')
-            toast(global.i18n.t('disagree_tip'))
-            resolve()
-          },
-        },
-        {
-          text: global.i18n.t('disagree'),
-          onPress: () => {
-            toast(global.i18n.t('disagree_tip'))
-            resolve()
-          },
-        },
-        {
-          text: global.i18n.t('agree_go'),
-          onPress: () => {
-            requestAnimationFrame(() => {
-              void requestNotificationPermission().then((result) => {
-                if (!result) toast(global.i18n.t('disagree_tip'))
-                resolve()
-              })
-            })
-          },
-        },
-      ],
-    )
-  })
+let notificationRequest: Promise<void> | undefined
+export const checkNotificationPermission = () => {
+  if (Platform.OS !== 'android' || Platform.Version < 33) return Promise.resolve()
+  return notificationRequest ??= (async() => {
+    const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
+    if (await PermissionsAndroid.check(permission)) return
+    if (await getData(storageDataPrefix.notificationTipEnable) != null) return
+    await PermissionsAndroid.request(permission)
+    await saveData(storageDataPrefix.notificationTipEnable, '1')
+  })().catch(() => { notificationRequest = undefined })
 }
-
 
 export const checkIgnoringBatteryOptimization = async() => {
   const isHide = await getData(storageDataPrefix.ignoringBatteryOptimizationTipEnable)

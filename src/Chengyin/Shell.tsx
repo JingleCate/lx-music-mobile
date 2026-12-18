@@ -1,5 +1,5 @@
-import { usePlaying } from './usePlaying'
-import SongRow from './SongRow'
+import Collection from './Collection'
+import { useMyList } from '@/store/list/hook'
 import { SongMenuHost } from './SongMenu'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { View, FlatList, BackHandler } from 'react-native'
@@ -10,8 +10,8 @@ import common from '@/store/common/state'
 import { navigations } from '@/navigation'
 import BottomBar from './BottomBar'
 import { space } from './design'
-import { usePlayerMusicInfo } from '@/store/player/hook'
-import { playSelection, replay, togglePlay } from './playback'
+import { playSelection, replay } from './playback'
+import { addTempPlayList } from '@/core/player/tempPlayList'
 import { getListMusics } from '@/core/list'
 import { useNotice } from './notice'
 import { useLibraryValue, useHistory, type Entry } from './library'
@@ -29,13 +29,12 @@ export default function Shell() {
   useHistory()
   const theme = useTheme()
   const top = useStatusbarHeight()
-  const music = usePlayerMusicInfo()
-  const playing = usePlaying()
   const history = useLibraryValue('recent')
   const notify = useRef(toast)
   notify.current = toast
   const [tab, changeTab] = useState(0)
-  const [list, select] = useState('recent')
+  const [list, select] = useState('')
+  const lists = useMyList()
   const [songs, setSongs] = useState<Song[]>([])
   const [query, type] = useState('')
   const [source, choose] = useState<typeof platforms[number][0]>('all')
@@ -43,14 +42,15 @@ export default function Shell() {
   const ref = useRef<FlatList<Song | Entry>>(null)
   useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!tab && list) { select(''); return true }
       if (!tab) return false
       changeTab(0)
       return true
     })
     return () => back.remove()
-  }, [tab])
+  }, [tab,list])
   useEffect(() => {
-    if (tab !== 0 || list === 'recent') {
+    if (tab !== 0 || !list || list === 'recent') {
       setSongs(previous => previous.length ? [] : previous)
       return
     }
@@ -68,9 +68,28 @@ export default function Shell() {
   }, [tab, list])
   const go = (i: number) => {
     ref.current?.scrollToOffset({ offset: 0, animated: false })
+    if (i===0 && tab===0) select('')
     changeTab(i)
   }
-  const play = async(item: Song | Entry) => {
+  const play = async(item: Song | Entry,batch?:(Song|Entry)[]) => {
+    if (batch && 'list' in item) {
+      const sources = new Map<string,Promise<Song[]>>()
+      const ordered=[item,...batch.filter(v=>v.id!==item.id)]
+      const items:LX.Player.TempPlayListItem[]=[]
+      try {
+        for (const v of ordered) {
+          if (!('list' in v)) continue
+          if (!v.song && !sources.has(v.list)) sources.set(v.list,getListMusics(v.list))
+          const track=v.song??(await sources.get(v.list))?.find(s=>s.id===v.id)
+          if(track) items.push({listId:v.list,musicInfo:track})
+        }
+        if(!items.length) return toast('原歌单中已找不到歌曲')
+        const first=ordered.find(v=>v.id===items[0].musicInfo.id)
+        if(first && 'list' in first) await replay(first)
+        if(items.length>1) addTempPlayList(items.slice(1))
+      } catch {toast('无法读取最近播放')}
+      return
+    }
     if ('list' in item) return replay(item)
     return playSelection(list, item.id)
   }
@@ -82,21 +101,18 @@ export default function Shell() {
       return true
     })
   }, [history])
-  const recent = useMemo(() => historySongs.slice(0, 12), [historySongs])
-  const data = tab !== 0 ? [] : list === 'recent' ? historySongs : songs
-  const toggle = () => { if (music.id) togglePlay(); else if (recent.length) void replay(recent[0]); else go(1) }
-  const header = tab === 0 ? <Listen list={list} select={id => { if (id !== list) { setSongs([]); select(id) } }}
-    recent={recent} openPlayer={openPlayer} toggle={toggle} /> : <Preferences />
+  const data = list === 'recent' ? historySongs : songs
+  const title = list==='recent'?'最近播放':list==='love'?'喜欢的歌':list==='default'?'默认歌单':lists.find(l=>l.id===list)?.name ?? '歌单'
   return <View style={{ flex: 1, paddingTop: top, backgroundColor: theme.isDark ? '#09090b' : '#f6f6f7' }}>
     <StatusBar />
     <SongMenuHost>
     <Suspense fallback={<View style={{flex:1}}><ListStatus busy icon="music" message="加载中" /></View>}>
-    {tab === 2 ? <Discover /> : tab === 1 ? <Search query={query} type={type} source={source} choose={choose} kind={kind} classify={classify} /> : <FlatList<Song | Entry> windowSize={7} maxToRenderPerBatch={8} keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} ref={ref} data={data} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.page }} ListHeaderComponent={header}
-      keyExtractor={(item, i) => item.id + '-' + i} ListEmptyComponent={tab >= 2 ? null :
-        <ListStatus icon={list === 'recent' ? 'clock' : list === 'love' ? 'heart' : 'music'}
-          message={list === 'recent' ? '暂无播放记录' : list === 'love' ? '暂无喜欢的歌曲' : '歌单暂无歌曲'}
-          action="搜索歌曲" onPress={() => go(1)} />}
-      renderItem={({ item }) => <SongRow item={item} active={music.id === item.id} playing={playing} onPlay={() => { void play(item) }} />} />}
+    {tab === 2 ? <Discover /> : tab === 1 ? <Search query={query} type={type} source={source} choose={choose} kind={kind} classify={classify} /> : tab===3 ?
+      <FlatList ref={ref} data={[]} renderItem={()=>null} contentContainerStyle={{padding:space.page}} ListHeaderComponent={<Preferences/>}/> :
+      <>
+        <View style={{flex:1,display:list?'none':'flex'}}><Listen recent={historySongs.length} select={id=>{setSongs([]);select(id)}}/></View>
+        {!!list && <Collection<Song|Entry> key={list} listId={list} info={{id:list,name:title}} tracks={data} play={(item,batch)=>{void play(item,batch)}} back={()=>select('')} empty={()=>go(1)}/>}
+      </>}
     </Suspense>
     </SongMenuHost>
     <BottomBar tab={tab} go={go} openPlayer={openPlayer} />

@@ -16,7 +16,7 @@ import { useSettingValue } from '@/store/setting/hook'
 import { useStatus, useUserApiList } from '@/store/userApi'
 import { useProgress } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
-import { Label, Action, row } from './Controls'
+import { SettingTitle, Label, Action, row } from './Controls'
 import { events } from './trace'
 import { version } from './version'
 import { toast } from '@/utils/tools'
@@ -89,7 +89,7 @@ export default function Debug({ compact = false }) {
   }
   const start = () => { sequence.current++; result(''); refresh(); show(true) }
   return <>
-    {compact ? <Action icon="activity" title="播放诊断" press={start} /> : <Button style={[row,{ minHeight: 54, justifyContent: 'space-between' }]} onPress={start}><Label>播放诊断</Label><Label active>查看日志</Label></Button>}
+    {compact ? <Action icon="activity" title="播放诊断" press={start} /> : <Button style={[row,{ minHeight: 54, justifyContent: 'space-between' }]} onPress={start}><SettingTitle title="播放诊断" icon="activity"/><Label active>查看日志</Label></Button>}
     <Dialog visible={open} tall dismiss={() => { sequence.current++; show(false) }}>
         <View style={[row,{ justifyContent: 'space-between' }]}><Label size={20} bold>播放诊断</Label><Action icon="x" title="关闭" press={() => { sequence.current++; show(false) }} /></View>
           <ScrollView><Text selectable style={{ color: t['c-font'], lineHeight: 26 }}>{report}</Text></ScrollView>

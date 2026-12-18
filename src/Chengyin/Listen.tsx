@@ -1,60 +1,113 @@
-import { FieldInput, Button } from './gluestack'
-import { usePlaying } from './usePlaying'
-import { useState } from 'react'
-import { View } from 'react-native'
-import { createList } from '@/core/list'
+import { lazy, useEffect, useState } from 'react'
+import { BackHandler, ScrollView, View } from 'react-native'
+import { createList, getListMusics, removeUserList, updateUserList } from '@/core/list'
 import { useTheme } from '@/store/theme/hook'
 import { useMyList } from '@/store/list/hook'
-import { usePlayerMusicInfo } from '@/store/player/hook'
+import { usePlayInfo } from '@/store/player/hook'
+import { getList } from '@/core/player/playInfo'
 import { useNotice } from './notice'
-import { type Entry } from './library'
+import { change, useLibraryValue } from './library'
 import { Label, Art, Action, row } from './Controls'
-import { surfaceColor, radius, textSize } from './design'
+import { surfaceColor, radius } from './design'
 import Glyph from './Glyph'
 import QueueButton from './QueueButton'
+import { Dialog } from './ui'
+import { FieldInput, Button } from './gluestack'
+import type { Bookmark } from './Collection'
+const Discover = lazy(() => import('./Discover'))
 
-export default function Listen({ list, select, recent, openPlayer, toggle }: {
-  list: string, select: (id: string) => void, recent: Entry[], openPlayer: () => void, toggle: () => void
-}) {
+export default function Listen({select, recent}: {select:(id:string)=>void,recent:number}) {
   const toast = useNotice()
-  const theme = useTheme()
-  const surface = surfaceColor(theme.isDark)
-  const music = usePlayerMusicInfo()
-  const playing = usePlaying()
+  const t = useTheme()
+  const surface = surfaceColor(t.isDark)
   const lists = useMyList()
+  const grid = useLibraryValue('grid')
+  const saved = useLibraryValue('saved') ?? []
+  const [online, show] = useState<Bookmark>()
   const [name, rename] = useState('')
-  const [creating, create] = useState(false)
-  const between = { ...row, justifyContent: 'space-between' as const }
-  const heading = (title: string) => <View style={{marginTop:20,marginBottom:9}}><Label size={textSize.section} bold>{title}</Label></View>
-  return <>
-
-    <Button onPress={() => { if (music.id) openPlayer(); else toggle() }}>
-      <Art wide url={music.pic} />
-      <View style={[between, { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 18, backgroundColor: 'rgba(0,0,0,0.42)', borderBottomLeftRadius: 22, borderBottomRightRadius: 22 }]}>
-        <View style={{ flex: 1, gap: 5 }}>
-          <Label white size={25} bold>{music.name || recent[0]?.name || '搜索歌曲'}</Label>
-          {!!(music.singer || recent[0]?.singer) && <Label white size={13}>{music.singer || recent[0]?.singer}</Label>}
+  const [edit, set] = useState<string>()
+  const [deleting, confirm] = useState(false)
+  const [busy, wait] = useState(false)
+  const [summaries, update] = useState<Record<string,{count:number,pic?:string|null}>>({})
+  const {playerListId} = usePlayInfo()
+  const [count, setCount] = useState(0)
+  useEffect(()=>{
+    let live = true
+    const versions = new Map<string,number>()
+    const refresh = (ids?:string[]) => {
+      setCount(getList(playerListId).length)
+      for (const list of lists) {
+        if (ids && !ids.includes(list.id)) continue
+        const n = (versions.get(list.id) ?? 0)+1
+        versions.set(list.id,n)
+        void getListMusics(list.id).then(songs=>{
+          if (!live || n!==versions.get(list.id)) return
+          const summary = {count:songs.length,pic:songs.find(s=>s.meta.picUrl)?.meta.picUrl}
+          update(old=>({...old,[list.id]:summary}))
+        }).catch(()=>{})
+      }
+    }
+    refresh()
+    global.app_event.on('myListMusicUpdate',refresh)
+    return ()=>{live=false;global.app_event.off('myListMusicUpdate',refresh)}
+  },[lists,playerListId])
+  useEffect(()=>{
+    if (!online) return
+    const sub=BackHandler.addEventListener('hardwareBackPress',()=>{show(undefined);return true})
+    return ()=>sub.remove()
+  },[online])
+  const close=()=>{set(undefined);confirm(false);rename('')}
+  const save=async()=>{
+    if (busy || (!deleting && !name.trim())) return
+    wait(true)
+    try {
+      const item=lists.find(l=>l.id===edit)
+      if (!edit) await createList({name:name.trim()})
+      else if (item && 'locationUpdateTime' in item && item.id!=='love' && item.id!=='default') {
+        if (deleting) await removeUserList([item.id])
+        else await updateUserList([{...item,name:name.trim()}])
+      }
+      close()
+    } catch {toast('歌单更新失败')} finally {wait(false)}
+  }
+  if (online) return <Discover initial={online} back={()=>show(undefined)}/>
+  return <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{padding:20,gap:18}}>
+    <View style={row}><View style={{flex:1}}><Label bold size={26}>聆听</Label></View><Action icon="plus" title="新建歌单" press={()=>set('')}/></View>
+    <View style={[row,{gap:8}]}>
+      {['love','recent','queue'].map((id,i)=><View key={id} style={{flex:1,backgroundColor:surface,borderRadius:radius.card}}>
+        {i===2?<QueueButton card count={count}/>:<Button onPress={()=>select(id)} style={{paddingVertical:16,gap:8,alignItems:'center'}}>
+          <Glyph name={i?'clock':'heart'} size={23} color={t['c-primary']}/>
+          <Label size={14} bold>{i?'最近播放':'喜欢的歌'}</Label>
+          <Label muted size={12}>{i?recent:summaries.love?.count??'—'}</Label>
+        </Button>}
+      </View>)}
+    </View>
+    <View style={row}><View style={{flex:1}}><Label bold size={19}>我的歌单</Label></View>
+      <Action title="切换布局" icon={grid?'list':'grid-outline'} press={()=>change(s=>({grid:!s.grid}))}/>
+    </View>
+    <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:16}}>
+      {lists.filter(l=>l.id!=='love').map(l=>{
+        const info=summaries[l.id]
+        const manage=()=>{if(l.id!=='default'){rename(l.name);set(l.id)}}
+        return <View key={l.id} style={{width:grid?'47%':'100%'}}>
+          <Button onPress={()=>select(l.id)} onLongPress={manage} style={({pressed})=>({flexDirection:grid?'column':'row',alignItems:grid?'stretch':'center',gap:10,opacity:pressed?0.6:1})}>
+            <Art fluid={grid} size={grid?100:58} url={info?.pic}/>
+            <View style={{gap:4,flexGrow:1,flexShrink:1,paddingRight:40}}><Label bold>{l.id==='default'?'默认歌单':l.name}</Label><Label muted size={12}>{info?info.count+' 首':'—'}</Label></View>
+          </Button>
+          {l.id!=='default'&&<View style={{position:'absolute',bottom:0,right:0}}><Action icon="more" title="管理歌单" press={manage}/></View>}
         </View>
-        <View style={{ borderRadius: 30, backgroundColor: surface }}><Action icon={playing ? 'pause' : music.id || recent.length ? 'play' : 'search'} title={playing ? '暂停' : '播放'} press={toggle} active /></View>
+      })}
+    </View>
+    {!!saved.length && <Label bold size={19}>收藏歌单</Label>}
+    {saved.map(s=><Button key={s.source+':'+s.id} onPress={()=>show(s)} style={[row,{gap:12}]}><Art url={s.img}/><View style={{flex:1}}><Label bold>{s.name}</Label>{!!s.author&&<Label muted size={13}>{s.author}</Label>}</View></Button>)}
+    <Dialog visible={edit!==undefined} dismiss={close}>
+      <Label bold size={19}>{deleting?'确认删除此歌单？':edit?'管理歌单':'新建歌单'}</Label>
+      {!deleting && <FieldInput autoFocus value={name} onChangeText={rename} placeholder="歌单名称" placeholderTextColor={t['c-font-label']} style={{height:52,color:t['c-font']}}/>}
+      <View style={[row,{justifyContent:'space-between',minHeight:50}]}>
+        <Button onPress={close}><Label muted>取消</Label></Button>
+        {!!edit&&!deleting&&<Button onPress={()=>confirm(true)}><Label>删除歌单</Label></Button>}
+        <Button disabled={busy} onPress={()=>{void save()}}><Label active>{deleting?'删除':'保存'}</Label></Button>
       </View>
-    </Button>
-
-    <View style={[between,{marginBottom:12,marginTop:14}]}><Label size={24} bold>我的音乐</Label><Action icon={creating ? 'x' : 'plus'} title="新建歌单" press={() => create(!creating)} /></View>
-    {creating && <View style={[row,{marginBottom:12}]}><FieldInput placeholder="歌单名称" placeholderTextColor={theme['c-font-label']} style={{flex:1,color:theme['c-font'],height:48}} value={name} onChangeText={rename} /><Button onPress={() => {
-      if (!name.trim()) return
-      const id = 'userlist_' + Date.now()
-      void createList({name:name.trim(), id}).then(() => { rename(''); create(false); select(id) }).catch(() => toast('创建失败'))
-    }}><Label active>创建</Label></Button></View>}
-    <View style={[row, { gap: 10 }]}>
-      <Button onPress={() => { if (list !== 'love') { select('love') } }} style={({pressed}) => ({ flex: 1, padding: 18, borderRadius: radius.card, backgroundColor: list === 'love' ? theme['c-primary-alpha-800'] : surface, opacity: pressed ? 0.7 : 1 })}>
-        <Glyph name="heart" filled={list === 'love'} size={23} color={theme['c-primary']} /><View style={{ height: 12 }} /><Label bold>我喜欢的音乐</Label>
-      </Button>
-      <View style={{ flex: 1, borderRadius: radius.card, backgroundColor: surface }}><QueueButton card /></View>
-    </View>
-    {heading('歌单与记录')}
-    <View style={{backgroundColor:surface,borderRadius:18,paddingHorizontal:16}}>
-      {[{ id: 'recent', name: '最近播放' }, ...lists.filter(l => l.id !== 'love')].map(l => <Button style={({pressed}) => [row,{gap:12,minHeight:54,opacity:pressed?0.55:1}]} key={l.id} onPress={() => { if (list !== l.id) { select(l.id) } }}><Glyph name={l.id === 'recent' ? 'clock' : 'music'} color={theme[l.id === list ? 'c-primary' : 'c-font-label']} size={19}/><View style={{ flex: 1 }}><Label active={l.id === list}>{l.name}</Label></View>{l.id === list && <Glyph name="check" size={18} color={theme['c-primary']} />}</Button>)}
-    </View>
-    {heading(list === 'recent' ? '最近播放' : list === 'love' ? '我喜欢的音乐' : lists.find(l => l.id === list)?.name || '歌曲')}
-  </>
+    </Dialog>
+  </ScrollView>
 }

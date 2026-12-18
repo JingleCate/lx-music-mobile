@@ -1,7 +1,9 @@
+import { seekTo } from '@/core/player/seek'
+import { toast } from '@/utils/tools'
 import Words from '@/Chengyin/Words'
 import { useLibraryValue } from '@/Chengyin/library'
 import { memo, useMemo, useEffect, useRef, useCallback } from 'react'
-import { View, FlatList, type FlatListProps, type LayoutChangeEvent, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native'
+import { Pressable, View, FlatList, type FlatListProps, type LayoutChangeEvent, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native'
 // import { useLayout } from '@/utils/hooks'
 import { type Line, useLrcPlay, useLrcSet } from '@/plugins/lyric'
 import { createStyle } from '@/utils/tools'
@@ -69,7 +71,8 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
   const lrcFontSize = useSettingValue('playDetail.vertical.style.lrcFontSize')
   const textAlign = useSettingValue('playDetail.style.align')
   const size = lrcFontSize / 10
-  const lineHeight = setSpText(size) * 1.45
+  const selected = activeLine === lineNum
+  const lineHeight = setSpText(size + 2) * 1.42
 
   const colors = useMemo(() => {
     const active = activeLine == lineNum
@@ -80,7 +83,7 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
     ] as const : [
       theme['c-font'],
       theme['c-font-label'],
-      0.72,
+      Math.abs(activeLine-lineNum) <= 1 ? 0.82 : 0.54,
     ] as const
   }, [activeLine, lineNum, theme])
 
@@ -92,27 +95,28 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
   // textBreakStrategy="simple" 用于解决某些设备上字体被截断的问题
   // https://stackoverflow.com/a/72822360
   return (
-    <View style={styles.line} onLayout={handleLayout}>
+    <Pressable accessibilityRole="button" onPress={()=>{void seekTo(line.time / 1000).catch(()=>toast('无法跳转'))}} style={styles.line} onLayout={handleLayout}>
       <AnimatedColorText style={{
         ...styles.lineText,
+        fontWeight: selected ? '700' : '400',
         textAlign,
         lineHeight,
-      }} textBreakStrategy="simple" color={colors[0]} opacity={colors[2]} size={size}>{activeLine === lineNum ? <Words text={line.text} time={line.time} /> : line.text}</AnimatedColorText>
+      }} textBreakStrategy="simple" color={colors[0]} opacity={colors[2]} size={selected ? size + 2 : size}>{activeLine === lineNum ? <Words text={line.text} time={line.time} /> : line.text}</AnimatedColorText>
       {
         line.extendedLyrics.map((lrc, index) => {
           return (<AnimatedColorText style={{
             ...styles.lineTranslationText,
             textAlign,
-            lineHeight: lineHeight * 0.8,
-          }} textBreakStrategy="simple" key={index} color={colors[1]} opacity={colors[2]} size={size * 0.8}>{lrc}</AnimatedColorText>)
+            lineHeight: lineHeight * 0.75,
+          }} textBreakStrategy="simple" key={index} color={colors[1]} opacity={colors[2]} size={size * 0.75}>{lrc}</AnimatedColorText>)
         })
       }
-    </View>
+    </Pressable>
   )
 }, (prevProps, nextProps) => {
   return prevProps.line === nextProps.line &&
-    prevProps.activeLine != nextProps.lineNum &&
-    nextProps.activeLine != nextProps.lineNum
+    Math.abs(prevProps.activeLine-nextProps.lineNum)>1 &&
+    Math.abs(nextProps.activeLine-nextProps.lineNum)>1
 })
 const wait = async() => new Promise(resolve => setTimeout(resolve, 100))
 
