@@ -4,7 +4,8 @@ import { LIST_IDS } from '@/config/constant'
 import { createList, getListMusics, overwriteList, overwriteListFull, overwriteListMusics } from '@/core/list'
 import { filterMusicList, fixNewMusicInfoQuality, toNewMusicInfo } from '@/utils'
 import { log } from '@/utils/log'
-import { confirmDialog, handleReadFile, handleSaveFile, showImportTip, toast } from '@/utils/tools'
+import { confirmDialog } from './prompts'
+import { handleReadFile, handleSaveFile, toast } from '@/utils/tools'
 import listState from '@/store/list/state'
 
 
@@ -40,6 +41,10 @@ const latest = async() => {
   return a && (!b || a.saved > b.saved) ? a : b
 }
 
+export const snapshotInfo = async() => {
+  const data=await latest()
+  return data ? {saved:data.saved,count:data.lists.length,tracks:data.lists.reduce((sum,list)=>sum+list.list.length,0)} : null
+}
 export const snapshot = async() => {
   const old = await latest()
   const slot = old?.slot === 0 ? 1 : 0
@@ -57,8 +62,9 @@ export const restoreSnapshot = async() => {
     const data = await latest()
     if (!data) return toast('暂无可恢复的歌单')
     if (!await confirmDialog({
+      title:'恢复本机备份？', icon:'refresh-cw', danger:true,
       message: '恢复 ' + new Date(data.saved).toLocaleString() + ' 的歌单？当前歌单会先自动备份。',
-      cancelButtonText: '取消', confirmButtonText: '恢复', bgClose: false,
+      cancelButtonText: '取消', confirmButtonText: '恢复',
     })) return
     await snapshot()
     const [defaults, favorites, ...custom] = data.lists
@@ -128,11 +134,11 @@ const importPart = async(listData: LX.ConfigFile.MyListInfoPart['data'], positio
   const targetList = listState.allList.find(l => l.id === listData.id)
   if (targetList) {
     const confirm = await confirmDialog({
-      message: global.i18n.t('list_import_part_confirm', { importName: listData.name, localName: targetList.name }),
-      cancelButtonText: global.i18n.t('list_import_part_button_cancel'),
-      confirmButtonText: global.i18n.t('list_import_part_button_confirm'),
-      bgClose: false,
+      title:'发现相同编号的歌单', danger:true,
+      message:'导入「'+listData.name+'」时，是否覆盖「'+targetList.name+'」？也可以保留原歌单，另存为新歌单。',
+      cancelButtonText:'另存为新歌单', confirmButtonText:'覆盖',
     })
+    if (confirm === undefined) return
     if (confirm) {
       listData.name = targetList.name
       await snapshot()
@@ -172,10 +178,9 @@ export const handleImportListPart = async(data: LX.ConfigFile.MyListInfoPart['da
 
 const showConfirm = async() => {
   return confirmDialog({
-    message: global.i18n.t('list_import_part_confirm_tip'),
-    cancelButtonText: global.i18n.t('dialog_cancel'),
-    confirmButtonText: global.i18n.t('confirm_button_text'),
-    bgClose: false,
+    title:'导入歌单？', icon:'download-outline',
+    message:'编号相同的歌单会被覆盖。导入前将自动备份当前歌单。',
+    cancelButtonText:'取消', confirmButtonText:'导入',
   })
 }
 const importPlayList = async(path: string) => {
@@ -234,7 +239,7 @@ const importPlayList = async(path: string) => {
       return true
     // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
     default:
-      showImportTip(configData.type)
+      toast('不支持此文件，请选择歌单备份文件')
       return true
   }
 }
@@ -243,7 +248,7 @@ export const handleImportList = (path: string) => {
   if (pending) return
   pending = true
   toast(global.i18n.t('setting_backup_part_import_list_tip_unzip'))
-  void importPlayList(path).then((skipTip) => {
+  return importPlayList(path).then((skipTip) => {
     if (skipTip) return
     toast(global.i18n.t('setting_backup_part_import_list_tip_success'))
   }).catch((err) => {
@@ -265,7 +270,7 @@ export const handleExportList = (path: string) => {
   if (pending) return
   pending = true
   toast(global.i18n.t('setting_backup_part_export_list_tip_zip'))
-  void exportAllList(path).then(() => {
+  return exportAllList(path).then(() => {
     toast(global.i18n.t('setting_backup_part_export_list_tip_success'))
   }).catch((err: any) => {
     log.error(err.message)

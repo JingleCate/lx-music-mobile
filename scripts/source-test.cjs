@@ -20,7 +20,7 @@ global.lx = { apiInitPromise: [Promise.resolve(true),true], qualityList: {} }
 global.i18n = { t: k => k }
 const setting = { 'common.apiSource': '' }
 const state = { list: [] }
-let listener, loaded, buttons, sent
+let listener, loaded, sent
 mocks['@/store/setting/state'] = { default: { setting } }
 mocks['./common'] = { updateSetting: patch => Object.assign(setting, patch) }
 mocks['@/utils/data'] = run('utils/data', s => `
@@ -33,7 +33,7 @@ mocks['@/store/userApi'] = { state, action: { addUserApi: item => state.list.pus
 mocks['@/utils/nativeModules/userApi'] = { onScriptAction: fn => { listener = fn }, loadScript: data => { loaded = data }, sendAction: (_, data) => { sent = data }, destroy() {} }
 mocks['@/utils/tools'] = { tipDialog() {} }
 mocks['react-native-background-timer'] = { default: { setTimeout, clearTimeout } }
-mocks['react-native'] = { Alert: { alert: (title, message, actions) => { buttons = actions } } }
+const prompts = mocks['@/Chengyin/prompts'] = mocks['./prompts'] = run('Chengyin/prompts')
 mocks['@/core/userApi'] = mocks['./userApi'] = run('core/userApi')
 mocks['./player/requests'] = run('core/player/requests')
 const api = mocks['@/core/apiSource'] = run('core/apiSource')
@@ -45,7 +45,8 @@ async function main() {
   else await ui.handleImportScript('\ufeff  ' + raw)
   assert.equal(state.list.length, 1)
   assert.equal(loaded, undefined)
-  buttons[1].onPress()
+  assert.match(prompts.current().message,/网络/)
+  prompts.current().finish(true)
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(loaded.script, raw.trimStart())
   assert.equal(setting['common.apiSource'],loaded.id)

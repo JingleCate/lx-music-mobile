@@ -1,5 +1,7 @@
+import { lyricPositionReader } from './player/seek'
 import {
   play as lrcPlay,
+  syncLyricPosition,
   setLyric as lrcSetLyric,
   pause as lrcPause,
   setPlaybackRate as lrcSetPlaybackRate,
@@ -73,13 +75,7 @@ export const stop = () => {
 export const setPlaybackRate = async(playbackRate: number) => {
   lrcSetPlaybackRate(playbackRate)
   await setDesktopLyricPlaybackRate(playbackRate)
-  if (playerState.isPlay) {
-    setTimeout(() => {
-      void getPosition().then((position) => {
-        handlePlay(position * 1000)
-      })
-    })
-  }
+  if (playerState.isPlay) setTimeout(() => { if (playerState.isPlay) play() })
 }
 
 /**
@@ -90,6 +86,7 @@ export const toggleTranslation = async(isShowTranslation: boolean) => {
   lrcToggleTranslation(isShowTranslation)
   await toggleDesktopLyricTranslation(isShowTranslation)
   if (playerState.isPlay) play()
+  else syncLyricPosition(playerState.progress.nowPlayTime, false)
 }
 
 /**
@@ -100,11 +97,15 @@ export const toggleRoma = async(isShowLyricRoma: boolean) => {
   lrcToggleRoma(isShowLyricRoma)
   await toggleDesktopLyricRoma(isShowLyricRoma)
   if (playerState.isPlay) play()
+  else syncLyricPosition(playerState.progress.nowPlayTime, false)
 }
 
 export const play = () => {
+  const song = playerState.musicInfo.id
+  const resolvePosition = lyricPositionReader()
   void getPosition().then((position) => {
-    handlePlay(position * 1000)
+    if (!playerState.isPlay || playerState.musicInfo.id !== song) return
+    handlePlay(resolvePosition(position) * 1000)
   })
 }
 
@@ -120,4 +121,5 @@ export const setLyric = async() => {
   }
 
   if (playerState.isPlay) play()
+  else syncLyricPosition(playerState.progress.nowPlayTime, false)
 }

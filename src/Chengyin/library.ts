@@ -22,6 +22,7 @@ export interface Model {
   album?: boolean
   duration?: boolean
   accent?: number
+  updateChannel?: 'stable' | 'preview'
 }
 const key = '@chengyin/library/v1'
 const defaults: Model = { recent: [], order: [], pinned: [], grid: true, motion: true, tint: true }

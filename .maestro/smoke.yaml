@@ -5,6 +5,10 @@ appId: app.chengyin.mobile
 - scrollUntilVisible:
     element: "我的歌单"
     direction: DOWN
+- tapOn: "新建歌单"
+- assertVisible: "歌单名称"
+- assertVisible: "创建"
+- tapOn: "取消"
 - tapOn: "喜欢的歌"
 - assertVisible: "歌单内搜索"
 - back
@@ -19,6 +23,9 @@ appId: app.chengyin.mobile
 - tapOn: "网易"
 - tapOn: "音乐库"
 - assertVisible: "推荐歌单"
+- tapOn: "切换音乐平台"
+- assertVisible: "音乐平台"
+- back
 - tapOn: "设置"
 - scrollUntilVisible:
     element: "自定义音源"

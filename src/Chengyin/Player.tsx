@@ -1,10 +1,11 @@
+import { MiniContent, miniHeight } from './BottomBar'
 import { lyricIndex } from './logic'
 import { usePlaying } from './usePlaying'
 import Debug from './Debug'
 import { useSettingValue } from '@/store/setting/hook'
 import { updateSetting } from '@/core/common'
 import { useCallback, useEffect, useRef, useMemo, useState } from 'react'
-import { requireNativeComponent, type ViewProps, Animated, Easing, AppState, View, NativeModules, findNodeHandle, Pressable, useWindowDimensions, ScrollView } from 'react-native'
+import { type LayoutRectangle, requireNativeComponent, type ViewProps, Animated, Easing, AppState, View, NativeModules, findNodeHandle, Pressable, useWindowDimensions, ScrollView } from 'react-native'
 import Glyph from './Glyph'
 import PagerView from 'react-native-pager-view'
 import SeekBar from './SeekBar'
@@ -23,7 +24,7 @@ import { useNotice } from './notice'
 
 const Grooves = requireNativeComponent<ViewProps>('ChengyinGrooves')
 
-export default function Player({ componentId }: { componentId: string }) {
+export default function Player({ componentId, dock, dismiss }: { componentId:string, dock?:LayoutRectangle, dismiss?:()=>void }) {
   const toast = useNotice()
   const song = usePlayerMusicInfo()
   const tint = useLibraryValue('tint')
@@ -62,7 +63,12 @@ export default function Player({ componentId }: { componentId: string }) {
   const top = useStatusbarHeight()
   const { width, height } = useWindowDimensions()
   const landscape = width >= 600 && width > height
-  const { offset, close, handlers } = useDismiss(componentId, height, motion)
+  const [frame, layout]=useState<LayoutRectangle>()
+  const fullHeight=frame?.height ?? height
+  const fullWidth=frame?.width ?? width
+  const destination=dock && dock.height>90 && song.id ? dock.y : fullHeight
+  const { offset, close, handlers } = useDismiss(componentId, Math.max(1,destination), motion, dismiss)
+  const interpolate=(from:number,to:number)=>offset.interpolate({inputRange:[0,1],outputRange:[from,to],extrapolate:'clamp'})
   const small = height - top < 690
   const inset = width < 360 ? 18 : 28
   const size = landscape ? Math.max(120, Math.min(width * 0.44, height - top - 84)) : Math.max(128, Math.min(width - inset * 2, height - top - (small ? 310 : 350), 420))
@@ -115,7 +121,12 @@ export default function Player({ componentId }: { componentId: string }) {
   }).sort((a, b) => a.time - b.time), [song.lrc])
   const index = lyricIndex(lines, (seek ?? p.nowPlayTime) * 1000)
   const between = { ...row, justifyContent: 'space-between' as const }
-  return <Animated.View style={{ flex: 1, transform: [{ translateY: offset }] }}>
+  return <View accessibilityViewIsModal onLayout={e=>layout(e.nativeEvent.layout)} style={{position:'absolute',top:0,bottom:0,left:0,right:0,zIndex:100,elevation:12}}>
+    <Animated.View style={{position:'absolute',left:0,right:0,top:interpolate(0,destination),height:interpolate(fullHeight,miniHeight),
+      borderRadius:interpolate(0,22),overflow:'hidden',backgroundColor:t['c-content-background'],
+      opacity:offset.interpolate({inputRange:[0,0.94,1],outputRange:[1,1,0]})}}>
+    <Animated.View style={{width:fullWidth,height:fullHeight,opacity:offset.interpolate({inputRange:[0,0.45,0.83,1],outputRange:[1,1,0,0]}),
+      transform:[{scale:interpolate(1,0.85)}]}}>
     <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: top, paddingBottom: small ? 6 : 16, backgroundColor: t['c-content-background'] }}>
     {tint && previous && <Animated.View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,left:0,right:0,backgroundColor:previous,opacity:glow.interpolate({inputRange:[0,1],outputRange:[t.isDark?0.2:0.25,0]})}}/>}
     <Animated.View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,left:0,right:0,opacity:glow}}>
@@ -174,7 +185,7 @@ export default function Player({ componentId }: { componentId: string }) {
         }} />
       <View style={between}><Label muted active={seek !== null} size={12}>{seek === null ? p.nowPlayTimeStr : Math.floor(seek / 60) + ':' + String(Math.floor(seek % 60)).padStart(2, '0')}</Label><Label muted size={12}>{p.maxPlayTimeStr}</Label></View>
       <View style={[between,{ marginBottom: small ? 4 : 14 }]}>
-        <Action title="播放模式" icon={mode === 'random' ? 'shuffle' : 'repeat'} active={mode === 'singleLoop'} press={cycle} />
+        <Action size={23} title="播放模式" icon={mode === 'random' ? 'shuffle' : 'repeat'} active={mode === 'singleLoop'} press={cycle} />
         <Action title="上一首" icon="skip-back" press={() => { void playPrev() }} />
         <Pressable accessibilityRole="button" accessibilityLabel={playing ? '暂停' : '播放'} onPress={togglePlay} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.94 : 1 }], borderRadius: 32, borderWidth: 2, borderColor: t['c-font'], width: 62, height: 62, alignItems: 'center', justifyContent: 'center' })}><Glyph name={playing ? "pause" : "play"} color={t['c-font']} size={26} /></Pressable>
         <Action title="下一首" icon="skip-forward" press={() => { void playNext() }} />
@@ -183,5 +194,11 @@ export default function Player({ componentId }: { componentId: string }) {
     </View>
     </View>
     </ScrollView>
-  </Animated.View>
+    </Animated.View>
+    {destination<fullHeight && <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{
+      position:'absolute',left:14,right:14,top:0,height:miniHeight,paddingVertical:7,flexDirection:'row',alignItems:'center',
+      opacity:offset.interpolate({inputRange:[0,0.58,0.86,1],outputRange:[0,0,1,1]}),
+    }}><MiniContent openPlayer={close}/></Animated.View>}
+    </Animated.View>
+  </View>
 }

@@ -19,6 +19,7 @@ let data={defaultList:[song],loveList:[],userList:[]}
 let file
 let fail=false
 const api=load('src/Chengyin/backupActions.ts',{
+ './prompts':{confirmDialog:async()=>true},
  '@/Chengyin/backup':validator,
  '@/config/constant':{LIST_IDS:{DEFAULT:'default',LOVE:'love'}},
  '@/utils/fs':{privateStorageDirectoryPath:'private',readFile:async p=>disk.get(p),existsFile:async p=>disk.has(p),writeFile:async(p,s)=>disk.set(p,fail?'broken':s)},
@@ -34,6 +35,7 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve))
  api.handleImportList('file');await flush()
  assert.equal(data.defaultList.length,0)
  assert.equal(disk.size,1)
+ assert.equal((await api.snapshotInfo()).tracks,1)
  await api.restoreSnapshot()
  assert.deepEqual(data.defaultList,[song])
  await api.restoreSnapshot()

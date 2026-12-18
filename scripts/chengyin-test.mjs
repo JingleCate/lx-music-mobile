@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { validateLists } from '../src/Chengyin/backup.ts'
-import { bookmarkMatches, queueLayout, progressAt, lyricIndex, accentColor, rank, sleepLabel, timedWords } from '../src/Chengyin/logic.ts'
+import { reorder, bookmarkMatches, queueLayout, progressAt, lyricIndex, accentColor, rank, sleepLabel, timedWords } from '../src/Chengyin/logic.ts'
 const timeline = Array.from({length:1000}, (_, i) => ({time:Math.floor(i/2)*100}))
 for (let ms = -1; ms <= 50100; ms += 17) {
   assert.equal(lyricIndex(timeline,ms), timeline.findLastIndex(line=>line.time<=ms))
@@ -51,3 +51,10 @@ const bookmark={source:'wy',id:'1'}
 assert.equal(bookmarkMatches(bookmark,{...bookmark,chart:false}),true)
 assert.equal(bookmarkMatches(bookmark,{...bookmark,chart:true}),false)
 assert.equal(bookmarkMatches(bookmark,{...bookmark,source:'kg'}),false)
+
+const original=['a','b','c','d']
+assert.deepEqual(reorder(original,0,3),['b','c','d','a'])
+assert.deepEqual(reorder(original,3,1),['a','d','b','c'])
+assert.deepEqual(reorder(original,1,1),original)
+assert.deepEqual(reorder(original,2,-1),original)
+assert.deepEqual(original,['a','b','c','d'])

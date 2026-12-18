@@ -147,3 +147,35 @@ assert.deepEqual(commits,[180,24])
 assert.equal(previews.at(-1),null)
 render(null)
 console.log('SeekBar tap, drag and cancellation passed')
+
+const dialogUI = {}
+const dialogCode = ts.transpileModule(fs.readFileSync('src/Chengyin/ui.tsx','utf8'), {
+  fileName:'ui.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
+}).outputText
+const dependencies = {
+  ...mocks, './gluestack':kit, './library':{}, './Glyph':{default:hidden},
+  './design':{radius:{modal:24},space:{page:20}},
+  'react-native':{...native,Text:hidden,ActivityIndicator:hidden,StyleSheet:{create:v=>v},processColor:()=>0},
+}
+new Function('exports','require',dialogCode)(dialogUI,id=>dependencies[id])
+let actions = 0
+render(e(dialogUI.DialogButton,{label:'保存',primary:true,press:()=>actions++}))
+props.Pressable.onPress({})
+assert.equal(actions,1)
+render(e(dialogUI.DialogButton,{label:'保存',busy:true,press:()=>actions++}))
+assert.equal(props.Pressable.disabled,true)
+render(e(dialogUI.ChoiceRow,{label:'标准',selected:true,press:()=>actions++}))
+assert.equal(props.Pressable.accessibilityState.checked,true)
+props.Pressable.onPress({})
+assert.equal(actions,2)
+render(null)
+console.log('Dialog primary action, busy lock and selected radio passed')
+
+const rowsWithSeparators = children => React.Children.toArray(dialogUI.SettingRows({children}).props.children)
+const oneRow = e(React.Fragment,null,e(hidden),false,null)
+const mixedRows = rowsWithSeparators([oneRow,false,e(hidden),null,e(hidden)])
+assert.equal(mixedRows.length,3)
+assert.deepEqual(mixedRows.map(r=>React.Children.count(React.Children.toArray(r.props.children))),[1,2,2])
+assert.equal(rowsWithSeparators(null).length,0)
+assert.equal(React.Children.toArray(rowsWithSeparators(oneRow)[0].props.children).length,1)
+console.log('Settings separators: empty, single, conditional and grouped rows passed')

@@ -98,9 +98,9 @@ def getNpmPackageJson() {
     return packageJson
 }
 def npmPackageJson = getNpmPackageJson()
-def verCode = 89
+def verCode = 90
 // Chengyin uses its own version without changing the upstream data migration version.
-def verName = "0.3.0-beta.5"
+def verName = "0.3.0-beta.6"
 def applicationName = npmPackageJson["name"]
 
 android {
@@ -204,6 +204,3 @@ dependencies {
 }
 
 apply from: file("../../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"); applyNativeModulesAppBuildGradle(project)
-
-project.ext.vectoricons = [iconFontNames: ['Ionicons.ttf']]
-apply from: "../../node_modules/react-native-vector-icons/fonts.gradle"

@@ -1,6 +1,6 @@
 import { SettingTitle } from './Controls'
 import { Button } from './gluestack'
-import { Toggle } from './ui'
+import { SettingRows, Toggle } from './ui'
 import { View } from 'react-native'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
@@ -22,8 +22,8 @@ export default function Appearance() {
     void getTheme().then(applyTheme)
   }
   return (
-    <View style={{ paddingVertical: 12 }}>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+    <SettingRows>
+      <View style={{ flexDirection: 'row', gap: 10, paddingVertical:16 }}>
         {['浅色', '深色', '跟随系统'].map((name, i) => (
           <Button key={name} accessibilityRole="radio" accessibilityState={{ checked: mode === i }}
             style={{ flex: 1, alignItems: 'center' }} onPress={() => { select(i) }}>
@@ -40,7 +40,8 @@ export default function Appearance() {
           </Button>
         ))}
       </View>
-      <Text style={{ marginVertical: 10 }}>主题色</Text>
+      <View style={{paddingVertical:10}}>
+      <Text style={{ marginBottom: 6 }}>主题色</Text>
       <View style={{ flexDirection: 'row' }}>
         {palette.map(([name, light, dark], i) => {
           const selected = (prefs.accent ?? 0) === i
@@ -54,12 +55,13 @@ export default function Appearance() {
           )
         })}
       </View>
+      </View>
       {(['tint', 'motion'] as const).map(key => (
-        <View key={key} style={{ flexDirection: 'row', minHeight: 48, alignItems: 'center', justifyContent: 'space-between' }}>
+        <View key={key} style={{ flexDirection: 'row', minHeight: 56, alignItems: 'center', justifyContent: 'space-between' }}>
           <SettingTitle icon={key==='motion'?'pulse-outline':'color-palette-outline'} title={key==='motion'?'减少动效':'封面取色'}/>
           <Toggle label={key === 'motion' ? '减少动效' : '封面取色'} value={key === 'motion' ? !prefs.motion : prefs.tint} onChange={value => { change(() => ({ [key]: key === 'motion' ? !value : value })) }} />
         </View>
       ))}
-    </View>
+    </SettingRows>
   )
 }

@@ -1,5 +1,6 @@
-import { queueLayout } from './logic'
-import { Dialog } from './ui'
+import Glyph from './Glyph'
+import { queueLayout, reorder } from './logic'
+import { Dialog, DialogButton } from './ui'
 import { stop } from '@/core/player/player'
 import { setPlayListId, setPlayMusicInfo, updatePlayIndex } from '@/core/player/playInfo'
 import { clearPlayedList } from '@/core/player/playedList'
@@ -18,7 +19,7 @@ import { usePlayInfo, usePlayerMusicInfo } from '@/store/player/hook'
 import { getList } from '@/core/player/playInfo'
 import { playSelection } from './playback'
 import { useEffect, useMemo, useState } from 'react'
-import { FlatList, TouchableOpacity, View } from 'react-native'
+import { Animated, FlatList, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
 import player from '@/store/player/state'
@@ -42,13 +43,15 @@ export default function Queue({close}:{close:()=>void}) {
     } catch {toast('停止播放失败')}
   }
   // Detach the playing sequence before editing it. Never remove from the source playlist.
-  const exclude = async(id:string)=>{
-    if (editing.current || !playerListId || id===current.id) return
+  const revise = async(id:string, to?:number)=>{
+    if (editing.current || !playerListId || (to===undefined && id===current.id)) return
     editing.current=true
     const original=player.playMusicInfo.musicInfo
     try {
-      const remaining=songs.filter((s):s is LX.Music.MusicInfo=>!('progress' in s) && s.id!==id)
-      if (remaining.length!==songs.length-1) return
+      const source=songs.filter((s):s is LX.Music.MusicInfo=>!('progress' in s))
+      const from=source.findIndex(s=>s.id===id)
+      if (source.length!==songs.length || from<0 || from===to) return
+      const remaining=to===undefined ? source.filter(s=>s.id!==id) : reorder(source,from,to)
       await overwriteListMusics(LIST_IDS.TEMP,remaining)
       if (player.playInfo.playerListId!==playerListId || player.playMusicInfo.musicInfo!==original) return
       setPlayListId(LIST_IDS.TEMP)
@@ -56,7 +59,7 @@ export default function Queue({close}:{close:()=>void}) {
       clearPlayedList()
       updatePlayIndex()
       setSongs(remaining)
-    } catch {toast('无法移除歌曲')} finally {editing.current=false}
+    } catch {toast('无法更新播放队列')} finally {editing.current=false}
   }
   const { playerListId } = usePlayInfo()
   const current = usePlayerMusicInfo()
@@ -93,6 +96,57 @@ export default function Queue({close}:{close:()=>void}) {
     ref.current?.scrollToOffset({offset:Math.max(0,layout.offset+layout.length-64-height/3),animated:false})
   }
   useEffect(()=>{if(!manual) locate()},[index,height,manual,items.length])
+  const drag = useRef<{start:number,from:number,source:typeof rows}|undefined>(undefined)
+  const dragOffset=useRef(new Animated.Value(0)).current
+  const [target, highlight]=useState(-1)
+  const began = (from:number,start:number)=>{
+    if(editing.current) return
+    drag.current={start,from,source:rows}
+    dragOffset.setValue(0)
+    browse(true)
+    highlight(from)
+  }
+  const cancel=()=>{dragOffset.setValue(0);drag.current=undefined;highlight(-1)}
+  const move = (y:number,finish=false)=>{
+    const d=drag.current
+    if (!d || d.source!==rows) return cancel()
+    const later=d.from<items.length
+    const first=later?0:items.length
+    const last=later?items.length-1:rows.length-1
+    const to=Math.min(last,Math.max(first,d.from+Math.round((y-d.start)/(later?74:64))))
+    if(!finish) {
+      const step=later?74:64
+      dragOffset.setValue(Math.min((last-d.from)*step,Math.max((first-d.from)*step,y-d.start)))
+      return highlight(to)
+    }
+    cancel()
+    if(d.from===to) return
+    if (later) {
+      if (items.length!==player.tempPlayList.length || items.some((it,i)=>it!==player.tempPlayList[i])) return
+      const sorted=reorder(items,d.from,to)
+      player.tempPlayList.splice(0,items.length,...sorted)
+      global.state_event.playTempPlayListChanged({...player.tempPlayList})
+    } else {
+      void revise(songs[d.from-first].id,to-first)
+    }
+  }
+  const displacement=(i:number)=>{
+    const from=drag.current?.from
+    if(from===undefined || target<0) return 0
+    if(i===from) return dragOffset
+    const step=from<items.length?74:64
+    if(i>from && i<=target) return -step
+    if(i<from && i>=target) return step
+    return 0
+  }
+  const handle=(i:number)=><View accessible accessibilityLabel="拖动排序" style={{height:48,width:34,justifyContent:'center',alignItems:'center'}}
+    onStartShouldSetResponder={()=>true}
+    onResponderGrant={e=>began(i,e.nativeEvent.pageY)}
+    onResponderMove={e=>move(e.nativeEvent.pageY)}
+    onResponderRelease={e=>move(e.nativeEvent.pageY,true)}
+    onResponderTerminationRequest={()=>false} onResponderTerminate={cancel}>
+    <Glyph name="reorder-three-outline" size={24} color={theme[i===target?'c-primary':'c-font-label']}/>
+  </View>
   const button = (name: string, onPress: () => void) => (
     <TouchableOpacity accessibilityRole="button" style={{ padding: 10, minHeight: 46, justifyContent: 'center' }} onPress={onPress}>
       <Text size={14} color={theme['c-primary-font-active']}>{name}</Text>
@@ -107,12 +161,11 @@ export default function Queue({close}:{close:()=>void}) {
       {!!rows.length && <Action title="清空播放队列" icon="trash-2" press={()=>ask(true)}/>}
       <Action title="关闭队列" icon="x" press={close}/>
     </View>
-    <Dialog visible={confirm} dismiss={()=>ask(false)}>
-      <Label bold size={18}>停止播放并清空队列？</Label>
-      <Label muted>原歌单会保留。</Label>
-      <View style={[inline,{justifyContent:'space-between'}]}>{button('取消',()=>ask(false))}{button('清空',()=>{void clear()})}</View>
+    <Dialog danger title="清空播放队列？" icon="trash-2" visible={confirm} dismiss={()=>ask(false)}>
+      <Label muted lines={0}>将停止播放并清空当前队列，原歌单会保留。</Label>
+      <View style={[inline,{gap:10}]}><DialogButton label="取消" press={()=>ask(false)}/><DialogButton label="清空" icon="trash-2" danger press={()=>{void clear()}}/></View>
     </Dialog>
-    <FlatList ref={ref} getItemLayout={(_,i)=>queueLayout(i,items.length)} onLayout={e=>measure(e.nativeEvent.layout.height)} onScrollBeginDrag={()=>browse(true)} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 18 }} data={rows} initialNumToRender={10} maxToRenderPerBatch={8} windowSize={7}
+    <FlatList scrollEnabled={target<0} extraData={target} ref={ref} getItemLayout={(_,i)=>queueLayout(i,items.length)} onLayout={e=>measure(e.nativeEvent.layout.height)} onScrollBeginDrag={()=>browse(true)} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 18 }} data={rows} initialNumToRender={10} maxToRenderPerBatch={8} windowSize={7}
       keyExtractor={(row, index) => row.kind === 'song' ? 'song-' + row.item.id + '-' + (index - items.length) : 'later-' + row.item.musicInfo.id + '-' + index}
       ListHeaderComponent={<View>
         {!!items.length && <View style={[inline,{height:46,justifyContent:'space-between'}]}><Label muted>稍后播放 · {items.length}</Label>{button('清空稍后播放',clearTempPlayeList)}</View>}
@@ -124,16 +177,16 @@ export default function Queue({close}:{close:()=>void}) {
           const song = 'progress' in item ? item.metadata.musicInfo : item
           return <View>
             {items.length > 0 && index === items.length && <View style={{height:44,justifyContent:"center"}}><Label muted>当前列表 · {songs.length}</Label></View>}
-            <View style={[inline,{height:64}]}><SongRow item={song} queue playing={playing} active={current.id === song.id}
+            <Animated.View style={[inline,{transform:[{translateY:displacement(index)}],height:64,backgroundColor:index===drag.current?.from?theme['c-primary-alpha-800']:'transparent'}]}>{handle(index)}<SongRow item={song} queue playing={playing} active={current.id === song.id}
               onPlay={() => { if (playerListId) void playSelection(playerListId, item.id) }} />
-            {current.id!==song.id && <Action title="移出队列" icon="remove-circle-outline" size={18} press={()=>{void exclude(item.id)}}/>}</View>
+            {current.id!==song.id && <Action title="移出队列" icon="remove-circle-outline" size={18} press={()=>{void revise(item.id)}}/>}</Animated.View>
           </View>
         }
         const item = row.item
         const song = 'progress' in item.musicInfo ? item.musicInfo.metadata.musicInfo : item.musicInfo
         return (
-          <View style={{ flexDirection: 'row', alignItems: 'center', height:74, paddingVertical: 5 }}>
-            <Text color={theme['c-font-label']} style={{ width: 32 }}>{index + 1}</Text>
+          <Animated.View style={{ transform:[{translateY:displacement(index)}], flexDirection: 'row', alignItems: 'center', backgroundColor:index===drag.current?.from?theme['c-primary-alpha-800']:'transparent', height:74, paddingVertical: 5 }}>
+            {handle(index)}
             <View style={{flex:1}}><SongRow item={song} queue /></View>
             {index > 0 ? button('置顶', () => {
               moveTempToFront(item)
@@ -142,7 +195,7 @@ export default function Queue({close}:{close:()=>void}) {
               const current = player.tempPlayList.indexOf(item)
               if (current >= 0) removeTempPlayList(current)
             })}
-          </View>
+          </Animated.View>
         )
       }} />
     </>

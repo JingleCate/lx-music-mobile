@@ -1,4 +1,4 @@
-import { Dialog } from '@/Chengyin/ui'
+import { Dialog, DialogButton } from '@/Chengyin/ui'
 import { Button, SwitchRoot } from '@/Chengyin/gluestack'
 import { forwardRef, useImperativeHandle, useState } from 'react'
 import { ScrollView, View } from 'react-native'
@@ -51,13 +51,9 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
   const soft = theme['c-primary-alpha-900']
   const ink = theme.isDark ? '#101012' : '#ffffff'
   return (
-    <Dialog visible dismiss={close}>
+    <Dialog title="定时停止" icon="clock" visible dismiss={close} scroll={false}>
         <ScrollView style={{flexShrink:1}} contentContainerStyle={{gap:14,paddingVertical:6}}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text size={18}>定时停止</Text>
-            <Button onPress={close} hitSlop={12}><Text>关闭</Text></Button>
-          </View>
-          <View style={{ alignItems: 'center' }}>
+          <View style={{ alignItems: 'center', backgroundColor:soft, paddingVertical:16, borderRadius:18, gap:6 }}>
             <Text size={34}>{minutes} 分钟</Text>
             <Text color={theme['c-font-label']} size={13}>{timeInfo.isPlayedStop ? '正在等待本曲结束' : timeInfo.active ? '剩余 ' + sleepLabel(timeInfo.time) : '预计 ' + clock + (finish ? ' 后播完本曲停止' : ' 停止')}</Text>
           </View>
@@ -67,7 +63,7 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {[15, 30, 45, 60].map(n => (
               <Button key={n} accessibilityRole="button" accessibilityState={{ selected: minutes === n }}
-                style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: minutes === n ? accent : soft }}
+                style={({pressed})=>({flex:1,minHeight:44,borderRadius:14,alignItems:'center',justifyContent:'center',opacity:pressed?0.65:1,backgroundColor:minutes===n?accent:soft})}
                 onPress={() => { setMinutes(n) }}>
                 <Text color={minutes === n ? ink : accent}>{n} 分</Text>
               </Button>
@@ -79,10 +75,8 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
               onValueChange={value => { updateSetting({ 'player.timeoutExitPlayed': value }) }} />
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            {timeInfo.active ? <Button style={{ padding: 14 }} onPress={() => { submit(false) }}><Text>取消定时</Text></Button> : null}
-            <Button style={{ flex: 1, padding: 14, backgroundColor: accent, borderRadius: 14, alignItems: 'center' }} onPress={() => { submit(true) }}>
-              <Text color={ink}>{timeInfo.active ? '更新定时' : '开始定时'}</Text>
-            </Button>
+            {timeInfo.active && <DialogButton label="取消定时" press={()=>submit(false)}/>}
+            <DialogButton primary icon="clock" label={timeInfo.active?'更新定时':'开始定时'} press={()=>submit(true)}/>
           </View>
         </ScrollView>
     </Dialog>

@@ -1,5 +1,5 @@
 import { Button } from './gluestack'
-import { Dialog } from './ui'
+import { Dialog, DialogButton } from './ui'
 import { usePlaying } from './usePlaying'
 import { NativeModules } from 'react-native'
 import { useSyncExternalStore } from 'react'
@@ -57,6 +57,7 @@ export default function Debug({ compact = false }) {
       }))
     } catch { if (token === sequence.current) result('无法读取播放器状态或进度') }
   }
+  const [details, expand]=useState(false)
   const [log, update] = useState('')
   const phase = useSyncExternalStore(playback.subscribe, playback.read)
   const report = ['澄音 ' + version, '播放阶段  ' + labels[phase], '音源  ' + (!source ? '未启用' : status.status ? '已加载 ' + source.version : '未就绪'),
@@ -87,16 +88,40 @@ export default function Debug({ compact = false }) {
       ].join('\n'))
     })
   }
-  const start = () => { sequence.current++; result(''); refresh(); show(true) }
+  const start = () => { expand(false); sequence.current++; result(''); refresh(); show(true) }
   return <>
     {compact ? <Action icon="activity" title="播放诊断" press={start} /> : <Button style={[row,{ minHeight: 54, justifyContent: 'space-between' }]} onPress={start}><SettingTitle title="播放诊断" icon="activity"/><Label active>查看日志</Label></Button>}
-    <Dialog visible={open} tall dismiss={() => { sequence.current++; show(false) }}>
-        <View style={[row,{ justifyContent: 'space-between' }]}><Label size={20} bold>播放诊断</Label><Action icon="x" title="关闭" press={() => { sequence.current++; show(false) }} /></View>
-          <ScrollView><Text selectable style={{ color: t['c-font'], lineHeight: 26 }}>{report}</Text></ScrollView>
-          <View style={[row,{ justifyContent: 'space-between', paddingVertical: 16 }]}>
-            <Button disabled={probe === '检测中…'} onPress={() => { void measure() }}><Label active size={13}>检测进度</Label></Button>
-            <Button onPress={refresh}><Label size={13}>刷新</Label></Button>
-            <Button onPress={() => { Clipboard.setString(report); toast('已复制诊断信息') }}><Label active bold size={13}>复制日志</Label></Button>
+    <Dialog title="播放诊断" icon="activity" visible={open} tall dismiss={() => { sequence.current++; show(false) }}>
+          <ScrollView style={{flex:1}} contentContainerStyle={{gap:14}} showsVerticalScrollIndicator={false}>
+            <View style={{padding:16,borderRadius:18,backgroundColor:t['c-primary-alpha-800'],gap:10}}>
+              <View style={[row,{justifyContent:'space-between'}]}>
+                <Label bold active size={19}>{labels[phase]}</Label>
+                <Label size={12}>{p.nowPlayTimeStr} / {p.maxPlayTimeStr}</Label>
+              </View>
+              <View style={{height:5,backgroundColor:t['c-border-background'],borderRadius:4,overflow:'hidden'}}>
+                <View style={{height:5,width:(Math.min(1,Math.max(0,p.progress||0))*100+'%') as `${number}%`,backgroundColor:t['c-primary']}}/>
+              </View>
+              <Label lines={0} size={13}>{probe || '点击检测，检查播放进度与音量。'}</Label>
+            </View>
+            <SettingTitle icon="radio-outline" title="音源与播放器"/>
+            <View style={{paddingHorizontal:12,backgroundColor:t['c-content-background'],borderRadius:14}}>
+              {['音源  '+(!source?'未启用':status.status?'已加载 '+source.version:'未就绪'),...native.split('\n'),'应用音量  '+Math.round(volume*100)+'%',...system.split('\n')].filter(Boolean).map((line,i)=>{
+                const [key,value]=line.split('  ')
+                return <View key={i} style={[row,{gap:10,paddingVertical:10,borderTopWidth:i?0.5:0,borderColor:t['c-border-background']}]}>
+                  <Label muted size={13}>{key}</Label>
+                  <Text style={{flex:1,textAlign:'right',color:t['c-font'],fontWeight:'500'}}>{value}</Text>
+                </View>
+              })}
+            </View>
+            <Button accessibilityState={{expanded:details}} onPress={()=>expand(!details)} style={[row,{minHeight:44,justifyContent:'space-between'}]}>
+              <SettingTitle icon="clock" title="最近事件"/><Label active size={13}>{details?'收起':'展开'}</Label>
+            </Button>
+            {details&&<Text selectable style={{color:t['c-font'],fontSize:12,lineHeight:21,padding:12,borderRadius:12,backgroundColor:t['c-content-background']}}>{log||'暂无记录'}</Text>}
+          </ScrollView>
+          <View style={[row,{gap:8,marginTop:14}]}>
+            <DialogButton busy={probe==='检测中…'} label="检测" icon="activity" press={()=>{void measure()}}/>
+            <DialogButton label="刷新" icon="refresh-cw" press={refresh}/>
+            <DialogButton primary icon="copy" label="复制日志" press={()=>{Clipboard.setString(report);toast('已复制诊断信息')}}/>
           </View>
     </Dialog>
   </>

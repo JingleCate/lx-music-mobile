@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      PUBLISH_BUILD: ${{ github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.5' }}
+      PUBLISH_BUILD: ${{ github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.6' }}
       CERT_SHA256: ${{ vars.CHENGYIN_CERT_SHA256 }}
     steps:
       - name: Require persistent signing for publication
@@ -103,22 +103,22 @@ jobs:
           grep -F "package: name='app.chengyin.mobile'" "$RUNNER_TEMP/badging.txt"
           grep -F "application-label:'澄音'" "$RUNNER_TEMP/badging.txt"
           grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
-          grep -F "versionName='0.3.0-beta.5'" "$RUNNER_TEMP/badging.txt"
+          grep -F "versionName='0.3.0-beta.6'" "$RUNNER_TEMP/badging.txt"
           mkdir -p dist-chengyin
-          cp "${files[0]}" dist-chengyin/Chengyin-v0.3.0-beta.5-arm64-v8a.apk
+          cp "${files[0]}" dist-chengyin/Chengyin-v0.3.0-beta.6-arm64-v8a.apk
           cp LICENSE dist-chengyin/LICENSE.txt
           cp "$RUNNER_TEMP/signing.txt" dist-chengyin/signing.txt
           cd dist-chengyin
           sha256sum *.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.3.0-beta.5'
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.3.0-beta.6'
         with:
           name: chengyin-arm64-check
           path: dist-chengyin/
           retention-days: 7
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.5'
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.6'
         with:
           name: verified-chengyin
           path: dist-chengyin/
@@ -126,7 +126,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: android
-    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.5'
+    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.6'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -141,23 +141,23 @@ jobs:
           set -euo pipefail
           sha256sum -c SHA256SUMS
           cat > notes.md <<'NOTES'
-          澄音 v0.3.0-beta.5 · Android ARM64 测试版
+          澄音 v0.3.0-beta.6 · Android ARM64 测试版
 
           基于 lyswhut/lx-music-mobile 的非官方修改版，包名 app.chengyin.mobile。保留上游版权声明及 Apache-2.0 许可，原项目协议见源码 README。仅供非商业学习交流，不附音乐和自定义音源。
 
-          - 聆听页改为独立歌单入口，新增收藏歌单和网格布局。
-          - 歌单与排行榜共用详情页，支持搜索、播放全部、随机播放和加入队列。
-          - 播放队列打开时定位当前歌曲。迷你播放器支持左右切歌、上滑展开。
-          - 调整唱片材质、唱臂、歌词和跳转手势，统一设置、定时弹窗和抽屉样式。
-          - 移除首次播放的旧权限说明弹窗。
+          - 全屏播放页下拉收回迷你播放器，支持松手回弹和减少动效。
+          - 迷你播放器显示封面进度环与同步歌词，导航使用圆润图标和按压动画。
+          - 更新歌单与榜单详情，音乐库支持平台切换和动态封面配色，队列支持分组内拖动。
+          - 修正暂停时歌词跳转，统一弹窗和设置项，重做同步备份、播放诊断和关于页。
+          - 在设置 → 关于澄音选择正式版或预览版更新通道。
 
           升级前建议导出歌单并核实备份。使用临时签名的旧版本需要备份后卸载重装；同签名版本可尝试覆盖安装。
 
           音源已加载仅表示脚本已注册接口。第三方服务可用性与真机播放尚未验证。
 
-          已完成自动编译与包名、架构及签名校验，尚未在 真机验收。请下载 APK，SHA256SUMS 可用于校验。
+          已完成自动编译与包名、架构及签名校验，尚待真机验收。请下载 APK，SHA256SUMS 可用于校验。
           NOTES
           cat signing.txt >> notes.md
-          gh release create v0.3.0-beta.5 Chengyin-v0.3.0-beta.5-arm64-v8a.apk SHA256SUMS LICENSE.txt \
+          gh release create v0.3.0-beta.6 Chengyin-v0.3.0-beta.6-arm64-v8a.apk SHA256SUMS LICENSE.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title '澄音 v0.3.0-beta.5 · Android ARM64' --notes-file notes.md
+            --title '澄音 v0.3.0-beta.6 · Android ARM64' --notes-file notes.md

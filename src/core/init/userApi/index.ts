@@ -5,7 +5,8 @@ import settingState from '@/store/setting/state'
 import BackgroundTimer from 'react-native-background-timer'
 import { fetchData } from './request'
 import { getUserApiList } from '@/utils/data'
-import { confirmDialog, openUrl, tipDialog } from '@/utils/tools'
+import { openUrl } from '@/utils/tools'
+import { confirmDialog } from '@/Chengyin/prompts'
 
 
 export default async(setting: LX.AppSetting) => {
@@ -187,10 +188,10 @@ export default async(setting: LX.AppSetting) => {
       }
     } else {
       if (errorMessage) {
-        void tipDialog({
+        void confirmDialog({title:'音源提示',icon:'radio-outline',single:true,
           message: `${global.i18n.t('user_api__init_failed_alert', { name: info.name })}\n${errorMessage}`,
           // selection: true,
-          btnText: global.i18n.t('ok'),
+          confirmButtonText: '知道了',
         })
       }
     }
@@ -200,7 +201,7 @@ export default async(setting: LX.AppSetting) => {
   }
   const showUpdateAlert = ({ name, log, updateUrl }: UpdateInfoParams) => {
     if (updateUrl) {
-      void confirmDialog({
+      void confirmDialog({title:'音源更新',icon:'radio-outline',
         message: `${global.i18n.t('user_api_update_alert', { name })}\n${log}`,
         // selection: true,
         // showCancel: true,
@@ -213,10 +214,10 @@ export default async(setting: LX.AppSetting) => {
         }, 300)
       })
     } else {
-      void tipDialog({
+      void confirmDialog({title:'音源提示',icon:'radio-outline',single:true,
         message: `${global.i18n.t('user_api_update_alert', { name })}\n${log}`,
         // selection: true,
-        btnText: global.i18n.t('ok'),
+        confirmButtonText: '知道了',
       })
     }
   }

@@ -8,6 +8,8 @@ import java.util.LinkedHashSet;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.LinearGradient;
+import com.facebook.react.uimanager.annotations.ReactProp;
 import android.graphics.SweepGradient;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
@@ -28,7 +30,7 @@ public final class ChengyinPackage implements ReactPackage {
   }
 
   @Override public List<ViewManager> createViewManagers(ReactApplicationContext context) {
-    return Collections.<ViewManager>singletonList(new SimpleViewManager<View>() {
+    return java.util.Arrays.<ViewManager>asList(new AccentManager(), new SimpleViewManager<View>() {
       @Override public String getName() { return "ChengyinGrooves"; }
       @Override protected View createViewInstance(ThemedReactContext ctx) {
         return new View(ctx) {
@@ -65,6 +67,42 @@ public final class ChengyinPackage implements ReactPackage {
         };
       }
     });
+  }
+
+  public static final class AccentView extends View {
+    final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG);
+    int tint = Color.WHITE;
+    float progress = -1;
+    AccentView(ThemedReactContext ctx) { super(ctx); }
+    @Override protected void onDraw(Canvas canvas) {
+      float w = getWidth(), h = getHeight();
+      if (w == 0 || h == 0) return;
+      brush.setShader(null);
+      brush.setColor(tint);
+      if (progress < 0) {
+        brush.setStyle(Paint.Style.FILL);
+        brush.setShader(new LinearGradient(0,h*.24f,0,h,tint & 0xffffff,tint,Shader.TileMode.CLAMP));
+        canvas.drawRect(0,0,w,h,brush);
+      } else {
+        float stroke = Math.max(1f,w/22f);
+        brush.setStrokeWidth(stroke);
+        brush.setStyle(Paint.Style.STROKE);
+        brush.setStrokeCap(Paint.Cap.ROUND);
+        brush.setAlpha(40);
+        canvas.drawCircle(w/2,h/2,(w-stroke)/2,brush);
+        brush.setAlpha(255);
+        canvas.drawArc(stroke/2,stroke/2,w-stroke/2,h-stroke/2,-90,360*progress,false,brush);
+      }
+    }
+  }
+
+  public static final class AccentManager extends SimpleViewManager<AccentView> {
+    @Override public String getName() { return "ChengyinAccent"; }
+    @Override protected AccentView createViewInstance(ThemedReactContext context) { return new AccentView(context); }
+    @ReactProp(name="ink", customType="Color")
+    public void setInk(AccentView view,int color) { view.tint=color; view.invalidate(); }
+    @ReactProp(name="fraction", defaultFloat=-1f)
+    public void setFraction(AccentView view,float value) { view.progress=value; view.invalidate(); }
   }
 
   public static final class Artwork extends ReactContextBaseJavaModule {

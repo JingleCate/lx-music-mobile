@@ -61,12 +61,13 @@ type FlatListType = FlatListProps<Line>
 // }
 
 interface LineProps {
+  jump: (time: number) => void
   line: Line
   lineNum: number
   activeLine: number
   onLayout: (lineNum: number, height: number, width: number) => void
 }
-const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
+const LrcLine = memo(({ line, lineNum, activeLine, onLayout, jump }: LineProps) => {
   const theme = useTheme()
   const lrcFontSize = useSettingValue('playDetail.vertical.style.lrcFontSize')
   const textAlign = useSettingValue('playDetail.style.align')
@@ -77,13 +78,13 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
   const colors = useMemo(() => {
     const active = activeLine == lineNum
     return active ? [
-      theme['c-primary'],
-      theme['c-primary-alpha-200'],
+      theme['c-font'],
+      theme['c-primary-font-active'],
       1,
     ] as const : [
       theme['c-font'],
       theme['c-font-label'],
-      Math.abs(activeLine-lineNum) <= 1 ? 0.82 : 0.54,
+      Math.abs(activeLine-lineNum) <= 1 ? 0.56 : 0.38,
     ] as const
   }, [activeLine, lineNum, theme])
 
@@ -95,10 +96,10 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
   // textBreakStrategy="simple" 用于解决某些设备上字体被截断的问题
   // https://stackoverflow.com/a/72822360
   return (
-    <Pressable accessibilityRole="button" onPress={()=>{void seekTo(line.time / 1000).catch(()=>toast('无法跳转'))}} style={styles.line} onLayout={handleLayout}>
+    <Pressable accessibilityRole="button" onPress={()=>jump(line.time / 1000)} style={styles.line} onLayout={handleLayout}>
       <AnimatedColorText style={{
         ...styles.lineText,
-        fontWeight: selected ? '700' : '400',
+        fontWeight: selected ? '800' : '400',
         textAlign,
         lineHeight,
       }} textBreakStrategy="simple" color={colors[0]} opacity={colors[2]} size={selected ? size + 2 : size}>{activeLine === lineNum ? <Words text={line.text} time={line.time} /> : line.text}</AnimatedColorText>
@@ -251,7 +252,7 @@ export default () => {
       } else {
         if (delayScrollTimeout.current) clearTimeout(delayScrollTimeout.current)
         delayScrollTimeout.current = setTimeout(() => {
-          handleScrollToActive(0)
+          handleScrollToActive()
         }, 100)
       }
     })
@@ -264,7 +265,8 @@ export default () => {
     lineRef.current.line = line
     if (!flatListRef.current || isPauseScrollRef.current) return
 
-    if (line - lineRef.current.prevLine != 1) {
+    if (delayScrollTimeout.current) clearTimeout(delayScrollTimeout.current)
+    if (!playerState.isPlay || line - lineRef.current.prevLine != 1) {
       handleScrollToActive()
       return
     }
@@ -302,12 +304,15 @@ export default () => {
 
   const handlePlayLine = useCallback((time: number) => {
     playLineRef.current?.setVisible(false)
-    global.app_event.setProgress(time)
+    if (scrollTimoutRef.current) clearTimeout(scrollTimoutRef.current)
+    if (delayScrollTimeout.current) clearTimeout(delayScrollTimeout.current)
+    isPauseScrollRef.current = false
+    void seekTo(time).catch(()=>toast('无法跳转'))
   }, [])
 
   const renderItem: FlatListType['renderItem'] = ({ item, index }) => {
     return (
-      <LrcLine line={item} lineNum={index} activeLine={line} onLayout={handleLineLayout} />
+      <LrcLine jump={handlePlayLine} line={item} lineNum={index} activeLine={line} onLayout={handleLineLayout} />
     )
   }
   const getkey: FlatListType['keyExtractor'] = (item, index) => `${index}${item.text}`

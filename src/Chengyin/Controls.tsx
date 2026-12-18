@@ -15,8 +15,7 @@ export function Label({ children, size = textSize.body, lines = 1, white, muted,
 export function Action({ icon, title, press, size = 21, active }: { icon: string, title: string, press: () => void, size?: number, active?: boolean }) {
   const t = useTheme()
   return <Button accessibilityRole="button" accessibilityLabel={title} onPress={press} style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: pressed ? t['c-primary-alpha-800'] : 'transparent', opacity: pressed ? 0.72 : 1 })}>
-    <Glyph name={icon} filled={active} size={size} color={t[active ? 'c-primary-font-active' : 'c-font']} />
-    {icon === 'repeat' && active && <Text style={{ position: 'absolute', fontSize: 9, color: t['c-primary-font-active'], fontWeight: '700' }}>1</Text>}
+    <Glyph name={icon === 'repeat' && active ? 'repeat-one' : icon} filled={active} size={size} color={t[active ? 'c-primary-font-active' : 'c-font']} />
   </Button>
 }
 export function Art({ url, size = 48, fluid, wide = false, onReady }: { url?: string | null, size?: number, fluid?: boolean, wide?: boolean, onReady?: () => void }) {

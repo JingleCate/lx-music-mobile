@@ -1,13 +1,13 @@
+import PromptHost from './PromptHost'
 import Collection from './Collection'
 import { useMyList } from '@/store/list/hook'
 import { SongMenuHost } from './SongMenu'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { View, FlatList, BackHandler } from 'react-native'
+import { type LayoutRectangle, View, FlatList, BackHandler } from 'react-native'
 import StatusBar from '@/components/common/StatusBar'
 import { useTheme } from '@/store/theme/hook'
 import { useStatusbarHeight } from '@/store/common/hook'
-import common from '@/store/common/state'
-import { navigations } from '@/navigation'
+import settingState from '@/store/setting/state'
 import BottomBar from './BottomBar'
 import { space } from './design'
 import { playSelection, replay } from './playback'
@@ -23,8 +23,12 @@ const Preferences = lazy(() => import('./Preferences'))
 const Discover = lazy(() => import('./Discover'))
 const Search = lazy(() => import('./Search'))
 type Song = LX.Music.MusicInfo
-const openPlayer = () => navigations.pushPlayDetailScreen(common.componentIds.home!)
+const Player = lazy(()=>import('./Player'))
 export default function Shell() {
+  const [full, showPlayer]=useState(()=>settingState.setting['player.startupPushPlayDetailScreen'])
+  const [dock, measure]=useState<LayoutRectangle>()
+  const openPlayer=()=>showPlayer(true)
+  const dismiss=useMemo(()=>()=>showPlayer(false),[])
   const toast = useNotice()
   useHistory()
   const theme = useTheme()
@@ -105,6 +109,7 @@ export default function Shell() {
   const title = list==='recent'?'最近播放':list==='love'?'喜欢的歌':list==='default'?'默认歌单':lists.find(l=>l.id===list)?.name ?? '歌单'
   return <View style={{ flex: 1, paddingTop: top, backgroundColor: theme.isDark ? '#09090b' : '#f6f6f7' }}>
     <StatusBar />
+    <PromptHost />
     <SongMenuHost>
     <Suspense fallback={<View style={{flex:1}}><ListStatus busy icon="music" message="加载中" /></View>}>
     {tab === 2 ? <Discover /> : tab === 1 ? <Search query={query} type={type} source={source} choose={choose} kind={kind} classify={classify} /> : tab===3 ?
@@ -115,6 +120,7 @@ export default function Shell() {
       </>}
     </Suspense>
     </SongMenuHost>
-    <BottomBar tab={tab} go={go} openPlayer={openPlayer} />
+    <BottomBar tab={tab} go={go} openPlayer={openPlayer} measure={measure}/>
+    {full && <Suspense fallback={null}><Player componentId="" dock={dock} dismiss={dismiss}/></Suspense>}
   </View>
 }

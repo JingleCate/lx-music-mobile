@@ -12,6 +12,34 @@ function load(name, mocks) {
   })
   return result
 }
+async function updatesTest(){
+  const api=load('Chengyin/updates',{'./version':{version:'0.3.0-beta.5'}})
+  const tags=['v0.3.0-beta.10','v0.3.0-beta.5','v0.3.0-rc.1','v0.3.0','v0.4.0','v0.5.0','v0.6.0']
+  const releases=tags.map((tag_name,i)=>({tag_name,draft:i===4,prerelease:tag_name.includes('-'),assets:i>=5?[]:[{name:'Chengyin-'+tag_name+'-arm64-v8a.apk'}]}))
+  assert.deepEqual(api.compatibleReleases(releases).map(r=>r.tag_name),[tags[3],tags[2],tags[0],tags[1]])
+  assert.deepEqual(api.compatibleReleases(releases,'0.3.0').map(r=>r.tag_name),[tags[3]])
+  assert.deepEqual(api.compatibleReleases(releases,'0.3.0-beta.5','stable').map(r=>r.tag_name),[tags[3]])
+  assert.equal(api.compatibleReleases(releases,'0.3.0','preview').length,4)
+  assert.equal(api.compatibleReleases([{...releases[0],prerelease:false}],'0.3.0','stable').length,0)
+  const fetch=global.fetch
+  try{
+    global.fetch=async()=>({ok:false,status:403})
+    await assert.rejects(api.checkUpdates(),/请求受限/)
+    global.fetch=async()=>({ok:true,json:async()=>[]})
+    await assert.rejects(api.checkUpdates(),/没有可核实/)
+  }finally{global.fetch=fetch}
+  const prompts=load('Chengyin/prompts',{})
+  const first=prompts.confirmDialog({message:'a'})
+  const second=prompts.confirmDialog({message:'b'})
+  const old=prompts.current()
+  old.finish(undefined)
+  old.finish(true)
+  assert.equal(await first,undefined)
+  assert.equal(prompts.current().message,'b')
+  prompts.current().finish(false)
+  assert.equal(await second,false)
+  console.log('Release filtering, failed checks and confirmation cancellation passed')
+}
 async function libraryTest() {
   const writes = []
   const api = load('Chengyin/library',{
@@ -93,9 +121,26 @@ async function selectionTest() {
   assert.equal(songs[0].id,'b')
 }
 async function seekTest() {
-  const player = { musicInfo:{id:'a'}, progress:{nowPlayTime:10} }
+  const player = { isPlay:false, musicInfo:{id:'a'}, progress:{nowPlayTime:10} }
+  const starts = []
+  let line
+  class Parser {
+    constructor(callbacks) { this.callbacks=callbacks }
+    setLyric() { this.callbacks.onSetLyric([0,35000,50000,80000].map(time=>({time,text:String(time)}))) }
+    play(time) { starts.push(time) }
+    pause() {}
+  }
+  const lyrics = load('plugins/lyric',{
+    '@/Chengyin/logic':load('Chengyin/logic',{}),
+    'lrc-file-parser':{default:Parser},
+    react:{useState:()=>[null,value=>{line=value.line}], useEffect:fn=>fn()},
+  })
+  await lyrics.init()
+  lyrics.setLyric('test')
+  lyrics.useLrcPlay()
   const commands = []
   const seek = load('core/player/seek', {
+    '@/plugins/lyric':lyrics,
     '@/store/player/state':{default:player},
     './session':{ playback:{seek:run=>run()} },
     './progress':{setNowPlayTime:value=>{player.progress.nowPlayTime=value}},
@@ -106,18 +151,26 @@ async function seekTest() {
   assert.equal(late(8),false)
   assert.equal(seek.positionReader()(0),false)
   const old = seek.positionReader()
+  const beforeResume = seek.lyricPositionReader()
   const first = seek.seekTo(80)
+  assert.equal(beforeResume(10),80)
+  assert.equal(seek.lyricPositionReader()(10),80)
   assert.equal(player.progress.nowPlayTime,80)
+  assert.equal(line,3)
+  assert.deepEqual(starts,[])
   assert.equal(old(11),false)
   const during = seek.positionReader()
   assert.equal(during(12),false)
   commands[0].resolve()
   await first
+  assert.equal(seek.lyricPositionReader()(10),80)
   assert.equal(during(13),false)
   assert.equal(seek.positionReader()(12),false)
   assert.equal(seek.positionReader()(81),true)
   const second = seek.seekTo(50)
+  assert.equal(line,2)
   const last = seek.seekTo(0)
+  assert.equal(line,0)
   commands[1].reject(Error('obsolete'))
   await second
   assert.equal(player.progress.nowPlayTime,0)
@@ -127,6 +180,10 @@ async function seekTest() {
   const failed = seek.seekTo(35)
   commands[3].reject(Error('failed'))
   await assert.rejects(failed,/failed/)
+  assert.equal(line,0)
+  assert.deepEqual(starts,[])
+  lyrics.syncLyricPosition(35,true)
+  assert.deepEqual(starts,[35000])
   assert.equal(player.progress.nowPlayTime,0)
   const changed = seek.seekTo(42)
   seek.resetSeek()
@@ -136,6 +193,6 @@ async function seekTest() {
   await changed
   assert.equal(player.progress.nowPlayTime,2)
 }
-Promise.all([libraryTest(),seekTest(),searchTest('music'),searchTest('songlist'),selectionTest()])
+Promise.all([updatesTest(),libraryTest(),seekTest(),searchTest('music'),searchTest('songlist'),selectionTest()])
   .then(()=>console.log('Seek races, rollback, search offline, stale response, retry and queue ordering passed'))
   .catch(error=>{console.error(error);process.exitCode=1})

@@ -1,3 +1,4 @@
+import { syncLyricPosition } from '@/plugins/lyric'
 import player from '@/store/player/state'
 import { setCurrentTime } from '@/plugins/player/utils'
 import { playback } from './session'
@@ -11,6 +12,16 @@ let pending: { target: number, previous: number, until: number } | undefined
 export function resetSeek() {
   revision++
   pending = undefined
+}
+
+// A resume callback may arrive before native playback acknowledges the seek.
+export function lyricPositionReader() {
+  const token = revision
+  return (position: number) => {
+    if (token !== revision) return player.progress.nowPlayTime
+    if (pending && (pending.until === Infinity || (Date.now() < pending.until && Math.abs(position - pending.target) > 1.5))) return pending.target
+    return position
+  }
 }
 
 export function positionReader() {
@@ -38,6 +49,7 @@ export async function seekTo(target: number) {
   const previous = pending?.until === Infinity ? pending.previous : player.progress.nowPlayTime
   const task = pending = { target, previous, until: Infinity }
   setNowPlayTime(target)
+  syncLyricPosition(target, player.isPlay)
   try {
     await playback.seek(() => setCurrentTime(target))
     if (revision === token) {
@@ -48,6 +60,7 @@ export async function seekTo(target: number) {
     if (revision !== token || song !== player.musicInfo.id) return
     resetSeek()
     setNowPlayTime(previous)
+    syncLyricPosition(previous, player.isPlay)
     throw error
   }
 }

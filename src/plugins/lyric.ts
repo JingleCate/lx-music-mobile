@@ -1,3 +1,4 @@
+import { lyricIndex } from '@/Chengyin/logic'
 import { useEffect, useState } from 'react'
 import Lyric, { type Lines } from 'lrc-file-parser'
 // import { getStore, subscribe } from '@/store'
@@ -28,15 +29,12 @@ const lrcTools = {
     })
   },
   onPlay(line: number, text: string) {
-    this.currentLineData.line = line
-    // console.log(line)
-    this.currentLineData.text = text
+    this.currentLineData = { line, text }
     for (const hook of this.playHooks) hook(line, text)
   },
   onSetLyric(lines: Lines) {
     this.currentLines = lines
-    this.currentLineData.line = 0
-    this.currentLineData.text = ''
+    this.currentLineData = { line: -1, text: '' }
     for (const hook of this.playHooks) hook(-1, '')
     for (const hook of this.setLyricHooks) hook(lines)
   },
@@ -96,6 +94,19 @@ export const pause = () => {
   // console.log('pause')
   lrcTools.isPlay = false
   lrcTools.lrc!.pause()
+}
+
+// Paused seeks must update the visible line without starting a parser timer.
+export function syncLyricPosition(seconds: number, playing: boolean) {
+  const ms = Math.round(seconds * 1000)
+  if (!lrcTools.currentLines.length) return
+  if (playing && lrcTools.lrc) {
+    play(ms)
+    return
+  }
+  if (lrcTools.isPlay) pause()
+  const line = lyricIndex(lrcTools.currentLines, ms)
+  lrcTools.onPlay(line, lrcTools.currentLines[line]?.text ?? '')
 }
 
 // on lyric play hook

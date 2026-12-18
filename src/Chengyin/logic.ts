@@ -86,3 +86,11 @@ export function queueLayout(index: number, later: number) {
 export function bookmarkMatches(a: {source:string,id:string,chart?:boolean}, b: {source:string,id:string,chart?:boolean}) {
   return a.id===b.id && a.source===b.source && !!a.chart===!!b.chart
 }
+
+export function reorder<T>(items:readonly T[], from:number, to:number) {
+  const result=items.slice()
+  if (from>=0 && from<items.length && to>=0 && to<items.length && from!==to) {
+    result.splice(to,0,...result.splice(from,1))
+  }
+  return result
+}

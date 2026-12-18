@@ -1,3 +1,6 @@
+import Accent from './Accent'
+import Glyph from './Glyph'
+import { surfaceColor } from './design'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
@@ -71,30 +74,43 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
     } catch { toast('获取歌单失败，请重试') } finally { if (live.current) wait(false) }
   }
   const meta = [info.author, info.time, info.play_count && info.play_count+' 次播放'].filter(Boolean).join(' · ')
-  const toolbar = !!tracks.length && <View style={[row,{paddingHorizontal:16,backgroundColor:t['c-content-background']}]}>
-      <Button disabled={working} style={{flex:1,padding:14}} onPress={()=>{void run('play')}}><Label bold active>{working?'加载中…':'播放全部'}</Label></Button>
-      <Action icon="shuffle" title="随机播放" press={()=>{void run('shuffle')}}/>
-      {listId!=='recent' && <Action icon="playlist" title="加入稍后播放" press={()=>{void run('queue')}}/>}
-    </View>
-  return <View style={{flex:1}}>
+  const paper = surfaceColor(t.isDark)
+  const bg = t['c-content-background']
+  const toolbar = !!tracks.length && <View style={[row,{backgroundColor:bg,minHeight:54}]}>
+    <View style={{flex:1}}><Label bold>{total || tracks.length} 首歌曲</Label></View>
+    {compact && <Action icon="play" title="播放全部" press={()=>{void run('play')}}/>}
+    <Action icon="shuffle" title="随机播放" press={()=>{void run('shuffle')}}/>
+    {listId!=='recent' && <Action icon="playlist" title="加入稍后播放" press={()=>{void run('queue')}}/>}
+  </View>
+  return <View style={{flex:1,backgroundColor:bg}}>
     <View style={[row,{paddingHorizontal:8}]}>
       <Action icon="chevron-left" title="返回" press={back}/>
       <View style={{flex:1}}><Label bold size={17}>{compact ? info.name : info.chart ? '排行榜' : '歌单'}</Label></View>
-      {toggle && <Action icon="heart" title={favorite?'取消收藏':'收藏歌单'} active={favorite} press={toggle}/>}
+      {compact && toggle && <Action icon="heart" title={favorite?'取消收藏':'收藏歌单'} active={favorite} press={toggle}/>}
       <Action icon="search" title="歌单内搜索" active={filter!==null} press={()=>search(filter===null?'':null)}/>
     </View>
     {filter!==null && <FieldInput autoFocus value={filter} onChangeText={search} placeholder={more?'搜索已加载歌曲':'搜索歌名或歌手'} placeholderTextColor={t['c-font-label']} style={{height:46,marginHorizontal:20,color:t['c-font']}}/>}
     <FlatList<T | null> data={[null,...data]} stickyHeaderIndices={[1]} windowSize={7} maxToRenderPerBatch={8} keyboardShouldPersistTaps="handled"
       onScroll={e=>collapse(e.nativeEvent.contentOffset.y>100)} scrollEventThrottle={64}
       contentContainerStyle={{paddingHorizontal:18,paddingBottom:24}}
-      ListHeaderComponent={<View style={{backgroundColor:t['c-primary-alpha-800'],borderRadius:20,padding:16,marginVertical:10,gap:12}}>
-        <View style={[row,{gap:14}]}><Art size={94} url={info.img || picture(tracks[0])}/>
-          <View style={{flex:1,gap:7}}><Label size={19} bold lines={2}>{info.name}</Label>
-            {!!meta && <Label size={12} lines={2}>{meta}</Label>}
-            <Label size={13} muted>{total || tracks.length} 首</Label>
-          </View>
+      ListHeaderComponent={<View style={{gap:12}}>
+        <View style={{marginHorizontal:-18,overflow:'hidden'}}>
+          <Art wide url={info.img || picture(tracks[0])}/>
+          <Accent pointerEvents="none" ink={bg} style={{position:'absolute',top:0,bottom:0,left:0,right:0}}/>
         </View>
-        {!!info.desc && <Button onPress={()=>expand(!expanded)}><Label size={13} lines={expanded?0:2}>{info.desc}</Label></Button>}
+        <View style={{marginTop:-42,gap:10}}>
+          <Label size={25} bold lines={2}>{info.name}</Label>
+          {!!meta && <Label size={14} lines={2}>{meta}</Label>}
+          {!!info.desc && <Button onPress={()=>expand(!expanded)}><Label muted size={13} lines={expanded?0:2}>{info.desc}</Label></Button>}
+        </View>
+        <View style={[row,{gap:10}]}>
+          {toggle && <Button style={[row,{gap:8,flex:1,backgroundColor:paper,borderRadius:26,height:48,justifyContent:'center'}]} onPress={toggle}>
+            <Glyph name="heart" filled={favorite} size={20} color={t[favorite?'c-primary':'c-font']}/><Label>{favorite?'已收藏':'收藏'}</Label>
+          </Button>}
+          <Button disabled={working || !tracks.length} onPress={()=>{void run('play')}} style={[row,{gap:8,flex:1,height:48,backgroundColor:paper,borderRadius:26,justifyContent:'center'}]}>
+            <Glyph name="play" size={18} color={t['c-font']}/><Label bold>{working?'加载中…':'播放全部'}</Label>
+          </Button>
+        </View>
       </View>}
 
       ListEmptyComponent={null}
