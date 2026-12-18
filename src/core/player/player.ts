@@ -149,7 +149,8 @@ export const setMusicUrl = (musicInfo: LX.Player.PlayMusic, isRefresh?: boolean)
     }
     playback.transition('loading')
     trace(label() + '地址已返回，提交播放器')
-    setResource(musicInfo, url, playerState.progress.nowPlayTime)
+    setResource(musicInfo, url, playerState.progress.nowPlayTime, () =>
+      request.canPlay() && musicInfo === playerState.playMusicInfo.musicInfo)
   }).catch((err: any) => {
     trace(label() + '获取播放地址', err)
     if (!current()) return

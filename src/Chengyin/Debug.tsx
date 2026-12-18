@@ -7,7 +7,9 @@ import { playback, labels } from '@/core/player/session'
 import TrackPlayer, { State } from 'react-native-track-player'
 import { getPosition } from '@/plugins/player/utils'
 import player from '@/store/player/state'
-import { useState } from 'react'
+import { diagnose } from '@/core/player/diagnosis'
+import { requests } from '@/core/player/requests'
+import { useRef, useState } from 'react'
 import { View, Text, ScrollView } from 'react-native'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { useSettingValue } from '@/store/setting/hook'
@@ -31,17 +33,29 @@ export default function Debug({ compact = false }) {
   const [system, setSystem] = useState('')
   const [native, snapshot] = useState('')
   const [probe, result] = useState('')
+  const sequence = useRef(0)
   const measure = async() => {
     const id = player.musicInfo.id
     if (!id) return result('请先选择歌曲')
+    const token = ++sequence.current
+    const current = requests.checkpoint()
     result('检测中…')
     try {
       const start = await getPosition()
       await new Promise(resolve => setTimeout(resolve, 2400))
-      const delta = (await getPosition()) - start
+      const [end, state, gain, info] = await Promise.all([
+        getPosition(), TrackPlayer.getState(), TrackPlayer.getVolume().catch(() => undefined),
+        NativeModules.ChengyinArtwork?.audioSnapshot?.().catch(() => undefined),
+      ])
+      if (token !== sequence.current) return
       refresh()
-      result(player.musicInfo.id !== id ? '检测期间发生切歌，请重试' : delta > 0.1 ? '播放器进度推进 ' + delta.toFixed(1) + ' 秒' : player.isPlay ? '播放进度停滞' : '播放器未在播放')
-    } catch { result('无法读取播放器进度') }
+      result(diagnose({
+        delta: end - start, changed: player.musicInfo.id !== id || !current(),
+        volume, gain, system: info?.volume, playing: state === State.Playing,
+        buffering: state === State.Buffering || state === State.Connecting,
+        failed: playback.read() === 'error',
+      }))
+    } catch { if (token === sequence.current) result('无法读取播放器状态或进度') }
   }
   const [log, update] = useState('')
   const phase = useSyncExternalStore(playback.subscribe, playback.read)
@@ -73,11 +87,11 @@ export default function Debug({ compact = false }) {
       ].join('\n'))
     })
   }
-  const start = () => { result(''); refresh(); show(true) }
+  const start = () => { sequence.current++; result(''); refresh(); show(true) }
   return <>
     {compact ? <Action icon="activity" title="播放诊断" press={start} /> : <Button style={[row,{ minHeight: 54, justifyContent: 'space-between' }]} onPress={start}><Label>播放诊断</Label><Label active>查看日志</Label></Button>}
-    <Dialog visible={open} tall dismiss={() => show(false)}>
-        <View style={[row,{ justifyContent: 'space-between' }]}><Label size={20} bold>播放诊断</Label><Action icon="x" title="关闭" press={() => show(false)} /></View>
+    <Dialog visible={open} tall dismiss={() => { sequence.current++; show(false) }}>
+        <View style={[row,{ justifyContent: 'space-between' }]}><Label size={20} bold>播放诊断</Label><Action icon="x" title="关闭" press={() => { sequence.current++; show(false) }} /></View>
           <ScrollView><Text selectable style={{ color: t['c-font'], lineHeight: 26 }}>{report}</Text></ScrollView>
           <View style={[row,{ justifyContent: 'space-between', paddingVertical: 16 }]}>
             <Button disabled={probe === '检测中…'} onPress={() => { void measure() }}><Label active size={13}>检测进度</Label></Button>

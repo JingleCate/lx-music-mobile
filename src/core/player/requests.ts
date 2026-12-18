@@ -1,4 +1,5 @@
 export class PlaybackRequests {
+  private handoff = 0
   private generation = 0
   private cleanup?: () => void
   checkpoint() {
@@ -6,6 +7,10 @@ export class PlaybackRequests {
     return () => this.generation === token
   }
   invalidate() {
+    this.handoff++
+    this.release()
+  }
+  private release() {
     this.generation++
     const cancel = this.cleanup
     this.cleanup = undefined
@@ -15,12 +20,15 @@ export class PlaybackRequests {
     this.invalidate()
     this.cleanup = cleanup
     const id = this.generation
+    const token = this.handoff
     return {
+      // Native loading can outlive URL resolution.
+      canPlay: () => token === this.handoff,
       id,
       current: () => id === this.generation,
       finish: () => {
         if (id !== this.generation) return
-        this.invalidate()
+        this.release()
       },
     }
   }

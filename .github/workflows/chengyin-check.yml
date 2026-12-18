@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      PUBLISH_BUILD: ${{ github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.1' }}
+      PUBLISH_BUILD: ${{ github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.2' }}
       CERT_SHA256: ${{ vars.CHENGYIN_CERT_SHA256 }}
     steps:
       - name: Require persistent signing for publication
@@ -24,6 +24,7 @@ jobs:
         env:
           READY: ${{ secrets.CHENGYIN_KEYSTORE_BASE64 != '' && secrets.CHENGYIN_STORE_PASSWORD != '' && secrets.CHENGYIN_KEY_ALIAS != '' && secrets.CHENGYIN_KEY_PASSWORD != '' }}
         run: |
+          [[ "${CERT_SHA256^^}" == "DC3E428AB0960CEEC8FCAC0E6CC3C45C38FD61F9469AE01F0BF4D061406B85B5" ]] || exit 1
           [[ "$READY" == true && "${CERT_SHA256//:/}" =~ ^[a-fA-F0-9]{64}$ ]] || {
             echo "::error::Configure Chengyin signing secrets and CHENGYIN_CERT_SHA256 before publication"
             exit 1
@@ -102,22 +103,22 @@ jobs:
           grep -F "package: name='app.chengyin.mobile'" "$RUNNER_TEMP/badging.txt"
           grep -F "application-label:'澄音'" "$RUNNER_TEMP/badging.txt"
           grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
-          grep -F "versionName='0.3.0-beta.1'" "$RUNNER_TEMP/badging.txt"
+          grep -F "versionName='0.3.0-beta.2'" "$RUNNER_TEMP/badging.txt"
           mkdir -p dist-chengyin
-          cp "${files[0]}" dist-chengyin/Chengyin-v0.3.0-beta.1-arm64-v8a.apk
+          cp "${files[0]}" dist-chengyin/Chengyin-v0.3.0-beta.2-arm64-v8a.apk
           cp LICENSE dist-chengyin/LICENSE.txt
           cp "$RUNNER_TEMP/signing.txt" dist-chengyin/signing.txt
           cd dist-chengyin
           sha256sum *.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.3.0-beta.1'
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.3.0-beta.2'
         with:
           name: chengyin-arm64-check
           path: dist-chengyin/
           retention-days: 7
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.1'
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.2'
         with:
           name: verified-chengyin
           path: dist-chengyin/
@@ -125,7 +126,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: android
-    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.1'
+    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.0-beta.2'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -140,14 +141,13 @@ jobs:
           set -euo pipefail
           sha256sum -c SHA256SUMS
           cat > notes.md <<'NOTES'
-          澄音 v0.3.0-beta.1 · Android ARM64 测试版
+          澄音 v0.3.0-beta.2 · Android ARM64 测试版
 
           基于 lyswhut/lx-music-mobile 的非官方修改版，包名 app.chengyin.mobile。保留上游版权声明及 Apache-2.0 许可，原项目协议见源码 README。仅供非商业学习交流，不附音乐和自定义音源。
 
-          - 按钮、输入框、开关、弹窗和提示采用 gluestack 组件核心及澄音 Android 适配层。
-          - 播放页支持下拉退出和横屏分栏。统一歌曲行与播放操作，改进快速切歌和失败重试。
-          - 搜索支持歌单、歌曲，以及按歌手和专辑分组。音乐库支持多平台与分页。
-          - 诊断增加请求编号、缓冲、媒体音量和音频焦点事件。
+          - 修复快速切歌或停止后旧任务可能重新播放的问题。
+          - 播放诊断新增静音、缓冲和进度停滞提示。
+          - 本版开始使用长期签名。
 
           旧测试版使用临时签名。升级前请导出歌单到应用外并核实备份，签名不同时需卸载旧版澄音后安装。
 
@@ -156,6 +156,6 @@ jobs:
           已完成自动编译与包名、架构及签名校验，尚未在 ColorOS 17 真机验收。请下载 APK，SHA256SUMS 可用于校验。
           NOTES
           cat signing.txt >> notes.md
-          gh release create v0.3.0-beta.1 Chengyin-v0.3.0-beta.1-arm64-v8a.apk SHA256SUMS LICENSE.txt \
+          gh release create v0.3.0-beta.2 Chengyin-v0.3.0-beta.2-arm64-v8a.apk SHA256SUMS LICENSE.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title '澄音 v0.3.0-beta.1 · Android ARM64' --notes-file notes.md
+            --title '澄音 v0.3.0-beta.2 · Android ARM64' --notes-file notes.md

@@ -148,53 +148,62 @@ export const initTrackInfo = async(musicInfo: LX.Player.PlayMusic, mInfo: LX.Pla
 }
 
 
-const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time: number) => {
-// console.log(tracks, time)
+const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time: number, current: () => boolean) => {
   const tracks = buildTracks(musicInfo, url)
-  const track = tracks[0]
-  // await updateMusicInfo(track)
-  const currentTrackIndex = await TrackPlayer.getCurrentTrack()
-  await TrackPlayer.add(tracks).then(() => list.push(...tracks))
-  const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
-  await TrackPlayer.skip(queue.findIndex(t => t.id == track.id))
-
-  if (currentTrackIndex == null) {
-    if (!isTempTrack(track.id as string)) {
-      if (time) await TrackPlayer.seekTo(time)
-      if (global.lx.restorePlayInfo) {
-        await TrackPlayer.pause()
-        // let startupAutoPlay = settingState.setting['player.startupAutoPlay']
-        global.lx.restorePlayInfo = null
-
-      // TODO startupAutoPlay
-      // if (startupAutoPlay) store.dispatch(playerAction.playMusic())
-      } else {
-        await TrackPlayer.play()
-      }
-    }
-  } else {
-    await TrackPlayer.pause()
-    if (!isTempTrack(track.id as string)) {
-      await TrackPlayer.seekTo(time)
+  const previous = await TrackPlayer.getCurrentTrack()
+  if (!current()) return
+  await TrackPlayer.add(tracks)
+  list.push(...tracks)
+  let submitted = false
+  try {
+    const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
+    if (!current()) return
+    const index = queue.findIndex(t => t.id === tracks[0].id)
+    if (index < 0) throw Error('播放队列中找不到目标歌曲')
+    await TrackPlayer.skip(index)
+    if (!current()) return
+    if (previous != null) await TrackPlayer.pause()
+    if (!current()) return
+    if (time || previous != null) await TrackPlayer.seekTo(time)
+    if (!current()) return
+    if (previous == null && global.lx.restorePlayInfo) {
+      await TrackPlayer.pause()
+      if (current()) global.lx.restorePlayInfo = null
+    } else {
+      trace('原生播放器开始请求播放')
       await TrackPlayer.play()
     }
-  }
-
-  if (queue.length > 2) {
-    void TrackPlayer.remove(Array(queue.length - 2).fill(null).map((_, i) => i)).then(() => list.splice(0, list.length - 2))
+    submitted = true
+    if (index > 0) {
+      await TrackPlayer.remove(Array.from({ length: index }, (_, i) => i))
+      list.splice(0, index)
+    }
+  } finally {
+    if (!submitted || !current()) {
+      const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
+      const indices = queue.map((t, i) => tracks.some(item => item.id === t.id) ? i : -1).filter(i => i >= 0)
+      if (indices.length) await TrackPlayer.remove(indices)
+      for (const track of tracks) {
+        const i = list.indexOf(track)
+        if (i >= 0) list.splice(i, 1)
+      }
+      trace('已清理未完成的播放任务')
+    }
   }
 }
 let playPromise = Promise.resolve()
-let actionId = Math.random()
-export const playMusic = (musicInfo: LX.Player.PlayMusic, url: string, time: number) => {
-  const id = actionId = Math.random()
-  void playPromise.finally(() => {
-    if (id != actionId) return
-    playPromise = handlePlayMusic(musicInfo, url, time).catch(err => {
-      trace('播放器加载', err)
-      if (id === actionId) global.app_event.playerError()
-    })
+let actionId = 0
+export const playMusic = (musicInfo: LX.Player.PlayMusic, url: string, time: number, canPlay: () => boolean) => {
+  const id = ++actionId
+  const current = () => id === actionId && canPlay()
+  playPromise = playPromise.then(async() => {
+    if (!current()) return
+    await handlePlayMusic(musicInfo, url, time, current)
+  }).catch(err => {
+    trace('播放器加载', err)
+    if (current()) global.app_event.playerError()
   })
+  return playPromise
 }
 
 // let musicId = null

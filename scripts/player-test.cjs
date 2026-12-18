@@ -33,8 +33,112 @@ function moduleUnderTest(name) {
   new Function('exports', code)(exports)
   return exports
 }
+function testDelayedLoad(requests) {
+  const submitted = []
+  const timers = new Map()
+  let id = 0
+  const deps = {
+    ...mocks,
+    './playList': { playMusic: track => submitted.push(track.id) },
+    'react-native-background-timer': { default: {
+      setTimeout(fn) { timers.set(++id, fn); return id },
+      clearTimeout(key) { timers.delete(key) },
+    } },
+  }
+  const utils = {}
+  const code = ts.transpileModule(fs.readFileSync('src/plugins/player/utils.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText
+  new Function('exports', 'require', code)(utils, key => deps[key] ?? {})
+  function load(id) {
+    const request = requests.begin(() => {})
+    utils.setResource({ id }, 'mock', 0, request.canPlay)
+    request.finish()
+  }
+  function flush() {
+    assert.equal(timers.size, 1)
+    for (const fn of timers.values()) fn()
+    timers.clear()
+  }
+  load(1)
+  load(2)
+  requests.invalidate()
+  flush()
+  assert.deepEqual(submitted, [1])
+  load(3)
+  load(4)
+  load(5)
+  flush()
+  assert.deepEqual(submitted, [1, 3, 5])
+}
+async function testNativeQueue(requests) {
+  let queue = []
+  let errors = 0
+  let plays = 0
+  let interrupt = ''
+  const native = {
+    async getCurrentTrack() { return 0 },
+    async add(tracks) { queue.push(...tracks) },
+    async getQueue() { return queue.slice() },
+    async skip(i) { assert.ok(i >= 0) },
+    async pause() {},
+    async seekTo() {},
+    async play() { plays++ },
+    async remove(indices) { queue = queue.filter((_, i) => !indices.includes(i)) },
+  }
+  for (const [name, fn] of Object.entries(native)) {
+    native[name] = async(...args) => {
+      const value = await fn(...args)
+      if (interrupt === name) requests.invalidate()
+      if (interrupt === 'fail' && name === 'skip') throw Error('skip')
+      return value
+    }
+  }
+  global.app_event = { playerError() { errors++ } }
+  const dependencies = {
+    ...mocks,
+    'react-native-track-player': { default: native },
+    '@/config': { defaultUrl: 'placeholder' },
+    '@/store/setting/state': { default: { setting: {} } },
+  }
+  const code = ts.transpileModule(fs.readFileSync('src/plugins/player/playList.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText
+  const playlist = {}
+  new Function('exports', 'require', code)(playlist, id => dependencies[id])
+  const submit = id => {
+    const request = requests.begin(() => {})
+    request.finish()
+    assert.equal(request.current(), false)
+    assert.equal(request.canPlay(), true)
+    return playlist.playMusic({ id, meta: {} }, 'mock', 1, request.canPlay)
+  }
+  for (interrupt of ['getCurrentTrack', 'add', 'getQueue', 'skip', 'pause', 'seekTo', 'fail']) {
+    await submit('old')
+    assert.equal(queue.length, 0, interrupt)
+    assert.equal(plays, 0, interrupt)
+  }
+  assert.equal(errors, 1)
+  interrupt = ''
+  await Promise.all([submit('first'), submit('last')])
+  assert.equal(plays, 1)
+  assert.deepEqual(queue.map(t => t.musicId), ['last', 'last'])
+  await submit('next')
+  assert.equal(plays, 2)
+  assert.deepEqual(queue.map(t => t.musicId), ['next', 'next'])
+}
 async function main() {
   const { requests } = moduleUnderTest('requests')
+  const { diagnose } = moduleUnderTest('diagnosis')
+  const sample = { delta: 2, volume: 1, playing: true }
+  assert.match(diagnose(sample), /不能确认实际出声/)
+  assert.match(diagnose({ ...sample, system: 0, gain: 0 }), /系统媒体静音.*\n播放器静音/)
+  assert.match(diagnose({ ...sample, changed: true }), /重试/)
+  assert.match(diagnose({ ...sample, delta: 0 }), /停滞/)
+  assert.match(diagnose({ ...sample, buffering: true }), /缓冲/)
+  assert.match(diagnose({ ...sample, failed: true }), /失败/)
+  testDelayedLoad(requests)
+  await testNativeQueue(requests)
   const { playback } = moduleUnderTest('session')
   const preparing = requests.checkpoint()
   requests.invalidate()
