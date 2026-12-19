@@ -22,7 +22,7 @@ const defaultSetting: LX.AppSetting = {
   'player.isSavePlayTime': false,
   'player.volume': 1,
   'player.playbackRate': 1,
-  'player.cacheSize': '1024',
+  'player.cacheSize': '512',
   'player.timeoutExit': '',
   'player.timeoutExitPlayed': true,
   'player.isAutoCleanPlayedList': false,

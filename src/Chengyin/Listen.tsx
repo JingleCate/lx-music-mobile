@@ -2,7 +2,7 @@ import { Page } from './Entrance'
 import { Pulse } from './Motion'
 import { dockOverlap } from './design'
 import { lazy, useEffect, useState } from 'react'
-import { Keyboard, Text, BackHandler, ScrollView, View } from 'react-native'
+import { Keyboard, BackHandler, ScrollView, View } from 'react-native'
 import { createList, getListMusics, removeUserList, updateUserList } from '@/core/list'
 import { useTheme } from '@/store/theme/hook'
 import { useMyList } from '@/store/list/hook'
@@ -29,7 +29,9 @@ export default function Listen({select, recent}: {select:(id:string)=>void,recen
   const [focused,focus]=useState(false)
   const [name, rename] = useState('')
   const [edit, set] = useState<string>()
-  const [deleting, confirm] = useState(false)
+  const [deleting, confirmDelete] = useState(false)
+  const selected = lists.find(l=>l.id===edit)
+
   const [busy, wait] = useState(false)
   const [summaries, update] = useState<Record<string,{count:number,pic?:string|null}>>({})
   const {playerListId} = usePlayInfo()
@@ -59,9 +61,11 @@ export default function Listen({select, recent}: {select:(id:string)=>void,recen
     const sub=BackHandler.addEventListener('hardwareBackPress',()=>{show(undefined);return true})
     return ()=>sub.remove()
   },[online])
-  const close=()=>{Keyboard.dismiss();focus(false);set(undefined);confirm(false);rename('')}
+  const close=()=>{Keyboard.dismiss();focus(false);set(undefined);confirmDelete(false);rename('')}
+  const cancel=()=>deleting ? confirmDelete(false) : close()
+  const unchanged=!name.trim() || selected?.name===name.trim()
   const save=async()=>{
-    if (busy || (!deleting && (!name.trim() || lists.find(l=>l.id===edit)?.name===name.trim()))) return
+    if (busy || (!deleting && unchanged)) return
     wait(true)
     try {
       const item=lists.find(l=>l.id===edit)
@@ -108,23 +112,24 @@ export default function Listen({select, recent}: {select:(id:string)=>void,recen
     <Dialog visible={edit!==undefined} dismiss={()=>{if(!busy) close()}}
       icon={deleting?'trash-2':edit?'edit':'playlist'} danger={deleting}
       title={deleting?'删除歌单？':edit?'管理歌单':'新建歌单'}>
-      {deleting ? <Label muted lines={0}>将删除「{lists.find(l=>l.id===edit)?.name}」，此操作无法撤销。</Label> : <>
-        <View style={{gap:8}}>
-          <View style={[row,{minHeight:50,flexShrink:0,paddingHorizontal:14,borderRadius:14,borderWidth:1.25,borderColor:focused?t['c-primary']:'transparent',backgroundColor:neutral(t.isDark)}]}>
-            <FieldInput accessibilityLabel="歌单名称" onFocus={()=>focus(true)} onBlur={()=>focus(false)} autoFocus={!edit} selectTextOnFocus value={name} onChangeText={rename} placeholder="输入歌单名称"
-              returnKeyType="done" onSubmitEditing={()=>{void save()}} placeholderTextColor={t['c-font-label']} style={{minHeight:48,fontSize:15,color:t['c-font']}}/>
-            {!!name && <Action title="清除名称" icon="x" size={18} press={()=>rename('')}/>}
-          </View>
-        </View>
-        {!!edit && <Button disabled={busy} onPress={()=>{Keyboard.dismiss();confirm(true)}} style={({pressed})=>[row,{gap:8,paddingHorizontal:10,minHeight:46,borderRadius:12,backgroundColor:pressed?'#e5484820':'transparent'}]}>
-          <Glyph name="trash-2" size={20} color={t.isDark?'#ff9692':'#ba2929'}/>
-          <Text style={{color:t.isDark?'#ff9692':'#ba2929',fontSize:15}}>删除歌单</Text>
-        </Button>}
-      </>}
+      {deleting ? <Label muted lines={0}>将删除「{selected?.name}」，此操作无法撤销。</Label> :
+        <View style={[row,{minHeight:50,paddingHorizontal:14,borderRadius:14,borderWidth:1.25,
+          borderColor:focused?t['c-primary']:t['c-border-background'],backgroundColor:neutral(t.isDark)}]}>
+          <FieldInput accessibilityLabel="歌单名称" onFocus={()=>focus(true)} onBlur={()=>focus(false)}
+            autoFocus={!edit} editable={!busy} value={name} onChangeText={rename} placeholder="输入歌单名称"
+            returnKeyType="done" onSubmitEditing={()=>{void save()}} placeholderTextColor={t['c-font-label']}
+            style={{minHeight:48,fontSize:15,color:t['c-font']}}/>
+        </View>}
       <View style={[row,{gap:10}]}>
-        <DialogButton label="取消" disabled={busy} press={()=>deleting?confirm(false):close()}/>
-        <DialogButton label={deleting?'删除':edit?'保存':'创建'} icon={deleting?'trash-2':undefined} danger={deleting}
-          primary busy={busy} disabled={!deleting && (!name.trim() || (!!edit && lists.find(l=>l.id===edit)?.name===name.trim()))} press={()=>{void save()}}/>
+        {edit && !deleting ? <>
+          <DialogButton label="确认" icon="check" primary busy={busy} disabled={unchanged} press={()=>{void save()}}/>
+          <DialogButton label="删除" icon="trash-2" danger quiet disabled={busy}
+            press={()=>{Keyboard.dismiss();focus(false);confirmDelete(true)}}/>
+        </> : <>
+          <DialogButton label="取消" disabled={busy} press={cancel}/>
+          <DialogButton label={deleting?'删除':'创建'} icon={deleting?'trash-2':undefined} danger={deleting}
+            primary busy={busy} disabled={!deleting && unchanged} press={()=>{void save()}}/>
+        </>}
       </View>
     </Dialog>
   </ScrollView></Page>

@@ -4,7 +4,7 @@ import { useStatusbarHeight } from '@/store/common/hook'
 import Accent from './Accent'
 import Glyph from './Glyph'
 import { useEffect, useId, useRef, useState } from 'react'
-import { FlatList, View } from 'react-native'
+import { FlatList, View, useWindowDimensions } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { usePlayerMusicInfo } from '@/store/player/hook'
 import { addTempPlayList } from '@/core/player/tempPlayList'
@@ -75,7 +75,9 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
     } catch { toast('获取歌单失败，请重试') } finally { if (live.current) wait(false) }
   }
   const meta = [info.author, info.time, info.play_count && info.play_count+' 次播放'].filter(Boolean).join(' · ')
-  const paper = t['c-border-background']
+  const {width,height}=useWindowDimensions()
+  const coverHeight=Math.round(Math.min(396,width*0.88,height*0.46))
+  const titleSize=width<360?22:25
   const bg = t['c-content-background']
   const toolbar = !!tracks.length && <View style={[row,{backgroundColor:bg,minHeight:54}]}>
     <View style={{flex:1}}><Label bold>{total || tracks.length} 首歌曲</Label></View>
@@ -106,25 +108,29 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
       {toggle && <Action icon="heart" title={favorite?'取消收藏':'收藏歌单'} active={favorite} press={toggle}/>}
     </View>}
     <FlatList<T | null> onRefresh={refresh} refreshing={!!busy && !!tracks.length} progressViewOffset={top+44} data={[null,...data]} windowSize={7} maxToRenderPerBatch={8} keyboardShouldPersistTaps="handled"
-      onScroll={e=>collapse(e.nativeEvent.contentOffset.y>150)} scrollEventThrottle={64}
+      onScroll={e=>collapse(e.nativeEvent.contentOffset.y>coverHeight-top-110)} scrollEventThrottle={64}
       contentContainerStyle={{paddingHorizontal:20,paddingBottom:24+dockOverlap}}
       ListHeaderComponent={<View style={{gap:12}}>
         <View style={{marginHorizontal:-20,overflow:'hidden'}}>
-          <Art wide url={info.img || picture(tracks[0])}/>
+          <Art wide size={coverHeight} url={info.img || picture(tracks[0])}/>
           <Accent pointerEvents="none" ink={bg} style={{position:'absolute',top:0,bottom:0,left:0,right:0}}/>
         </View>
-        <View style={{marginTop:-52,gap:8}}>
-          <Label size={26} bold lines={2}>{info.name}</Label>
-          {!!meta && <Label size={14} lines={2}>{meta}</Label>}
+        <View style={{marginTop:-74,gap:6}}>
+          <View style={[row,{gap:8,minHeight:50}]}>
+            <View style={{flex:1}}><Label size={titleSize} bold lines={2}>{info.name}</Label></View>
+            {toggle && <Button accessibilityRole="button" accessibilityLabel={favorite?'取消收藏':'收藏歌单'}
+              accessibilityState={{selected:!!favorite}} onPress={toggle}
+              style={({pressed})=>({width:44,height:44,alignItems:'center',justifyContent:'center',opacity:pressed?0.55:1})}>
+              <Glyph name="heart" filled={favorite} size={24} color={t[favorite?'c-primary':'c-font']}/>
+            </Button>}
+            <Button accessibilityRole="button" accessibilityLabel={working?'加载中':'播放全部'} disabled={working||!tracks.length}
+              onPress={()=>{void run('play')}} style={({pressed})=>({width:46,height:46,borderRadius:23,
+                backgroundColor:t['c-font'],justifyContent:'center',alignItems:'center',opacity:working||!tracks.length?0.45:pressed?0.72:1})}>
+              <Glyph name={working?'more':'play'} size={21} color={bg}/>
+            </Button>
+          </View>
+          {!!meta && <Label muted size={14} lines={2}>{meta}</Label>}
           {!!info.desc && <Button onPress={()=>expand(!expanded)}><Label muted size={13} lines={expanded?0:2}>{info.desc}</Label></Button>}
-        </View>
-        <View style={[row,{gap:10}]}>
-          {toggle && <Button style={[row,{gap:8,flex:1,backgroundColor:paper,borderRadius:26,height:48,justifyContent:'center'}]} onPress={toggle}>
-            <Glyph name="heart" filled={favorite} size={20} color={t[favorite?'c-primary':'c-font']}/><Label>{favorite?'已收藏':'收藏'}</Label>
-          </Button>}
-          <Button disabled={working || !tracks.length} onPress={()=>{void run('play')}} style={[row,{gap:8,flex:1,height:48,backgroundColor:t['c-font'],borderRadius:26,justifyContent:'center'}]}>
-            <Glyph name="play" size={18} color={bg}/><Label bold inverse>{working?'加载中…':'播放全部'}</Label>
-          </Button>
         </View>
       </View>}
 

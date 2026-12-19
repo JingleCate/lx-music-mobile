@@ -57,7 +57,7 @@ export default function Player({ componentId, dock, dismiss }: { componentId:str
     lastColor.current = color
     glow.setValue(0)
     const fade = Animated.timing(glow, { toValue: 1, duration: motion ? 520 : 0, easing: Easing.out(Easing.quad), useNativeDriver: true })
-    fade.start()
+    fade.start(({finished})=>{if(finished)remember(null)})
     return () => fade.stop()
   }, [color, motion, glow])
   const playing = usePlaying()
@@ -129,16 +129,21 @@ export default function Player({ componentId, dock, dismiss }: { componentId:str
   const index = lyricIndex(lines, (seek ?? p.nowPlayTime) * 1000)
   const between = { ...row, justifyContent: 'space-between' as const }
   return <View accessibilityViewIsModal onLayout={e=>layout(e.nativeEvent.layout)} style={{position:'absolute',top:0,bottom:0,left:0,right:0,zIndex:100,elevation:12}}>
-    <Animated.View style={{position:'absolute',left:0,right:0,top:interpolate(0,destination),height:interpolate(fullHeight,miniHeight),
-      borderRadius:interpolate(0,22),overflow:'hidden',backgroundColor:t['c-content-background'],
+    <Animated.View style={{position:'absolute',left:0,right:0,top:0,height:fullHeight,
+      transform:[{translateY:interpolate(0,destination)}],
       opacity:offset.interpolate({inputRange:[0,0.94,1],outputRange:[1,1,0]})}}>
+    <Animated.View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height:fullHeight,
+      backgroundColor:t['c-content-background'],transform:[
+        {translateY:interpolate(0,(miniHeight-fullHeight)/2)},
+        {scaleY:interpolate(1,miniHeight/Math.max(1,fullHeight))},
+      ]}}/>
     <Animated.View style={{width:fullWidth,height:fullHeight,opacity:offset.interpolate({inputRange:[0,0.45,0.83,1],outputRange:[1,1,0,0]}),
-      transform:[{scale:interpolate(1,0.85)}]}}>
+      transform:[{translateY:interpolate(0,-fullHeight*0.04)},{scale:interpolate(1,0.92)}]}}>
     <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: top, paddingBottom: small ? 6 : 16, backgroundColor: t['c-content-background'] }}>
-    {tint && previous && <Animated.View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,left:0,right:0,backgroundColor:previous,opacity:glow.interpolate({inputRange:[0,1],outputRange:[t.isDark?0.2:0.25,0]})}}/>}
+    {tint && previous && <Animated.View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,left:0,right:0,backgroundColor:previous,opacity:glow.interpolate({inputRange:[0,1],outputRange:[0.24,0]})}}/>}
     <Animated.View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,left:0,right:0,opacity:glow}}>
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: color || t['c-primary'], opacity: t.isDark ? 0.14 : 0.17 }} />
-      <Flow color={color || t['c-primary']} running={playing && foreground && motion}/>
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: color || t['c-primary'], opacity: t.isDark ? 0.10 : 0.08 }} />
+      <Flow dark={t.isDark} color={color || t['c-primary']} running={playing && foreground && motion}/>
     </Animated.View>
     {tint && !!song.pic && <View pointerEvents="none" style={{position:'absolute',opacity:0,left:0,top:top}}>
       <View key={song.pic ?? song.id} ref={artwork} collapsable={false}><Art size={48} url={song.pic} onReady={onArtworkReady}/></View>
@@ -174,7 +179,7 @@ export default function Player({ componentId, dock, dismiss }: { componentId:str
       <View style={{ minHeight: 32, justifyContent: 'center' }}>
         <Label muted size={14}>{seek === null && !playing && status ? status : page ? '' : lines[index]?.text}</Label>
       </View>
-      <SeekBar key={song.id} duration={p.maxPlayTime} position={seek ?? p.nowPlayTime} dragging={seek !== null}
+      <SeekBar neutral={page===1} key={song.id} duration={p.maxPlayTime} position={seek ?? p.nowPlayTime} dragging={seek !== null}
         preview={preview} commit={value => {
           void seekTo(value).catch(() => toast('无法跳转'))
           preview(null)

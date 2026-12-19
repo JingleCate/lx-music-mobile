@@ -12,7 +12,7 @@
 
 ## 安装与升级
 
-1. 从 [v0.3.0 发行页](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.3.0) 下载 **Chengyin-v0.3.0-arm64-v8a.apk**，适用于支持 ARM64 的 Android 设备。
+1. 从 [v0.3.1 发行页](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.3.1) 下载 **Chengyin-v0.3.1-arm64-v8a.apk**，适用于支持 ARM64 的 Android 设备。
 2. 旧版澄音用户请先到「设置 → 同步与备份」导出歌单。签名一致时可直接覆盖安装。若系统提示签名冲突，请先核实备份，避免卸载导致数据丢失。
 3. 在「设置 → 音乐平台」选择常用平台。搜索和音乐库共用此选择。澄音不附带音乐文件或自定义音源，请仅使用可信且有权使用的内容。
 

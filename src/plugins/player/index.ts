@@ -37,7 +37,8 @@ const initial = async({ volume, playRate, cacheSize, isHandleAudioFocus, isEnabl
     if (!needsConfiguration) {
       await migratePlayerCache()
       await TrackPlayer.setupPlayer({
-        maxCacheSize: cacheSize * 1024,
+        // TrackPlayer takes KiB. Keep disabled/smaller caches and cap legacy settings.
+        maxCacheSize: (Number.isFinite(cacheSize) ? Math.max(0, Math.min(cacheSize, 512)) : 512) * 1024,
         maxBuffer: 1000,
         waitForBuffer: true,
         handleAudioFocus: isHandleAudioFocus,

@@ -1,3 +1,4 @@
+import { LibraryFocus } from './LibraryFocus'
 import { Page } from './Entrance'
 import { Pulse } from './Motion'
 import { dockOverlap } from './design'
@@ -11,7 +12,7 @@ import { platforms } from './library'
 import { Button } from './gluestack'
 import Collection, { type Cover as Tile } from './Collection'
 import { useLibraryValue, change } from './library'
-import { useEffect, useState, useRef } from 'react'
+import { useContext, useEffect, useState, useRef } from 'react'
 import { findNodeHandle, NativeModules, ActivityIndicator, BackHandler, View, FlatList } from 'react-native'
 import { getListDetailAll, getList, getSortList, getListDetail } from '@/core/songlist'
 import { getListDetailAll as chartAll, getBoardsList, getListDetail as chart } from '@/core/leaderboard'
@@ -48,11 +49,6 @@ export default function Discover({ initial, back }: { initial?: Tile & { source:
   const [tiles, set] = useState<Tile[]>([])
   const [boards, rank] = useState<Tile[]>([])
   const [selected, select] = useState<Tile | undefined>(initial)
-  useEffect(()=>{
-    if(!expanded || selected) return
-    const sub=BackHandler.addEventListener('hardwareBackPress',()=>{expand(false);return true})
-    return ()=>sub.remove()
-  },[expanded,selected])
   const [songs, tracks] = useState<LX.Music.MusicInfoOnline[]>([])
   const [busy, wait] = useState(true)
   const [refresh, reload] = useState(0)
@@ -63,20 +59,8 @@ export default function Discover({ initial, back }: { initial?: Tile & { source:
     forced.current = true
     reload(n=>n+1)
   }
-  useEffect(()=>{
-    if (busy) return
-    const check = () => {
-      if (AppState.currentState==='active' && !due(key)) update()
-    }
-    const timer=setTimeout(check, failure ? lifetime : due(key)+50)
-    const sub=AppState.addEventListener('change',check)
-    return ()=>{clearTimeout(timer);sub.remove()}
-  },[busy,key,failure,refresh,page])
-  useEffect(() => {
-    if (!selected) return
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { open(); return true })
-    return () => sub.remove()
-  }, [selected])
+  const events=<CatalogEvents cacheKey={key} busy={busy} failed={!!failure} update={update}
+    back={selected?()=>open():expanded?()=>expand(false):undefined}/>
   useEffect(() => {
     let live = true
     wait(true)
@@ -135,12 +119,12 @@ export default function Discover({ initial, back }: { initial?: Tile & { source:
     const matches = (s:Tile & {source:LX.OnlineSource})=>bookmarkMatches(s,info)
     const favorite = saved.some(matches)
     const fetchAll = async()=>more || total>songs.length ? (selected.chart ? chartAll(selected.id) : getListDetailAll(platform,selected.id)) : songs
-    return <Page depth={selected?2:expanded?1:0}><ArtworkRevision.Provider value={revision}><Collection info={info} tracks={songs} total={total} back={()=>open()} busy={busy}
+    return <Page depth={selected?2:expanded?1:0}><ArtworkRevision.Provider value={revision}>{events}<Collection info={info} tracks={songs} total={total} back={()=>open()} busy={busy}
       favorite={favorite} toggle={()=>change(s=>({saved:s.saved?.some(matches)?s.saved.filter(v=>!matches(v)):[info,...(s.saved??[])]}))}
       all={fetchAll} play={(song,batch)=>{void playSelection('library:'+platform+':'+selected.id,song.id,batch??songs)}}
       refresh={update} retry={failure?update:undefined} more={more?()=>turn(page+1):undefined}/></ArtworkRevision.Provider></Page>
   }
-  return <Page depth={expanded?1:0}><ArtworkRevision.Provider value={revision}><FlatList onRefresh={update} refreshing={busy && !!tiles.length} key={platform+(expanded?'all':'home')} data={expanded?[]:boards} keyExtractor={item=>item.id} onViewableItemsChanged={visibility} initialNumToRender={3} windowSize={5} showsVerticalScrollIndicator={false} contentContainerStyle={{padding:space.page,paddingBottom:32+dockOverlap}}
+  return <Page depth={expanded?1:0}><ArtworkRevision.Provider value={revision}>{events}<FlatList onRefresh={update} refreshing={busy && !!tiles.length} key={platform+(expanded?'all':'home')} data={expanded?[]:boards} keyExtractor={item=>item.id} onViewableItemsChanged={visibility} initialNumToRender={3} windowSize={5} showsVerticalScrollIndicator={false} contentContainerStyle={{padding:space.page,paddingBottom:32+dockOverlap}}
     onScroll={e=>{scroll.current=e.nativeEvent.contentOffset.y}} contentOffset={{x:0,y:scroll.current}}
     ListHeaderComponent={<>
     {header}
@@ -214,4 +198,34 @@ function ChartPreview({info,index,visible,open,refresh}:{refresh:number,info:Til
       void chartAll(info.id).then(list=>list.length?playSelection('chart:'+info.id,list[0].id,list):open()).catch(open).finally(()=>wait(false))
     }}/>}</View>
   </View>
+}
+
+// Only this effect boundary subscribes to tab changes. Switching tabs does not
+// remount or reconcile the catalog's FlatList and its artwork.
+function CatalogEvents({cacheKey,busy,failed,update,back}:{
+  cacheKey:string,busy:boolean,failed:boolean,update:()=>void,back?:()=>void
+}){
+  const focused=useContext(LibraryFocus)
+  const latest=useRef({update,back})
+  latest.current={update,back}
+  useEffect(()=>{
+    if(!focused)return
+    const handler=BackHandler.addEventListener('hardwareBackPress',()=>{
+      const action=latest.current.back
+      if(!action)return false
+      action()
+      return true
+    })
+    return ()=>handler.remove()
+  },[focused])
+  useEffect(()=>{
+    if(!focused||busy)return
+    const check=()=>{
+      if(AppState.currentState==='active' && (failed||!due(cacheKey)))latest.current.update()
+    }
+    const timer=setTimeout(check,failed?lifetime:due(cacheKey)+50)
+    const sub=AppState.addEventListener('change',check)
+    return ()=>{clearTimeout(timer);sub.remove()}
+  },[focused,busy,cacheKey,failed])
+  return null
 }

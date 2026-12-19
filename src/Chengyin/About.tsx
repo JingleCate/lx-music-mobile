@@ -94,7 +94,7 @@ export default function About(){
       </View>
     </View>
     <View style={card}><SettingRows>
-      {section('更新记录','later',version+'\n'+(notes||'· 更新应用图标、唱片机和迷你播放器\n· 当前歌词放大加粗，主题色逐字着色\n· 优化换页、卡片、弹窗和返回动效\n· 搜索与音乐库共用平台，支持定时和手动刷新'))}
+      {section('更新记录','later',version+'\n'+(notes||'· 播放背景随封面配色流动，修复动画循环异常\n· 音乐库切页保留位置，歌单可直接改名\n· 优化弹窗、底栏和播放页收回动效\n· 播放缓存上限调整为 512 MB'))}
       {section('应用信息','information-circle-outline','包名  app.chengyin.mobile\n当前版本  '+version+'\n适用架构  ARM64\n基于 LX Music Mobile 的独立 Android 分支。')}
       {section('隐私与数据','server-outline','检查更新会访问 GitHub。同步使用你设置的服务器。音源脚本启用后可访问网络，请只导入可信脚本。卸载前请将歌单导出到应用外。')}
       {section('开源许可与使用说明','book-open','基于 lyswhut 与贡献者的 LX Music Mobile 修改，遵循 Apache License 2.0。界面图标使用 Lucide（ISC / MIT 许可）。应用不附带音乐或音源脚本。')}

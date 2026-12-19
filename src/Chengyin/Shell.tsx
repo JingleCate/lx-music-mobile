@@ -1,3 +1,4 @@
+import { LibraryFocus } from './LibraryFocus'
 import { dockOverlap } from './design'
 import { Page } from './Entrance'
 import PromptHost from './PromptHost'
@@ -44,17 +45,23 @@ export default function Shell() {
   const [songs, setSongs] = useState<Song[]>([])
   const [query, type] = useState('')
   const source = useLibraryValue('platform')
+  const [visited,rememberLibrary]=useState<string>()
+  useEffect(()=>{if(tab===2)rememberLibrary(source)},[tab,source])
+  const library=useMemo(()=><Discover key={source}/>,[source])
+  const route=useRef({tab,list})
+  route.current={tab,list}
   const [kind, classify] = useState<Category>('歌曲')
   const ref = useRef<FlatList<Song | Entry>>(null)
   useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      const {tab,list}=route.current
       if (!tab && list) { select(''); return true }
       if (!tab) return false
       changeTab(0)
       return true
     })
     return () => back.remove()
-  }, [tab,list])
+  }, [])
   useEffect(() => {
     if (tab !== 0 || !list || list === 'recent') {
       setSongs(previous => previous.length ? [] : previous)
@@ -114,8 +121,13 @@ export default function Shell() {
     <PromptHost />
     <SongMenuHost>
     <Suspense fallback={<View style={{flex:1}}><ListStatus busy icon="music" message="加载中" /></View>}>
-    <Page depth={tab}>
-    {tab === 2 ? <Discover /> : tab === 1 ? <Search query={query} type={type} source={source} kind={kind} classify={classify} /> : tab===3 ?
+    <Page depth={tab} tabs>
+    {(tab===2 || visited===source) && <View
+      pointerEvents={tab===2?'auto':'none'} importantForAccessibility={tab===2?'auto':'no-hide-descendants'}
+      style={tab===2?{flex:1}:{position:'absolute',top:0,left:0,right:0,bottom:0,opacity:0}}>
+      <LibraryFocus.Provider value={tab===2}>{library}</LibraryFocus.Provider>
+    </View>}
+    {tab === 2 ? null : tab === 1 ? <Search query={query} type={type} source={source} kind={kind} classify={classify} /> : tab===3 ?
       <FlatList ref={ref} data={[]} renderItem={()=>null} contentContainerStyle={{padding:space.page,paddingBottom:space.page+dockOverlap}} ListHeaderComponent={<Preferences scrollTop={()=>ref.current?.scrollToOffset({offset:0,animated:false})}/>}/> :
       <Page depth={list?1:0}>
         <View style={{flex:1,display:list?'none':'flex'}}><Listen recent={historySongs.length} select={id=>{setSongs([]);select(id)}}/></View>

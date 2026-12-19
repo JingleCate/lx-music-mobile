@@ -1,5 +1,12 @@
 # 澄音更新记录
 
+## [0.3.1](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.3.1) · Android ARM64
+
+- 播放页新增三层流动光晕，随封面配色变化。暂停时保留画面，支持减少动效。
+- 修复播放页背景动画循环时偶发的异常，优化歌词进度条、定时图标和下拉收回动效。
+- 音乐库切页保留列表和滚动位置。扩大歌单顶图，支持在管理弹窗直接改名。
+- 统一设置图标和弹窗样式，收窄底栏光晕，播放缓存上限调整为 512 MB，自动淘汰最久未使用的缓存。
+
 ## [0.3.0](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.3.0) · Android ARM64
 
 - 采用橙子耳机图标、Lucide 图标与四栏导航。

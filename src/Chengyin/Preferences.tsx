@@ -32,6 +32,12 @@ import { version } from './version'
 import Appearance from './Appearance'
 import { change, platforms, useLibraryValue } from './library'
 
+const settingIcons:Record<string,string>={
+  音乐平台:'platform',自定义音源:'radio-outline',默认音质:'quality',播放模式:'repeat',
+  歌词字号:'font-size',对齐方式:'align',清空最近播放:'trash-2',清理播放缓存:'storage',
+  同步与备份:'backup',关于澄音:'information-circle-outline',音源测试:'activity',移除音源:'trash-2',
+}
+
 export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
   const theme = useTheme()
   const [cacheSize, setCacheSize]=useState('')
@@ -144,16 +150,8 @@ export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
     {({pressed})=><><Pulse pressed={pressed} depth={0.96}><SettingTitle title={title} icon={icon}/></Pulse>
     <View style={[row,{gap:5,maxWidth:'50%'}]}><View style={{flexShrink:1}}><Label muted size={13}>{value}</Label></View><Glyph name="chevron-right" size={18} color={theme['c-font-label']}/></View></>}
   </Button>
-  const fold = (title: string) => <Button accessibilityRole="button" style={({pressed}) => [line, { opacity: pressed ? 0.5 : 1 }] } onPress={() => open(title)}>
-    <View style={[row, { gap: 10 }]}>
-      <Glyph name={title === '关于澄音' ? 'information-circle-outline' : 'sync-outline'} color={theme['c-primary-font-active']} size={21} />
-      <Label>{title}</Label>
-    </View>
-    <View style={[row, { gap: 6 }]}>
-      <Label muted size={13}>{title === '关于澄音' ? version : enabled ? sync.status ? '已连接' : '未连接' : '同步已关闭'}</Label>
-      <Glyph name="chevron-right" color={theme['c-font-label']} size={19} />
-    </View>
-  </Button>
+  const fold = (title:string)=>option(settingIcons[title],title,
+    title==='关于澄音'?version:enabled?(sync.status?'已连接':'未连接'):'同步已关闭',()=>open(title))
   if (nested) return <Page depth={1} inline>
     <View style={[row,{ marginBottom:18 }]}><Action icon="chevron-left" title="返回设置" press={() => open('')} /><Label bold size={21}>{panel}</Label></View>
     {panel === '关于澄音' ? <About/> : <>
@@ -214,19 +212,19 @@ export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
     <View style={[card, { marginTop: 18 }]}><Appearance /></View>
     <Label muted size={13} bold>播放与音源</Label>
     <View style={card}><SettingRows>
-      {option('platform','音乐平台',platforms.find(([id])=>id===platform)?.[1]??'',()=>pickPlatform(true))}
-      {option('radio-outline','自定义音源',sources.find(item=>item.id===selected)?.name||'未启用',()=>open('音源'))}
-      {option('quality','默认音质',qualityOptions.find(v=>v[0]===quality)?.[1]??quality,()=>choices('player.playQuality','默认音质',qualityOptions))}
-      {option('repeat','播放模式',modes.find(v=>v[0]===playMode)?.[1]??'顺序播放',()=>choices('player.togglePlayMethod','播放模式',modes))}
+      {option(settingIcons.音乐平台,'音乐平台',platforms.find(([id])=>id===platform)?.[1]??'',()=>pickPlatform(true))}
+      {option(settingIcons.自定义音源,'自定义音源',sources.find(item=>item.id===selected)?.name||'未启用',()=>open('音源'))}
+      {option(settingIcons.默认音质,'默认音质',qualityOptions.find(v=>v[0]===quality)?.[1]??quality,()=>choices('player.playQuality','默认音质',qualityOptions))}
+      {option(settingIcons.播放模式,'播放模式',modes.find(v=>v[0]===playMode)?.[1]??'顺序播放',()=>choices('player.togglePlayMethod','播放模式',modes))}
     </SettingRows></View>
     <Label muted size={13} bold>歌词与交互</Label>
     <View style={card}><SettingRows>
-      {option('font-size','歌词字号',String(font/10),()=>choices('playDetail.vertical.style.lrcFontSize','歌词字号',[[180,'小'],[210,'标准'],[240,'大'],[270,'特大']]))}
-      {option('align','对齐方式',align==='center'?'居中':align==='left'?'左对齐':'右对齐',()=>choices('playDetail.style.align','对齐方式',[['left','左对齐'],['center','居中'],['right','右对齐']]))}
+      {option(settingIcons.歌词字号,'歌词字号',String(font/10),()=>choices('playDetail.vertical.style.lrcFontSize','歌词字号',[[180,'小'],[210,'标准'],[240,'大'],[270,'特大']]))}
+      {option(settingIcons.对齐方式,'对齐方式',align==='center'?'居中':align==='left'?'左对齐':'右对齐',()=>choices('playDetail.style.align','对齐方式',[['left','左对齐'],['center','居中'],['right','右对齐']]))}
       <View style={line}><SettingTitle title="显示翻译" icon="language-outline"/><Toggle label="显示翻译" value={translation} onChange={v=>updateSetting({'player.isShowLyricTranslation':v})}/></View>
       <View style={line}><SettingTitle title="歌词时间轴" icon="captions"/><Toggle label="歌词时间轴" value={timeline} onChange={v=>updateSetting({'playDetail.isShowLyricProgressSetting':v})}/></View>
     </SettingRows></View>
-    <Dialog icon="radio-outline" title="自定义音源" scroll={false} visible={panel === '音源'} dismiss={() => open('')}>
+    <Dialog icon={settingIcons.自定义音源} title="自定义音源" scroll={false} visible={panel === '音源'} dismiss={() => open('')}>
         <ScrollView style={{flexShrink:1}} keyboardShouldPersistTaps="handled">
       <View style={[row,{gap:8,marginBottom:10}]}>
         <DialogButton label="文件导入" icon="folder-plus" press={()=>pick('source')}/>
@@ -267,7 +265,7 @@ export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
     }} />
     <Dialog visible={!!prompt} dismiss={()=>ask(undefined)} title={prompt?.title}
       danger={prompt?.actions.some(a=>a.style==='destructive'||a.text==='清空'||a.text==='清理')}
-      icon={prompt?.actions[0].selected!==undefined?'sliders':prompt?.title==='音源测试'?'activity':'warning'}>
+      icon={settingIcons[prompt?.title.replace(/？$/,'')??'']??'warning'}>
       {!!prompt?.message && <Label muted lines={0}>{prompt.message}</Label>}
       {prompt?.actions[0].selected!==undefined ?
         <View style={{gap:7}}>{prompt.actions.map(a=><ChoiceRow key={a.text} label={a.text} selected={!!a.selected} press={()=>{ask(undefined);a.onPress?.()}}/>)}</View>
@@ -275,7 +273,7 @@ export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
           danger={a.style==='destructive'||a.text==='清空'||a.text==='清理'} press={()=>{ask(undefined);a.onPress?.()}}/>)}</View>}
     </Dialog>
     <Label muted size={13} bold>数据管理</Label>
-    <Dialog title="音乐平台" icon="music" visible={picking} dismiss={()=>pickPlatform(false)}>
+    <Dialog title="音乐平台" icon={settingIcons.音乐平台} visible={picking} dismiss={()=>pickPlatform(false)}>
       <View style={{gap:6}}>{platforms.map(([id,title])=><ChoiceRow key={id} label={title} selected={platform===id} press={()=>{change(()=>({platform:id}));pickPlatform(false)}}/>)}</View>
     </Dialog>
     <View style={card}><SettingRows>
@@ -283,9 +281,9 @@ export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
         <Toggle label="记录搜索历史" value={logSearch}
           onChange={value => updateSetting({ 'search.isShowHistorySearch': value })} />
       </View>
-      <Button style={line} onPress={() => alert('清空最近播放？', '歌单不受影响', [{ text: '取消' }, { text: '清空', onPress: () => change(() => ({ recent: [] })) }])}><SettingTitle title="清空最近播放" icon="trash-2"/></Button>
-      {option('storage','清理播放缓存',cacheSize,()=>alert('清理播放缓存？','保留歌单和本地歌曲。',[{text:'取消'},{text:'清理',onPress:()=>{void clearCache().then(()=>getCacheSize()).then(bytes=>setCacheSize((bytes/1048576).toFixed(1)+' MB')).catch(()=>toast('清理失败'))}}]))}
       {fold('同步与备份')}
+      {option(settingIcons.清理播放缓存,'清理播放缓存',cacheSize,()=>alert('清理播放缓存？','播放缓存上限为 512 MB，空间不足时自动清理最久未使用的内容。手动清理会保留歌单和本地歌曲。',[{text:'取消'},{text:'清理',onPress:()=>{void clearCache().then(()=>getCacheSize()).then(bytes=>setCacheSize((bytes/1048576).toFixed(1)+' MB')).catch(()=>toast('清理失败'))}}]))}
+      <Button style={line} onPress={() => alert('清空最近播放？', '歌单不受影响', [{ text: '取消' }, { text: '清空', onPress: () => change(() => ({ recent: [] })) }])}><SettingTitle title="清空最近播放" icon={settingIcons.清空最近播放}/></Button>
     </SettingRows></View>
     <Label muted size={13} bold>其他</Label>
     <View style={card}><SettingRows>

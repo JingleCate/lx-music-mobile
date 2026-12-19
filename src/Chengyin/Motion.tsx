@@ -1,5 +1,6 @@
+import { transitions } from './motionSpec'
 import { type PropsWithChildren, useEffect, useRef } from 'react'
-import { Animated, Easing } from 'react-native'
+import { Animated } from 'react-native'
 import { useLibraryValue } from './library'
 
 export function Pulse({children,pressed,depth=0.92}:PropsWithChildren<{pressed:boolean,depth?:number}>) {
@@ -10,9 +11,11 @@ export function Pulse({children,pressed,depth=0.92}:PropsWithChildren<{pressed:b
     if(!pressed && !interacted.current) return
     interacted.current=pressed
     if(!motion){scale.setValue(1);return}
-    const animation=pressed
-      ? Animated.timing(scale,{toValue:depth,duration:86,easing:Easing.out(Easing.quad),useNativeDriver:true,isInteraction:false})
-      : Animated.spring(scale,{toValue:1,speed:24,bounciness:5,useNativeDriver:true,isInteraction:false})
+    const animation=Animated.timing(scale,{
+      toValue:pressed?Math.max(0.9,depth):1,
+      ...(pressed?transitions.press:transitions.release),
+      useNativeDriver:true,isInteraction:false,
+    })
     animation.start()
     return ()=>animation.stop()
   },[motion,scale,pressed,depth])

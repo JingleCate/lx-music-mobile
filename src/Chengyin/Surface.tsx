@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { Animated, Easing, StyleSheet, View } from 'react-native'
+import { memo, useEffect, useMemo, useRef, useId } from 'react'
+import { Animated, Easing, StyleSheet, View, useWindowDimensions, processColor } from 'react-native'
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 
 export function Wash({color,dark}:{color:string,dark:boolean}) {
@@ -14,27 +14,67 @@ export function Wash({color,dark}:{color:string,dark:boolean}) {
   </View>
 }
 
-export function Flow({color,running}:{color:string,running:boolean}) {
-  const phase=useRef(new Animated.Value(0)).current
-  useEffect(()=>{
-    if (!running) return
-    const step=(toValue:number)=>Animated.timing(phase,{toValue,duration:11000,easing:Easing.inOut(Easing.sin),isInteraction:false,useNativeDriver:true})
-    const loop=Animated.loop(Animated.sequence([step(1),step(0)]),{resetBeforeIteration:false})
-    loop.start()
-    return ()=>loop.stop()
-  },[phase,running])
-  return <Animated.View style={{position:'absolute',top:'-20%',left:'-30%',width:'160%',height:'140%',
-    transform:[{translateX:phase.interpolate({inputRange:[0,1],outputRange:[-65,65]})},
-      {translateY:phase.interpolate({inputRange:[0,1],outputRange:[-95,95]})}]}}>
-    <Svg width="100%" height="100%">
-      <Defs><RadialGradient id="light" cx="46%" cy="38%" rx="54%" ry="42%">
-        <Stop offset="0" stopColor={color} stopOpacity={0.42}/>
-        <Stop offset="1" stopColor={color} stopOpacity={0}/>
-      </RadialGradient></Defs>
-      <Rect width="100%" height="100%" fill="url(#light)"/>
-    </Svg>
-  </Animated.View>
+
+const cycle = 12000
+const stops = Array.from({length:33},(_,i)=>i/32)
+
+// Keep the cover hue, with adjacent shades for the two reflected lights.
+function palette(color:string,dark:boolean){
+  const value=processColor(color)
+  const rgb=typeof value==='number'?value:parseInt(color.slice(1),16)
+  const [r,g,b]=[rgb>>16&255,rgb>>8&255,rgb&255]
+  const max=Math.max(r,g,b), span=max-Math.min(r,g,b)
+  const hue=span<12?212:60*(max===r?(g-b)/span:max===g?2+(b-r)/span:4+(r-g)/span)
+  const saturation=span<12?25:Math.min(78,45+span/4)
+  return [0,42,-34].map(delta=>
+    'hsl('+Math.round((hue+delta+360)%360)+', '+Math.round(saturation)+'%, '+(dark?42:60)+ '%)')
 }
+
+export const Flow=memo(function Flow({color,running,dark}:{color:string,running:boolean,dark:boolean}){
+  const {width,height}=useWindowDimensions()
+  const id='flow'+useId().replace(/[^a-z0-9]/gi,'')
+  const phase=useRef(new Animated.Value(0)).current
+  const progress=useRef(0)
+  useEffect(()=>{
+    if(!running)return
+    let live=true
+    const play=()=>{
+      if(!live)return
+      if(progress.current>=1){phase.setValue(0);progress.current=0}
+      Animated.timing(phase,{toValue:1,duration:Math.max(1,Math.round(cycle*(1-progress.current))),
+        easing:Easing.linear,isInteraction:false,useNativeDriver:true}).start(({finished})=>{
+        if(finished && live){progress.current=1;play()}
+      })
+    }
+    play()
+    return ()=>{live=false;phase.stopAnimation(value=>{progress.current=value})}
+  },[running,phase])
+  const shades=useMemo(()=>palette(color,dark),[color,dark])
+  const paths=useMemo(()=>[0,1,2].map(i=>{
+    const path=(f:(angle:number)=>number)=>phase.interpolate({inputRange:stops,
+      outputRange:stops.map(t=>f(2*Math.PI*((t%1)+i/3)))})
+    return {
+      translateX:path(a=>width*(0.5+0.43*Math.sin(a))),
+      translateY:path(a=>height*([0.18,0.48,0.79][i]+0.19*Math.cos(a+(i===1?Math.PI:0)))),
+      opacity:path(a=>(dark?0.46:0.39)+0.10*Math.sin(a*2)),
+    }
+  }),[width,height,dark,phase])
+  const size=Math.min(width,height)*1.54
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{overflow:'hidden'}]}>
+    {paths.map(({translateX,translateY,opacity},i)=>
+      <Animated.View key={i} style={{position:'absolute',width:size,height:size,left:-size/2,top:-size/2,
+        opacity,transform:[{translateX},{translateY}]}}>
+        <Svg width="100%" height="100%">
+          <Defs><RadialGradient id={id+i} cx="50%" cy="50%" rx="50%" ry="50%">
+            <Stop offset="0" stopColor={shades[i]} stopOpacity={1}/>
+            <Stop offset="0.46" stopColor={shades[i]} stopOpacity={0.6}/>
+            <Stop offset="1" stopColor={shades[i]} stopOpacity={0}/>
+          </RadialGradient></Defs>
+          <Rect width="100%" height="100%" fill={'url(#'+id+i+')'}/>
+        </Svg>
+      </Animated.View>)}
+  </View>
+})
 
 export function Reflection() {
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>

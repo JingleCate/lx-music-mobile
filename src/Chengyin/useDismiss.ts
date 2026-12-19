@@ -1,13 +1,14 @@
+import { transitions } from './motionSpec'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, BackHandler, Easing, PanResponder } from 'react-native'
+import { Animated, BackHandler, PanResponder } from 'react-native'
 import { pop } from '@/navigation'
 
 export function useDismiss(componentId:string,height:number,motion:boolean,dismiss?:()=>void) {
   const [offset]=useState(()=>new Animated.Value(motion && dismiss ? 1 : 0))
   const closing=useRef(false)
   useEffect(()=>{
-    if(!motion || !dismiss) return
-    const enter=Animated.timing(offset,{toValue:0,duration:280,easing:Easing.out(Easing.cubic),useNativeDriver:false})
+    if(!motion || !dismiss){offset.setValue(0);return}
+    const enter=Animated.timing(offset,{toValue:0,...transitions.axis,useNativeDriver:true,isInteraction:false})
     enter.start()
     return ()=>enter.stop()
   },[offset,dismiss,motion])
@@ -15,9 +16,9 @@ export function useDismiss(componentId:string,height:number,motion:boolean,dismi
     const reset=()=>{
       if(closing.current)return
       if(!motion)return offset.setValue(0)
-      Animated.spring(offset,{toValue:0,useNativeDriver:false,overshootClamping:true,speed:22}).start()
+      Animated.timing(offset,{toValue:0,...transitions.enter,useNativeDriver:true,isInteraction:false}).start()
     }
-    const close=()=>{
+    const close=(distance=0)=>{
       if(closing.current)return
       closing.current=true
       if(!dismiss) {
@@ -25,20 +26,34 @@ export function useDismiss(componentId:string,height:number,motion:boolean,dismi
         return
       }
       if(!motion)return dismiss()
-      Animated.timing(offset,{toValue:1,duration:260,easing:Easing.out(Easing.cubic),useNativeDriver:false})
+      Animated.timing(offset,{toValue:1,...transitions.axis,duration:Math.max(transitions.press.duration,Math.round(transitions.axis.duration*(1-distance))),useNativeDriver:true,isInteraction:false})
         .start(({finished})=>{if(finished)dismiss();else closing.current=false})
     }
+    let start=0, delta=0, dragging=false
+    const clamp=(value:number)=>Math.max(0,Math.min(1,value))
     const drag=PanResponder.create({
       onMoveShouldSetPanResponderCapture:(_,g)=>!closing.current && g.numberActiveTouches===1 && g.dy>12 && g.dy>Math.abs(g.dx)*1.6,
-      onPanResponderGrant:()=>offset.stopAnimation(),
-      onPanResponderMove:(_,g)=>{if(motion)offset.setValue(Math.max(0,Math.min(1,g.dy/Math.max(1,height))))},
+      onPanResponderGrant:()=>{
+        dragging=true
+        start=delta=0
+        offset.stopAnimation(value=>{
+          if(!dragging)return
+          start=value
+          offset.setValue(clamp(start+delta))
+        })
+      },
+      onPanResponderMove:(_,g)=>{
+        delta=g.dy/Math.max(1,height)
+        if(motion)offset.setValue(clamp(start+delta))
+      },
       onPanResponderRelease:(_,g)=>{
-        if(g.dy>Math.min(130,height*0.18)||(g.dy>34 && g.vy>0.9))close()
+        dragging=false
+        if(g.dy>Math.min(130,height*0.18)||(g.dy>34 && g.vy>0.9))close(clamp(start+delta))
         else reset()
       },
-      onPanResponderTerminate:reset,
+      onPanResponderTerminate:()=>{dragging=false;reset()},
     })
-    return {offset,close,handlers:drag.panHandlers}
+    return {offset,close:()=>close(),handlers:drag.panHandlers}
   },[componentId,height,motion,offset,dismiss])
   useEffect(()=>{
     if(!dismiss)return

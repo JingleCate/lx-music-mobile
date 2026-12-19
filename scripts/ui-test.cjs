@@ -179,3 +179,40 @@ assert.deepEqual(mixedRows.map(r=>React.Children.count(React.Children.toArray(r.
 assert.equal(rowsWithSeparators(null).length,0)
 assert.equal(React.Children.toArray(rowsWithSeparators(oneRow)[0].props.children).length,1)
 console.log('Settings separators: empty, single, conditional and grouped rows passed')
+
+// Count actual renders of the lazy library across navigation and platform changes.
+async function verifyRetainedLibrary() {
+  const shell={}
+  const Focus=React.createContext(true)
+  let go, renders=0, platform='wy'
+  const values={recent:[]}
+  const children=({children})=>children
+  const stubs={
+    react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+    'react-native':{...native,BackHandler:{addEventListener:()=>({remove(){}})},FlatList:hidden},
+    './LibraryFocus':{LibraryFocus:Focus},'./Entrance':{Page:children},
+    './SongMenu':{SongMenuHost:children},'./design':{canvas:()=>'',space:{page:20}},
+    './Controls':{ListStatus:hidden},'./notice':{useNotice:()=>hidden},
+    './library':{useHistory:hidden,useLibraryValue:k=>k==='platform'?platform:values[k]},
+    '@/store/list/hook':{useMyList:()=>[]},'@/store/theme/hook':{useTheme:()=>({})},
+    '@/store/common/hook':{useStatusbarHeight:()=>0},'@/store/setting/state':{default:{setting:{}}},
+    './BottomBar':{default:p=>{go=p.go;return null}},
+    './Discover':{default:()=>{renders++;return null}},
+  }
+  const code=ts.transpileModule(fs.readFileSync('src/Chengyin/Shell.tsx','utf8'),{
+    fileName:'Shell.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
+  }).outputText
+  new Function('exports','require',code)(shell,id=>stubs[id]??{default:hidden})
+  const flush=()=>new Promise(resolve=>setImmediate(resolve))
+  render(e(shell.default))
+  assert.equal(renders,0)
+  go(2);await flush();await flush()
+  assert.equal(renders,1)
+  go(0);await flush();go(2);await flush()
+  assert.equal(renders,1)
+  go(0);platform='kg';render(e(shell.default));go(2);await flush()
+  assert.equal(renders,2)
+  render(null)
+  console.log('Library stays mounted across tabs and resets on platform change')
+}
+verifyRetainedLibrary().catch(error=>{console.error(error);process.exitCode=1})

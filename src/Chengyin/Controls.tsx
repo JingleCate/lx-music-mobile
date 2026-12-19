@@ -3,7 +3,7 @@ import { Button } from './gluestack'
 import { textSize, lineHeight } from './design'
 import React, { useRef } from 'react'
 import { ActivityIndicator, View, Text, StyleSheet } from 'react-native'
-import Glyph from './Glyph'
+import Glyph, { IconTile } from './Glyph'
 import { useTheme } from '@/store/theme/hook'
 import Image from '@/components/common/Image'
 import Timer, { type TimeoutExitEditModalType, useTimeInfo } from '@/components/TimeoutExitEditModal'
@@ -26,7 +26,7 @@ export function Art({ url, size = 48, fluid, wide = false, onReady }: { url?: st
   const previous=useRef(revision)
   const reload=revision!==previous.current && revision>0
   React.useEffect(()=>{previous.current=revision},[revision])
-  return <View style={{ width: wide || fluid ? '100%' : size, aspectRatio: fluid ? 1 : undefined, height: fluid ? undefined : wide ? 264 : size, overflow: 'hidden', borderRadius: wide ? 0 : fluid ? 15 : size > 80 ? 16 : 10, backgroundColor: t['c-primary-alpha-800'] }}>
+  return <View style={{ width: wide || fluid ? '100%' : size, aspectRatio: fluid ? 1 : undefined, height: fluid ? undefined : size, overflow: 'hidden', borderRadius: wide ? 0 : fluid ? 15 : size > 80 ? 16 : 10, backgroundColor: t['c-primary-alpha-800'] }}>
     {!url && <View style={{flex:1,alignItems:'center',justifyContent:'center'}}>
       <View style={{position:'absolute',width:'72%',aspectRatio:1,borderRadius:500,backgroundColor:t['c-primary'],opacity:0.09}}/>
       <View style={{position:'absolute',width:'54%',aspectRatio:1,borderRadius:500,backgroundColor:t['c-primary'],opacity:0.11}}/>
@@ -41,7 +41,8 @@ export function Sleep({ compact = false }: { compact?: boolean }) {
   const theme = useTheme()
   return <>
     <Button accessibilityRole="button" accessibilityLabel={time.active ? "定时停止，已开启" : "定时停止"} style={[row, { gap: 9, minHeight: 44, minWidth: 44, justifyContent: 'center' }]} onPress={() => ref.current?.show()}>
-      <Glyph name="clock" size={21} color={theme[time.active ? 'c-primary-font-active' : 'c-font-label']} />
+      <Glyph name="clock" size={21} color={theme['c-font']} />
+      {compact && time.active && <View style={{position:'absolute',bottom:4,width:4,height:4,borderRadius:2,backgroundColor:theme['c-font']}}/>}
       {!compact && <Label size={15} active={time.active}>{time.active ? '定时中' : '定时停止'}</Label>}
     </Button>
     <Timer ref={ref} timeInfo={time} />
@@ -65,14 +66,8 @@ export function ListStatus({ icon, message, action, onPress, busy }: {
 }
 
 export function SettingTitle({icon, title}:{icon:string,title:string}) {
-  const t=useTheme()
-  const danger=icon==='trash-2'
-  const ink=danger?(t.isDark?'#ff9895':'#c63f42'):t['c-primary-font-active']
   return <View style={[row,{gap:12,flexShrink:1}]}>
-    <View style={{width:32,height:32,borderRadius:11,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
-      <View style={[StyleSheet.absoluteFill,{backgroundColor:danger?ink:t['c-primary'],opacity:t.isDark?0.18:0.095}]}/>
-      <Glyph name={icon} color={ink} size={18}/>
-    </View>
+    <IconTile icon={icon}/>
     <View style={{flexShrink:1}}><Label lines={2}>{title}</Label></View>
   </View>
 }

@@ -30,7 +30,7 @@ public final class ChengyinPackage implements ReactPackage {
   }
 
   @Override public List<ViewManager> createViewManagers(ReactApplicationContext context) {
-    return java.util.Arrays.<ViewManager>asList(new AccentManager(), new SimpleViewManager<View>() {
+    return java.util.Arrays.<ViewManager>asList(new FrostManager(), new AccentManager(), new SimpleViewManager<View>() {
       @Override public String getName() { return "ChengyinGrooves"; }
       @Override protected View createViewInstance(ThemedReactContext ctx) {
         return new View(ctx) {

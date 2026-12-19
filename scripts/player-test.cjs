@@ -8,7 +8,8 @@ let config = 0
 const mocks = {
   '@/Chengyin/trace': { trace() {} },
   'react-native-track-player': { default: {
-    async setupPlayer() {
+    async setupPlayer(options) {
+      assert.equal(options.maxCacheSize, 512 * 1024)
       setups++
       if (setups === 1) throw Error('setup')
     },
@@ -174,7 +175,7 @@ async function main() {
   assert.equal(playback.read(), 'buffering')
   assert.equal(playback.isPlaying(), false)
   console.log('Late response, cancellation and seek races passed')
-  const run = () => api.initial({ volume: 1, playRate: 1, cacheSize: 0 })
+  const run = () => api.initial({ volume: 1, playRate: 1, cacheSize: 1024 })
   const pair = await Promise.allSettled([run(), run()])
   assert.ok(pair.every(item => item.status === 'rejected' && item.reason.message === 'setup'))
   assert.equal(setups, 1)

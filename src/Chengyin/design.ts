@@ -13,8 +13,8 @@ export const canvas = (dark:boolean) => dark ? '#09090b' : '#f6f6f7'
 export const neutral = (dark:boolean) => dark ? '#29292e' : '#f2f3f5'
 
 export const glass = (dark:boolean) => ({
-  backgroundColor: dark ? 'rgba(26,26,31,0.96)' : 'rgba(255,255,255,0.96)',
-  borderColor: dark ? '#ffffff24' : '#ffffffcd', borderWidth:0.8,
+  backgroundColor: dark ? 'rgba(24,25,30,0.88)' : 'rgba(243,246,250,0.88)',
+  borderColor: dark ? '#ffffff36' : '#ffffffeb', borderWidth:0.8,
   shadowColor:dark?'#000':'#283247',
 })
 export const dockOverlap = 24
