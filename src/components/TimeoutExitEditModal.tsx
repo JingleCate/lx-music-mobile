@@ -1,5 +1,5 @@
-import { Dialog, DialogButton } from '@/Chengyin/ui'
-import { Button, SwitchRoot } from '@/Chengyin/gluestack'
+import { Dialog, DialogButton, Toggle } from '@/Chengyin/ui'
+import { Button } from '@/Chengyin/gluestack'
 import { forwardRef, useImperativeHandle, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import Slider from '@react-native-community/slider'
@@ -71,8 +71,7 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text>播完当前歌曲再停止</Text>
-            <SwitchRoot accessibilityLabel="播完当前歌曲再停止" value={finish} thumbColor={finish?accent:theme['c-content-background']} trackColor={{ true: soft }}
-              onValueChange={value => { updateSetting({ 'player.timeoutExitPlayed': value }) }} />
+            <Toggle label="播完当前歌曲再停止" value={finish} onChange={value => { updateSetting({ 'player.timeoutExitPlayed': value }) }} />
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {timeInfo.active && <DialogButton label="取消定时" press={()=>submit(false)}/>}

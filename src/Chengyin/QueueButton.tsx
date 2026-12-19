@@ -16,9 +16,9 @@ export default function QueueButton({ card, compact, count }: { count?:number, c
   return (
     <>
       <Button accessibilityRole="button" accessibilityLabel="播放队列" onPress={() => { setVisible(true) }}
-        style={({pressed})=>({ minWidth:44,minHeight:48,paddingVertical:card?14:0,gap:5,opacity:pressed?0.62:1,alignItems:"center",justifyContent:"center" })}>
-        <View style={card?{alignItems:'center',justifyContent:'center',width:42,height:42,borderRadius:21,backgroundColor:theme['c-primary-alpha-800'],marginBottom:4}:undefined}>
-          <Glyph name="list" size={card?21:20} color={theme[card?'c-primary-font-active':'c-font']}/>
+        style={({pressed})=>({ minWidth:44,minHeight:48,paddingVertical:card?12:0,gap:4,opacity:pressed?0.62:1,alignItems:"center",justifyContent:"center" })}>
+        <View style={card?{alignItems:'center',justifyContent:'center',width:32,height:32}:undefined}>
+          <Glyph name="list" size={card?22:20} color={theme['c-font']}/>
         </View>
         {!compact && <Label bold size={14}>{card?'播放队列':'队列'}</Label>}
         {card && <Label muted size={12}>{count} 首</Label>}

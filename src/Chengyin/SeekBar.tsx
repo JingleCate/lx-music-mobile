@@ -4,7 +4,6 @@ import { useTheme } from '@/store/theme/hook'
 import { progressAt } from './logic'
 
 interface Props {
-  neutral?: boolean
   duration: number
   position: number
   dragging: boolean
@@ -12,9 +11,9 @@ interface Props {
   commit: (value: number) => void
 }
 
-export default function SeekBar({ neutral, duration, position, dragging, preview, commit }: Props) {
+export default function SeekBar({ duration, position, dragging, preview, commit }: Props) {
   const t = useTheme()
-  const ink = neutral ? t['c-font'] : t['c-primary']
+  const ink = t['c-font']
   const width = useRef(0)
   const point = (event: GestureResponderEvent) => progressAt(event.nativeEvent.locationX, width.current, duration)
   const percent = duration > 0 ? Math.min(100, Math.max(0, position / duration * 100)) : 0
@@ -33,7 +32,7 @@ export default function SeekBar({ neutral, duration, position, dragging, preview
     onResponderRelease={e => commit(point(e))}
     onResponderTerminate={() => preview(null)}
     style={{ height: 44, justifyContent: 'center' }}>
-    <View pointerEvents="none" style={{ height: dragging ? 5 : 3, borderRadius: 3, backgroundColor: neutral ? (t.isDark?'#ffffff33':'#00000024') : t['c-border-background'], justifyContent: 'center' }}>
+    <View pointerEvents="none" style={{ height: dragging ? 5 : 3, borderRadius: 3, backgroundColor: t.isDark?'#ffffff33':'#00000024', justifyContent: 'center' }}>
       <View style={{ width: fill, height: '100%', borderRadius: 3, backgroundColor: ink }} />
       <View style={{ position: 'absolute', left: fill, marginLeft: -radius, width: radius*2, height: radius*2, borderRadius: radius, backgroundColor: ink }} />
     </View>

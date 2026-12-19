@@ -12,12 +12,12 @@
 
 ### 安装时为什么提示冲突？
 
-早期测试包可能使用临时签名。先导出歌单并核实备份，再考虑卸载重装。澄音与原版 LX Music 使用不同包名，安装澄音无需卸载原版。
+请核对安装包来源、版本和签名。签名不一致时无法覆盖安装，请先导出歌单并确认备份可用。澄音与原版 LX Music 使用不同包名，安装澄音无需卸载原版。
 
 ### 如何核对安装包？
 
 从同一发行页下载 APK 和 SHA256SUMS。在 Windows 下载目录执行以下命令，将结果与清单中对应文件的摘要核对。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\Chengyin-v0.3.1-arm64-v8a.apk
+Get-FileHash -Algorithm SHA256 .\Chengyin-v0.3.2-arm64-v8a.apk
 ```

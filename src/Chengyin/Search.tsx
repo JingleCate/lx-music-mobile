@@ -12,7 +12,7 @@ import { type ListInfoItem } from '@/store/search/songlist/state'
 import { useSearchResults } from './useSearchResults'
 import { usePlaying } from './usePlaying'
 import { playSelection } from './playback'
-import { surfaceColor, space, panel } from './design'
+import { secondary, surfaceColor, space, panel } from './design'
 import { ListStatus, Label, Art, row, Action } from './Controls'
 import Glyph from './Glyph'
 import SongRow from './SongRow'
@@ -74,12 +74,12 @@ export default function Search({query, type, source, kind, classify}: Props) {
   }, [kind, results, collections, group])
   if (detail) return <Page depth={2}><Discover initial={detail} back={() => select(undefined)} /></Page>
   const header = <>
-    <View style={[row, { ...panel(theme.isDark),width:'100%',borderRadius:18,borderWidth:1.5,borderColor:focused?theme['c-primary']:panel(theme.isDark).borderColor,paddingHorizontal:14 }]}>
-      <Glyph name="search" size={19} color={theme['c-font-label']} />
-      <FieldInput accessibilityLabel={'搜索' + kind} onFocus={() => focus(true)} onBlur={() => focus(false)} value={query} onSubmitEditing={save} onChangeText={type} placeholder={'搜索' + platforms.find(([id])=>id===source)?.[1] + kind} placeholderTextColor={theme['c-font-label']} returnKeyType="search" style={{ flex: 1, height: 48, color: theme['c-font'], paddingHorizontal: 10 }} />
+    <View style={[row, { ...panel(theme.isDark),width:'100%',borderRadius:16,borderWidth:1.5,borderColor:focused?theme['c-primary']:panel(theme.isDark).borderColor,paddingHorizontal:12 }]}>
+      <Glyph name="search" size={20} color={secondary(theme.isDark)} />
+      <FieldInput accessibilityLabel={'搜索' + kind} onFocus={() => focus(true)} onBlur={() => focus(false)} value={query} onSubmitEditing={save} onChangeText={type} placeholder={'搜索' + platforms.find(([id])=>id===source)?.[1] + kind} placeholderTextColor={secondary(theme.isDark)} returnKeyType="search" style={{ flex: 1, height: 48, color: theme['c-font'], paddingHorizontal: 12 }} />
       {!!query && <Action title="清空" icon="x" press={() => type('')} />}
     </View>
-    <View style={[between,{marginTop:10,marginBottom:18}]}>
+    <View style={[between,{marginTop:8,marginBottom:16}]}>
       {categories.map(value => <Button key={value} accessibilityRole="tab" accessibilityState={{selected:kind === value}} style={{minHeight:44,justifyContent:'center',alignItems:'center',flex:1}} onPress={() => classify(value)}>
         <Label active={kind === value} bold={kind === value} muted>{value}</Label>
         <View style={{position:"absolute",bottom:1,width:18,height:3,borderRadius:2,backgroundColor:kind===value?theme["c-primary"]:"transparent"}}/>
@@ -87,14 +87,11 @@ export default function Search({query, type, source, kind, classify}: Props) {
     </View>
     {!!query.trim() && focused && logSearch && <View style={[row,{flexWrap:'wrap',gap:8}]}>
       {history.filter(h=>h!==query && h.toLowerCase().includes(query.trim().toLowerCase())).slice(0,4).map(h=>
-        <Button key={h} onPress={()=>type(h)} style={{padding:10,borderRadius:16,backgroundColor:surface}}><Label>{h}</Label></Button>)}
+        <Button key={h} onPress={()=>type(h)} style={{maxWidth:"100%",padding:12,borderRadius:12,backgroundColor:surface}}><Label>{h}</Label></Button>)}
     </View>}
     {!query.trim() && <>
-      {(!logSearch || !history.length) && !focused && <View style={{alignItems:'center',paddingTop:56,opacity:0.32}}>
-        <Glyph name="search" color={theme['c-font-label']} size={46}/>
-      </View>}
       {logSearch && !!history.length && <><View style={between}><Label size={19} bold>搜索历史</Label><Action icon="trash-2" title="清空搜索历史" press={() => { clearHistoryList(); remember([]) }} /></View>
-      <View style={[row,{flexWrap:'wrap',gap:10}]}>{history.slice(0,10).map(word => <Button key={word} onPress={() => type(word)} style={{ paddingHorizontal:14,paddingVertical:9,backgroundColor:surface,borderRadius:22 }}><Label>{word}</Label></Button>)}</View></>}
+      <View style={[row,{flexWrap:'wrap',gap:8}]}>{history.slice(0,10).map(word => <Button key={word} onPress={() => type(word)} style={{ maxWidth:"100%",paddingHorizontal:12,paddingVertical:10,backgroundColor:surface,borderRadius:12 }}><Label size={14}>{word}</Label></Button>)}</View></>}
     </>}
 
     {group && <View style={row}><Action title="返回分组" icon="chevron-left" press={() => expand(undefined)} /><Label bold>{group.title}</Label></View>}
@@ -119,7 +116,7 @@ export default function Search({query, type, source, kind, classify}: Props) {
         <Art url={grouped ? item.tracks[0].meta.picUrl : item.img} />
         <View style={{flex:1,gap:4}}><Label bold>{grouped ? item.title : item.name}</Label>
           <Label muted size={12}>{grouped ? item.tracks.length + ' 首匹配歌曲' : item.author}</Label></View>
-        <Glyph name="chevron-right" size={18} color={theme['c-font-label']} />
+        <Glyph name="chevron-right" size={18} color={secondary(theme.isDark)} />
       </Button>
     }} /></Page>
 }

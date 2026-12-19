@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { validateLists } from '../src/Chengyin/backup.ts'
-import { reorder, bookmarkMatches, queueLayout, progressAt, lyricIndex, accentColor, rank, sleepLabel, characterTimes, timedWords } from '../src/Chengyin/logic.ts'
+import { reorder, bookmarkMatches, queueRowHeight, queueLayout, progressAt, lyricIndex, accentColor, rank, sleepLabel, characterTimes, timedWords } from '../src/Chengyin/logic.ts'
 const timeline = Array.from({length:1000}, (_, i) => ({time:Math.floor(i/2)*100}))
 for (let ms = -1; ms <= 50100; ms += 17) {
   assert.equal(lyricIndex(timeline,ms), timeline.findLastIndex(line=>line.time<=ms))
@@ -23,7 +23,10 @@ assert.deepEqual(timedWords('[00:02.50]AB', 2500, 'AB'), [])
 assert.equal(sleepLabel(3599.2), '01:00:00')
 assert.equal(sleepLabel(-1), '00:00')
 assert.equal(sleepLabel(61), '01:01')
-assert.equal(accentColor(99, true), accentColor(0, true))
+assert.equal(accentColor(99, true), accentColor(4, true))
+assert.equal(accentColor(undefined, false), '#ff8200')
+assert.equal(accentColor(3, false), '#31c27c')
+assert.equal(accentColor(0, false), '#0078e8')
 assert.notEqual(accentColor(2, false), accentColor(2, true))
 const playlist = { id: 'one', name: '收藏', list: [{ id: 'music', source: 'local', name: '测试', meta: {} }] }
 validateLists([playlist])
@@ -86,3 +89,18 @@ assert.deepEqual(characterTimes('[00:01.00]<0,600>甲乙<900,200>丙',1000,'甲�
 assert.deepEqual(characterTimes('',1000,'甲乙',2000).map(w=>w.at),[1000,1500])
 assert.equal(characterTimes('',500,'甲',500)[0].end>500,true)
 console.log('Per-character timing, rests and line-only estimates passed')
+
+for (const scale of [0.85,1,1.15,1.3,1.6,2]) {
+  const height=queueRowHeight(scale)
+  assert.ok(height>=64 && height>=scale*60)
+  for (const later of [0,1,12]) {
+    let y=later?46:0
+    for(let index=0;index<1000;index++){
+      const row=queueLayout(index,later,height)
+      assert.equal(row.offset,y)
+      y+=row.length
+    }
+    assert.equal(y,1000*height+later*10+(later?90:0))
+  }
+}
+console.log('Queue offsets across six font scales passed')

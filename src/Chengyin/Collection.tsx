@@ -31,13 +31,14 @@ interface Props<T extends Track> {
   favorite?: boolean
   toggle?: () => void
   busy?: boolean
+  appending?: boolean
   refresh?: () => void
   retry?: () => void
   more?: () => void
   empty?: () => void
   listId?: string
 }
-export default function Collection<T extends Track>({info, tracks, total, back, play, all, favorite, toggle, busy, refresh, retry, more, empty, listId}:Props<T>) {
+export default function Collection<T extends Track>({info, tracks, total, back, play, all, favorite, toggle, busy, appending, refresh, retry, more, empty, listId}:Props<T>) {
   const t = useTheme()
   const shade='back'+useId().replace(/[^a-z0-9]/gi,'')
   const toast = useNotice()
@@ -77,9 +78,9 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
   const meta = [info.author, info.time, info.play_count && info.play_count+' 次播放'].filter(Boolean).join(' · ')
   const {width,height}=useWindowDimensions()
   const coverHeight=Math.round(Math.min(396,width*0.88,height*0.46))
-  const titleSize=width<360?22:25
+  const titleSize=width<360 || info.name.length>18 ? 22 : 26
   const bg = t['c-content-background']
-  const toolbar = !!tracks.length && <View style={[row,{backgroundColor:bg,minHeight:54}]}>
+  const toolbar = !!tracks.length && <View style={[row,{backgroundColor:bg,minHeight:56}]}>
     <View style={{flex:1}}><Label bold>{total || tracks.length} 首歌曲</Label></View>
     <Action icon="shuffle" title="随机播放" press={()=>{void run('shuffle')}}/>
     {listId!=='recent' && <Action icon="playlist" title="加入稍后播放" press={()=>{void run('queue')}}/>}
@@ -97,7 +98,7 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
         </Svg>
       </View>
       <Button accessibilityLabel="返回" accessibilityRole="button" onPress={back}
-        style={({pressed})=>({position:'absolute',top:top+4,left:10,zIndex:2,width:46,height:46,alignItems:'center',justifyContent:'center',opacity:pressed?0.6:1})}>
+        style={({pressed})=>({position:'absolute',top:top+4,left:8,zIndex:2,width:48,height:48,alignItems:'center',justifyContent:'center',opacity:pressed?0.6:1})}>
         <Glyph name="chevron-left" color="#fff" size={27}/>
       </Button>
     </>}
@@ -107,7 +108,8 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
       <Action icon="play" title="播放全部" press={()=>{void run('play')}}/>
       {toggle && <Action icon="heart" title={favorite?'取消收藏':'收藏歌单'} active={favorite} press={toggle}/>}
     </View>}
-    <FlatList<T | null> onRefresh={refresh} refreshing={!!busy && !!tracks.length} progressViewOffset={top+44} data={[null,...data]} windowSize={7} maxToRenderPerBatch={8} keyboardShouldPersistTaps="handled"
+    <FlatList<T | null> onRefresh={refresh} refreshing={!!busy && !appending && !!tracks.length}
+      onEndReachedThreshold={0.55} onEndReached={busy || retry ? undefined : more} progressViewOffset={top+44} data={[null,...data]} windowSize={7} maxToRenderPerBatch={8} keyboardShouldPersistTaps="handled"
       onScroll={e=>collapse(e.nativeEvent.contentOffset.y>coverHeight-top-110)} scrollEventThrottle={64}
       contentContainerStyle={{paddingHorizontal:20,paddingBottom:24+dockOverlap}}
       ListHeaderComponent={<View style={{gap:12}}>
@@ -115,8 +117,8 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
           <Art wide size={coverHeight} url={info.img || picture(tracks[0])}/>
           <Accent pointerEvents="none" ink={bg} style={{position:'absolute',top:0,bottom:0,left:0,right:0}}/>
         </View>
-        <View style={{marginTop:-74,gap:6}}>
-          <View style={[row,{gap:8,minHeight:50}]}>
+        <View style={{marginTop:-72,gap:8}}>
+          <View style={[row,{gap:4,minHeight:48}]}>
             <View style={{flex:1}}><Label size={titleSize} bold lines={2}>{info.name}</Label></View>
             {toggle && <Button accessibilityRole="button" accessibilityLabel={favorite?'取消收藏':'收藏歌单'}
               accessibilityState={{selected:!!favorite}} onPress={toggle}
@@ -124,12 +126,12 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
               <Glyph name="heart" filled={favorite} size={24} color={t[favorite?'c-primary':'c-font']}/>
             </Button>}
             <Button accessibilityRole="button" accessibilityLabel={working?'加载中':'播放全部'} disabled={working||!tracks.length}
-              onPress={()=>{void run('play')}} style={({pressed})=>({width:46,height:46,borderRadius:23,
+              onPress={()=>{void run('play')}} style={({pressed})=>({width:48,height:48,borderRadius:24,
                 backgroundColor:t['c-font'],justifyContent:'center',alignItems:'center',opacity:working||!tracks.length?0.45:pressed?0.72:1})}>
               <Glyph name={working?'more':'play'} size={21} color={bg}/>
             </Button>
           </View>
-          {!!meta && <Label muted size={14} lines={2}>{meta}</Label>}
+          {!!meta && <Label muted size={13} lines={2}>{meta}</Label>}
           {!!info.desc && <Button onPress={()=>expand(!expanded)}><Label muted size={13} lines={expanded?0:2}>{info.desc}</Label></Button>}
         </View>
       </View>}
@@ -137,10 +139,10 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
       ListEmptyComponent={null}
       keyExtractor={item=>item?'song:'+item.id:'controls'}
       renderItem={({item,index})=>item===null ? <View>{toolbar}</View> : <View style={row}>
-        <View style={{width:30}}><Label size={12} active={item.id===current.id || (!!info.chart && index<=3)} muted>{String(index).padStart(2,'0')}</Label></View>
+        <View style={{width:32}}><Label numeric size={12} active={item.id===current.id || (!!info.chart && index<=3)} muted>{String(index).padStart(2,'0')}</Label></View>
         <SongRow item={item} active={item.id===current.id} playing={playing} onPlay={()=>play(item)}/>
       </View>}
-      ListFooterComponent={busy?<ListStatus busy icon="music" message="加载中"/>:retry?<ListStatus icon="refresh-cw" message="加载失败" action="重试" onPress={retry}/>:more?<Button style={{padding:16,alignItems:'center'}} onPress={more}><Label active>加载更多</Label></Button>:!data.length?<ListStatus icon="music" message="暂无歌曲" action={empty?'搜索歌曲':undefined} onPress={empty}/>:null}
+      ListFooterComponent={busy && (appending || !data.length)?<ListStatus busy icon="music" message="加载中"/>:retry?<ListStatus icon="refresh-cw" message="加载失败" action="重试" onPress={retry}/>:!data.length?<ListStatus icon="music" message="暂无歌曲" action={empty?'搜索歌曲':undefined} onPress={empty}/>:null}
     />
   </View>
 }

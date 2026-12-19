@@ -20,7 +20,7 @@ export default function SongMenu({ song, origin }: Selection) {
   const t = useTheme()
   const open = useContext(MenuContext)
   return (
-    <Button accessibilityLabel="歌曲更多操作" accessibilityRole="button" style={({pressed}) => ({ width: 40, height: 46, alignItems:'center', justifyContent:'center', opacity:pressed ? 0.4 : 1 })}
+    <Button accessibilityLabel="歌曲更多操作" accessibilityRole="button" style={({pressed}) => ({ width: 44, height: 48, alignItems:'center', justifyContent:'center', opacity:pressed ? 0.65 : 1 })}
       onPress={e => { e.stopPropagation(); void open({ song, origin }) }}>
       <Glyph name="more" size={20} color={t['c-font-label']} />
     </Button>

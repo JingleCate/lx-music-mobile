@@ -12,6 +12,34 @@ function load(name, mocks) {
   })
   return result
 }
+async function coverToneTest(){
+  const reads=[]
+  const timers=[]
+  const effects=[]
+  const {useCoverTone}=load('Chengyin/coverTone',{
+    react:{useEffect:fn=>effects.push(fn),useSyncExternalStore:(_,read)=>read()},
+    'react-native':{findNodeHandle:v=>v,NativeModules:{ChengyinArtwork:{sample:id=>new Promise(resolve=>reads.push({id,resolve}))}}}
+  })
+  const render=(url,id)=>{
+    const tone=useCoverTone(url,true,{current:id})
+    const original=global.setTimeout
+    global.setTimeout=fn=>{timers.push(fn);return 0}
+    try { effects.pop()() } finally {global.setTimeout=original}
+    timers.splice(0).forEach(fn=>fn())
+    return tone
+  }
+  render('a',1)
+  render('a',2)
+  reads[0].resolve('#345678')
+  reads[1].resolve('#abcdef')
+  await Promise.resolve()
+  assert.equal(render('a',3),'#345678')
+  assert.equal(reads.length,2)
+  assert.equal(render(null,4),undefined)
+  assert.equal(render('b',5),undefined)
+  assert.equal(reads.length,3)
+  console.log('Mini and player share first cover sample across remounts')
+}
 async function updatesTest(){
   const api=load('Chengyin/updates',{'./version':{version:'0.3.0-beta.5'}})
   const tags=['v0.3.0-beta.10','v0.3.0-beta.5','v0.3.0-rc.1','v0.3.0','v0.4.0','v0.5.0','v0.6.0']
@@ -28,6 +56,49 @@ async function updatesTest(){
     global.fetch=async()=>({ok:true,json:async()=>[]})
     await assert.rejects(api.checkUpdates(),/没有可核实/)
   }finally{global.fetch=fetch}
+  const name='Chengyin-v0.3.0-arm64-v8a.apk', digest='a'.repeat(64)
+  const release={...releases[3],assets:[{name,size:100,digest:'sha256:'+digest}]}
+  assert.equal(api.checksumFor(digest+'  '+name,name),digest)
+  assert.throws(()=>api.packageFor({...release,tag_name:'v1.2.3/../bad'}))
+  let hash='',count=0,stopped=false
+  const update=load('Chengyin/updateDownload',{
+    './updates':api,
+    'react-native':{NativeModules:{UtilsModule:{installChengyinUpdate:async version=>{
+      assert.equal(version,'0.3.0')
+      return ++count===1?'permission':'installer'
+    }}}},
+    'react-native-fs':{
+      CachesDirectoryPath:'/cache',mkdir:async()=>{},exists:async()=>true,unlink:async()=>{},moveFile:async()=>{},
+      hash:async()=>hash,stopDownload:id=>{stopped=id===3},
+      downloadFile:({fromUrl,progress})=>{
+        assert.equal(fromUrl,'https://github.com/JingleCate/lx-music-mobile/releases/download/v0.3.0/'+name)
+        progress({bytesWritten:50})
+        return {jobId:3,promise:Promise.resolve({statusCode:200,bytesWritten:100})}
+      }
+    }
+  })
+  const unsubscribe=update.subscribeDownload(()=>{
+    if(update.readDownload().bytes===50)queueMicrotask(()=>{if(!stopped)update.cancelDownload()})
+  })
+  await update.downloadUpdate(release)
+  unsubscribe()
+  assert.ok(stopped)
+  assert.equal(update.readDownload().phase,'idle')
+  await update.downloadUpdate(release)
+  await update.installUpdate()
+  assert.equal(count,0)
+  assert.equal(update.readDownload().phase,'failed')
+  hash=digest
+  await update.downloadUpdate(release)
+  assert.equal(update.readDownload().phase,'ready')
+  await update.installUpdate()
+  assert.match(update.readDownload().message,/允许/)
+  await update.installUpdate()
+  assert.equal(count,2)
+  hash=''
+  await update.installUpdate()
+  assert.equal(count,2)
+  assert.equal(update.readDownload().phase,'failed')
   const prompts=load('Chengyin/prompts',{})
   const first=prompts.confirmDialog({message:'a'})
   const second=prompts.confirmDialog({message:'b'})
@@ -193,6 +264,6 @@ async function seekTest() {
   await changed
   assert.equal(player.progress.nowPlayTime,2)
 }
-Promise.all([updatesTest(),libraryTest(),seekTest(),searchTest('music'),searchTest('songlist'),selectionTest()])
+Promise.all([coverToneTest(),updatesTest(),libraryTest(),seekTest(),searchTest('music'),searchTest('songlist'),selectionTest()])
   .then(()=>console.log('Seek races, rollback, search offline, stale response, retry and queue ordering passed'))
   .catch(error=>{console.error(error);process.exitCode=1})

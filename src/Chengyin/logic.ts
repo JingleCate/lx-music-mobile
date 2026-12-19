@@ -43,16 +43,18 @@ export function timedWords(raw: string, time: number, text: string) {
 
 
 export const palette = [
-  ['默认蓝', '#0078e8', '#54aaff'],
+  ['蓝色', '#0078e8', '#54aaff'],
   ['紫色', '#7435d9', '#b497ff'],
   ['青色', '#007e78', '#46cfbf'],
-  ['绿色', '#16783e', '#58cc83'],
-  ['橙色', '#b84b08', '#ff995a'],
+  ['亮绿', '#31c27c', '#45d990'],
+  ['澄音橙', '#ff8200', '#ffa340'],
   ['玫红', '#c42956', '#ff87a2'],
 ] as const
 
+// Keep stored palette indices stable when changing the initial theme.
+export const defaultAccent = 4
 export function accentColor(index: number | undefined, dark: boolean) {
-  return (palette[index ?? 0] ?? palette[0])[dark ? 2 : 1]
+  return (palette[index ?? defaultAccent] ?? palette[defaultAccent])[dark ? 2 : 1]
 }
 
 export function sleepLabel(seconds: number) {
@@ -76,11 +78,15 @@ export function progressAt(x: number, width: number, duration: number) {
   return width > 0 ? Math.max(0, Math.min(1, x / width)) * duration : 0
 }
 
-export function queueLayout(index: number, later: number) {
+export function queueRowHeight(fontScale:number) {
+  return Math.max(64, Math.ceil(60 * fontScale) + 4)
+}
+
+export function queueLayout(index: number, later: number, rowHeight=64) {
   const header = later ? 46 : 0
   const section = later && index >= later ? 44 : 0
-  const offset = header + Math.min(index,later)*74 + Math.max(0,index-later)*64
-  return {index, offset:offset+(index>later?section:0), length:index<later?74:64+(index===later?section:0)}
+  const offset = header + Math.min(index,later)*(rowHeight+10) + Math.max(0,index-later)*rowHeight
+  return {index, offset:offset+(index>later?section:0), length:index<later?rowHeight+10:rowHeight+(index===later?section:0)}
 }
 
 export function bookmarkMatches(a: {source:string,id:string,chart?:boolean}, b: {source:string,id:string,chart?:boolean}) {

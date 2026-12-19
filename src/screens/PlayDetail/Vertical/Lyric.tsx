@@ -56,16 +56,16 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout, jump, next, visible
     <Pressable accessibilityRole="button" onPress={()=>jump(line.time / 1000)} style={styles.line} onLayout={handleLayout}>
       <Animated.View style={{
         alignSelf:textAlign==='left'?'flex-start':textAlign==='right'?'flex-end':'center',
-        maxWidth:'100%', opacity:emphasis.interpolate({inputRange:[0,1],outputRange:[0.48,1]}),
+        maxWidth:'100%', opacity:emphasis.interpolate({inputRange:[0,1],outputRange:[0.6,1]}),
         transform:[{scale:emphasis.interpolate({inputRange:[0,1],outputRange:[setSpText(size)/large,1]})}],
       }}>
-        <Text style={{fontSize:large,lineHeight:Math.ceil(large*1.42),textAlign,
-          fontWeight:selected?'800':'400',color:theme['c-font'],includeFontPadding:false}}
+        <Text style={{fontSize:large,lineHeight:Math.ceil(large*1.5),textAlign,
+          fontWeight:selected?'700':'400',color:theme['c-font'],includeFontPadding:false}}
           textBreakStrategy="simple">
           {selected && visible ? <Words text={line.text} time={line.time} next={next}/> : line.text}
         </Text>
         {line.extendedLyrics.map((lrc,index)=><Text key={index} style={{textAlign,paddingTop:4,
-          color:theme['c-font'],opacity:0.76,fontSize:large*0.73,lineHeight:Math.ceil(large*1.05)}}>{lrc}</Text>)}
+          color:theme['c-font'],opacity:0.76,fontSize:large*0.73,lineHeight:Math.ceil(large*1.12)}}>{lrc}</Text>)}
       </Animated.View>
     </Pressable>
   )

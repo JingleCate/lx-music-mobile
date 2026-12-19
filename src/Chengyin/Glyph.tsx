@@ -8,15 +8,15 @@ export default function Glyph({ name, size, color, filled = false }: {
   const Icon = symbols[name] ?? symbols['information-circle-outline']
   const solid = (filled && name === 'heart') || ['play','pause','skip-back','skip-forward'].includes(name)
   return <View pointerEvents="none" accessible={false} style={{width:size,height:size,alignItems:'center',justifyContent:'center'}}>
-    <Icon size={size} color={color} strokeWidth={filled ? 2.35 : 1.9} fill={solid ? color : 'none'} />
+    <Icon size={size} color={color} strokeWidth={filled ? 2.2 : 1.9} fill={solid ? color : 'none'} />
   </View>
 }
 
 export function IconTile({icon,danger=false}:{icon:string,danger?:boolean}){
   const t=useTheme()
   const ink=danger?(t.isDark?'#ff9895':'#c63f42'):t['c-primary-font-active']
-  return <View style={{width:32,height:32,borderRadius:11,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
-    <View style={[StyleSheet.absoluteFill,{backgroundColor:ink,opacity:t.isDark?0.18:0.095}]}/>
+  return <View style={{width:32,height:32,borderRadius:8,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
+    <View style={[StyleSheet.absoluteFill,{backgroundColor:ink,opacity:t.isDark?0.12:0.055}]}/>
     <Glyph name={icon} color={ink} size={18}/>
   </View>
 }

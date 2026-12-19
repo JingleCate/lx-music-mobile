@@ -1,5 +1,13 @@
 # 澄音更新记录
 
+## [0.3.2](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.3.2) · Android ARM64
+
+- 从迷你播放器展开时沿用封面配色，收起后再打开，背景从上次的位置继续流动。
+- 默认主题改为图标中的澄音橙，新增亮绿色调。统一设置开关、备份页和关于页的样式。
+- 优化排行榜取色和返回时的列表状态，长歌单滚动到底部自动加载下一页。
+- 导出歌单时通过 Android 系统选择文件名和保存位置，保留 .lxmc 格式。
+- 支持在应用内下载更新，安装前校验文件、包名、版本和签名。
+
 ## [0.3.1](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.3.1) · Android ARM64
 
 - 播放页新增三层流动光晕，随封面配色变化。暂停时保留画面，支持减少动效。

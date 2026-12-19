@@ -13,11 +13,12 @@ export default memo(({ children }: {
   const accent = useLibraryValue('accent')
   const colors = useMemo(() => {
     const color = accentColor(accent, theme.isDark)
+    const ink = color === '#ff8200' ? '#ae5000' : color === '#31c27c' ? '#087748' : color
     return {
       ...theme,
       'c-primary': color,
-      'c-primary-font': color,
-      'c-primary-font-active': color,
+      'c-primary-font': ink,
+      'c-primary-font-active': ink,
       'c-primary-alpha-500': color + '80',
       'c-primary-alpha-800': color + '30',
       'c-primary-alpha-900': color + '18',

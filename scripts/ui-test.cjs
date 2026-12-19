@@ -153,11 +153,21 @@ const dialogCode = ts.transpileModule(fs.readFileSync('src/Chengyin/ui.tsx','utf
   fileName:'ui.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
 }).outputText
 const dependencies = {
-  ...mocks, './gluestack':kit, './library':{}, './Glyph':{default:hidden},
+  ...mocks, './gluestack':kit, './library':{useLibraryValue:()=>false}, './Glyph':{default:hidden},
   './design':{radius:{modal:24},space:{page:20},neutral:()=> '#f2f3f5'},
-  'react-native':{...native,Text:hidden,ActivityIndicator:hidden,StyleSheet:{create:v=>v},processColor:()=>0},
+  'react-native':{...native,Animated:{View:native.View,Value:class {setValue(){} interpolate(){return 0}}},Text:hidden,ActivityIndicator:hidden,StyleSheet:{create:v=>v},processColor:()=>0},
 }
 new Function('exports','require',dialogCode)(dialogUI,id=>dependencies[id])
+let switched=false
+render(e(dialogUI.Toggle,{label:'设备同步',value:false,onChange:value=>{switched=value}}))
+assert.equal(props.Pressable.accessibilityRole,'switch')
+assert.equal(props.Pressable.accessibilityState.checked,false)
+props.Pressable.onPress({})
+assert.equal(switched,true)
+render(e(dialogUI.Toggle,{label:'设备同步',value:true,disabled:true,onChange:()=>{}}))
+assert.equal(props.Pressable.accessibilityState.checked,true)
+assert.equal(props.Pressable.disabled,true)
+render(null)
 let actions = 0
 render(e(dialogUI.DialogButton,{label:'保存',primary:true,press:()=>actions++}))
 props.Pressable.onPress({})
@@ -184,13 +194,56 @@ console.log('Settings separators: empty, single, conditional and grouped rows pa
 async function verifyRetainedLibrary() {
   const shell={}
   const Focus=React.createContext(true)
+  const scene={}
+  const pending=new Set()
+  const Animated={
+    View:native.View,
+    Value:class {constructor(n){this.n=n} setValue(n){this.n=n}},
+    timing:(value,opts)=>{
+      assert.equal(opts.useNativeDriver,true)
+      let done
+      return {
+        start(cb){done=()=>{value.setValue(opts.toValue);cb({finished:true})};pending.add(done)},
+        stop(){pending.delete(done)},
+      }
+    },
+  }
+  const entrance=ts.transpileModule(fs.readFileSync('src/Chengyin/Entrance.tsx','utf8'),{
+    fileName:'Entrance.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
+  }).outputText
+  let motion=true
+  new Function('exports','require',entrance)(scene,id=>({
+    react:React,'react/jsx-runtime':require('react/jsx-runtime'),'react-native':{Animated},
+    './library':{useLibraryValue:()=>motion},'./motionSpec':{transitions:{enter:{},exit:{}}}
+  })[id])
+  let mounts=0
+  function Probe(){
+    React.useLayoutEffect(()=>{mounts++;return ()=>{mounts--}},[])
+    return null
+  }
+  const switchScene=active=>render(e(scene.TabScene,{active},e(Probe)))
+  switchScene(true)
+  switchScene(false)
+  assert.equal(mounts,1)
+  switchScene(true)
+  for(const finish of [...pending])finish()
+  assert.equal(mounts,1)
+  switchScene(false)
+  for(const finish of [...pending])finish()
+  assert.equal(mounts,0)
+  motion=false
+  switchScene(true)
+  switchScene(false)
+  assert.equal(mounts,0)
+  render(null)
+  console.log('Tab fade, interruption, cleanup and reduced motion passed')
   let go, renders=0, platform='wy'
   const values={recent:[]}
   const children=({children})=>children
   const stubs={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{...native,BackHandler:{addEventListener:()=>({remove(){}})},FlatList:hidden},
-    './LibraryFocus':{LibraryFocus:Focus},'./Entrance':{Page:children},
+    './LibraryFocus':{LibraryFocus:Focus},'./Entrance':{Page:children,TabScene:scene.TabScene},
     './SongMenu':{SongMenuHost:children},'./design':{canvas:()=>'',space:{page:20}},
     './Controls':{ListStatus:hidden},'./notice':{useNotice:()=>hidden},
     './library':{useHistory:hidden,useLibraryValue:k=>k==='platform'?platform:values[k]},
@@ -215,4 +268,76 @@ async function verifyRetainedLibrary() {
   render(null)
   console.log('Library stays mounted across tabs and resets on platform change')
 }
-verifyRetainedLibrary().catch(error=>{console.error(error);process.exitCode=1})
+async function verifyLibraryDetail(){
+  let home, detail, opens=0, mounts=0, pop, failOnce=true, homeReads=0
+  const calls=[]
+  const flush=async()=>{for(let i=0;i<4;i++)await new Promise(resolve=>setImmediate(resolve))}
+  const children=({children})=>children
+  let back
+  const sub={addEventListener:(event,fn)=>{if(event==="hardwareBackPress")back=fn;return {remove(){}}}}
+  const list=p=>{
+    const chartHome=!!p.onViewableItemsChanged
+    React.useLayoutEffect(()=>{if(chartHome)mounts++},[])
+    if(chartHome){
+      home=p
+      return p.data.length?p.renderItem({index:0,item:p.data[0]}):null
+    }
+    detail=p
+    return null
+  }
+  const imports={
+    ...mocks,
+    'react-native-svg':{default:hidden,LinearGradient:hidden,Stop:hidden,Rect:hidden,Defs:hidden},
+    'react-native':{...native,ActivityIndicator:hidden,FlatList:list,useWindowDimensions:()=>({width:360,height:780,fontScale:1}),
+      BackHandler:sub,AppState:sub,NativeModules:{}},
+    './LibraryFocus':{LibraryFocus:React.createContext(true)},
+    './Entrance':{Page:children},'./Motion':{Pulse:children},'./Surface':{Wash:hidden},
+    './gluestack':{Button:p=>{opens++;pop=p.onPress;return null}},
+    './Controls':{...mocks['./Controls'],ArtworkRevision:React.createContext(0),Action:hidden,ListStatus:hidden},
+    './design':{panel:()=>({}),space:{page:20},textSize:{title:28},dockOverlap:8},
+    './catalog':load('src/Chengyin/catalog'),'./logic':load('src/Chengyin/logic'),
+    './library':{useLibraryValue:k=>k==='platform'?'wy':undefined,platforms:[]},
+    './notice':{useNotice:()=>hidden},'./usePlaying':{usePlaying:()=>false},
+    '@/store/common/hook':{useStatusbarHeight:()=>24},'@/store/player/hook':{usePlayerMusicInfo:()=>({})},
+    '@/core/songlist':{getSortList:()=>[{id:1}],getList:async()=>({list:[]})},
+    '@/core/leaderboard':{getBoardsList:async()=>{homeReads++;return [{name:'Test',id:'wy__1'}]},
+      getListDetail:async(id,page)=>{
+        calls.push(page)
+        if(page===2 && failOnce){failOnce=false;throw Error('offline')}
+        return {total:3,maxPage:3,limit:1,list:[{id:String(page),meta:{}}]}
+      }},
+  }
+  function component(name){
+    const mod={}
+    const code=ts.transpileModule(fs.readFileSync('src/Chengyin/'+name+'.tsx','utf8'),{
+      fileName:name+'.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
+    }).outputText
+    new Function('exports','require',code)(mod,id=>imports[id]??{default:hidden})
+    return mod
+  }
+  imports['./Collection']=component('Collection')
+  const Discover=component('Discover').default
+  try{
+    render(e(Discover));await flush()
+    assert.equal(home.data.length,1)
+    assert.ok(opens)
+    pop();await flush()
+    assert.equal(detail.data.length,2)
+    const next=detail.onEndReached
+    next();next();await flush()
+    assert.deepEqual(calls,[1,2])
+    assert.equal(detail.data.length,2)
+    assert.equal(detail.onEndReached,undefined)
+    detail.ListFooterComponent.props.onPress();await flush()
+    detail.onEndReached();await flush()
+    assert.deepEqual(calls,[1,2,2,3])
+    assert.equal(detail.data.length,4)
+    assert.equal(detail.onEndReached,undefined)
+    assert.equal(back(),true);await flush()
+    assert.deepEqual(calls,[1,2,2,3])
+    assert.equal(mounts,1)
+    assert.equal(homeReads,1)
+    console.log('Library detail, pagination, failure recovery and end of list passed')
+  } finally {render(null);await flush()}
+}
+verifyRetainedLibrary().then(verifyLibraryDetail).catch(error=>{console.error(error);process.exitCode=1})

@@ -5,6 +5,10 @@ import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.provider.Settings;
+import java.util.Arrays;
 import android.content.IntentFilter;
 import android.graphics.Rect;
 import android.net.Uri;
@@ -20,6 +24,7 @@ import androidx.core.content.FileProvider;
 import androidx.core.os.LocaleListCompat;
 
 import com.facebook.react.bridge.Arguments;
+import com.facebook.react.bridge.BaseActivityEventListener;
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
@@ -42,6 +47,19 @@ public class UtilsModule extends ReactContextBaseJavaModule {
   UtilsModule(ReactApplicationContext reactContext) {
     super(reactContext);
     this.reactContext = reactContext;
+    reactContext.addActivityEventListener(new BaseActivityEventListener() {
+      @Override
+      public void onActivityResult(Activity activity, int requestCode, int resultCode, Intent data) {
+        if (requestCode != SAVE_PLAYLIST || playlistResult == null) return;
+        Promise result = playlistResult;
+        playlistResult = null;
+        Uri uri = data == null ? null : data.getData();
+        if (resultCode == Activity.RESULT_CANCELED) result.resolve(null);
+        else if (resultCode == Activity.RESULT_OK && uri != null && "content".equals(uri.getScheme())) {
+          result.resolve(uri.toString());
+        } else result.reject("SAVE_FAILED", "No document selected");
+      }
+    });
     utilsEvent = new UtilsEvent(reactContext);
     registerScreenBroadcastReceiver();
   }
@@ -123,6 +141,63 @@ public class UtilsModule extends ReactContextBaseJavaModule {
       array.pushString(abi);
     }
     promise.resolve(array);
+  }
+
+  private static final int SAVE_PLAYLIST = 0x4359;
+  private Promise playlistResult;
+
+  @ReactMethod
+  public void createPlaylistDocument(Promise promise) {
+    reactContext.runOnUiQueueThread(() -> {
+      Activity activity = getCurrentActivity();
+      if (activity == null || playlistResult != null) {
+        promise.reject("SAVE_BUSY", "Document picker unavailable");
+        return;
+      }
+      playlistResult = promise;
+      Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+          .addCategory(Intent.CATEGORY_OPENABLE)
+          .setType("application/octet-stream")
+          .putExtra(Intent.EXTRA_TITLE, "chengyin_" + System.currentTimeMillis() + ".lxmc");
+      try {
+        activity.startActivityForResult(intent, SAVE_PLAYLIST);
+      } catch (Exception error) {
+        playlistResult = null;
+        promise.reject("SAVE_FAILED", error);
+      }
+    });
+  }
+
+  // Only the fixed private update cache may be passed to the system installer.
+  @ReactMethod
+  public void installChengyinUpdate(String version, Promise promise) {
+    File file = new File(reactContext.getCacheDir(), "chengyin-update/update.apk");
+    PackageManager pm = reactContext.getPackageManager();
+    String id = reactContext.getPackageName();
+    try {
+      PackageInfo current = pm.getPackageInfo(id, PackageManager.GET_SIGNATURES);
+      PackageInfo next = pm.getPackageArchiveInfo(file.getPath(), PackageManager.GET_SIGNATURES);
+      if (next == null || !id.equals(next.packageName) || !version.equals(next.versionName)
+          || next.versionCode <= current.versionCode || current.signatures == null
+          || current.signatures.length == 0 || !Arrays.equals(current.signatures, next.signatures)) {
+        promise.reject("INVALID_UPDATE", "Invalid update");
+        return;
+      }
+      if (Build.VERSION.SDK_INT >= 26 && !pm.canRequestPackageInstalls()) {
+        Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + id));
+        reactContext.startActivity(settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        promise.resolve("permission");
+        return;
+      }
+      Uri uri = FileProvider.getUriForFile(reactContext, id + ".provider", file);
+      Intent install = new Intent(Intent.ACTION_VIEW)
+          .setDataAndType(uri, "application/vnd.android.package-archive")
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+      reactContext.startActivity(install);
+      promise.resolve("installer");
+    } catch (Exception ex) {
+      promise.reject("INSTALL_FAILED", ex);
+    }
   }
 
   @ReactMethod

@@ -11,7 +11,7 @@ import { getList } from '@/core/player/playInfo'
 import { useNotice } from './notice'
 import { change, useLibraryValue } from './library'
 import { Label, Art, Action, row } from './Controls'
-import { neutral, panel, space, textSize } from './design'
+import { secondary, neutral, panel, space, textSize } from './design'
 import Glyph from './Glyph'
 import QueueButton from './QueueButton'
 import { Dialog, DialogButton } from './ui'
@@ -82,9 +82,9 @@ export default function Listen({select, recent}: {select:(id:string)=>void,recen
     <View style={row}><View style={{flex:1}}><Label bold size={textSize.title}>聆听</Label></View><Action icon="plus" title="新建歌单" press={()=>set('')}/></View>
     <View style={[row,panel(t.isDark),{paddingVertical:4}]}>
       {['love','recent','queue'].map((id,i)=><View key={id} style={{flex:1}}>
-        {i===2?<QueueButton card count={count}/>:<Button onPress={()=>select(id)} style={({pressed})=>({alignItems:'center',paddingVertical:14,gap:5,opacity:pressed?0.62:1})}>
-          <View style={{alignItems:'center',justifyContent:'center',width:42,height:42,borderRadius:21,backgroundColor:t['c-primary-alpha-800'],marginBottom:4}}>
-            <Glyph name={i?'later':'heart'} filled={!i} size={21} color={t['c-primary-font-active']}/>
+        {i===2?<QueueButton card count={count}/>:<Button onPress={()=>select(id)} style={({pressed})=>({alignItems:'center',paddingVertical:12,gap:4,opacity:pressed?0.62:1})}>
+          <View style={{alignItems:'center',justifyContent:'center',width:32,height:32}}>
+            <Glyph name={i?'later':'heart'} filled={!i} size={22} color={i?t['c-font']:t['c-primary-font-active']}/>
           </View>
           <Label size={14} bold>{i?'最近播放':'喜欢的歌'}</Label>
           <Label muted size={12}>{i?recent+' 首':summaries.love?summaries.love.count+' 首':'—'}</Label>
@@ -92,16 +92,16 @@ export default function Listen({select, recent}: {select:(id:string)=>void,recen
       </View>)}
     </View>
     <View style={row}><View style={{flex:1}}><Label bold size={19}>我的歌单</Label></View>
-      <Action title="切换布局" icon={grid?'list':'grid-outline'} press={()=>change(s=>({grid:!s.grid}))}/>
+      <Action title="切换布局" icon={grid?'layout-list':'grid-outline'} press={()=>change(s=>({grid:!s.grid}))}/>
     </View>
-    <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:22}}>
+    <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:grid?20:16}}>
       {lists.filter(l=>l.id!=='love').map(l=>{
         const info=summaries[l.id]
         const manage=()=>{if(l.id!=='default'){rename(l.name);set(l.id)}}
         return <View key={l.id} style={{width:grid?'48%':'100%'}}>
-          <Button onPress={()=>select(l.id)} onLongPress={manage} style={({pressed})=>({flexDirection:grid?'column':'row',alignItems:grid?'stretch':'center',gap:10,opacity:pressed?0.76:1})}>
-            {({pressed})=><><Pulse pressed={pressed} depth={0.955}><Art fluid={grid} size={grid?100:58} url={info?.pic}/></Pulse>
-            <View style={{gap:2,flexGrow:1,flexShrink:1,paddingRight:40}}><Label bold>{l.id==='default'?'默认歌单':l.name}</Label><Label muted size={12}>{info?info.count+' 首':'—'}</Label></View></>}
+          <Button onPress={()=>select(l.id)} onLongPress={manage} style={({pressed})=>({flexDirection:grid?'column':'row',alignItems:grid?'stretch':'center',gap:grid?8:12,opacity:pressed?0.86:1})}>
+            {({pressed})=><><Pulse pressed={pressed} depth={0.98}><Art fluid={grid} size={grid?100:56} url={info?.pic}/></Pulse>
+            <View style={{gap:4,flexGrow:1,flexShrink:1,paddingRight:44}}><Label bold>{l.id==='default'?'默认歌单':l.name}</Label><Label muted size={12}>{info?info.count+' 首':'—'}</Label></View></>}
           </Button>
           {l.id!=='default'&&<View style={{position:'absolute',bottom:0,right:0}}><Action icon="more" title="管理歌单" press={manage}/></View>}
         </View>
@@ -113,14 +113,14 @@ export default function Listen({select, recent}: {select:(id:string)=>void,recen
       icon={deleting?'trash-2':edit?'edit':'playlist'} danger={deleting}
       title={deleting?'删除歌单？':edit?'管理歌单':'新建歌单'}>
       {deleting ? <Label muted lines={0}>将删除「{selected?.name}」，此操作无法撤销。</Label> :
-        <View style={[row,{minHeight:50,paddingHorizontal:14,borderRadius:14,borderWidth:1.25,
+        <View style={[row,{minHeight:50,paddingHorizontal:14,borderRadius:12,borderWidth:1.25,
           borderColor:focused?t['c-primary']:t['c-border-background'],backgroundColor:neutral(t.isDark)}]}>
           <FieldInput accessibilityLabel="歌单名称" onFocus={()=>focus(true)} onBlur={()=>focus(false)}
             autoFocus={!edit} editable={!busy} value={name} onChangeText={rename} placeholder="输入歌单名称"
-            returnKeyType="done" onSubmitEditing={()=>{void save()}} placeholderTextColor={t['c-font-label']}
+            returnKeyType="done" onSubmitEditing={()=>{void save()}} placeholderTextColor={secondary(t.isDark)}
             style={{minHeight:48,fontSize:15,color:t['c-font']}}/>
         </View>}
-      <View style={[row,{gap:10}]}>
+      <View style={[row,{gap:12}]}>
         {edit && !deleting ? <>
           <DialogButton label="确认" icon="check" primary busy={busy} disabled={unchanged} press={()=>{void save()}}/>
           <DialogButton label="删除" icon="trash-2" danger quiet disabled={busy}

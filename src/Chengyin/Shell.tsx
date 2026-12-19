@@ -1,6 +1,6 @@
 import { LibraryFocus } from './LibraryFocus'
 import { dockOverlap } from './design'
-import { Page } from './Entrance'
+import { Page, TabScene } from './Entrance'
 import PromptHost from './PromptHost'
 import Collection from './Collection'
 import { useMyList } from '@/store/list/hook'
@@ -80,7 +80,7 @@ export default function Shell() {
     return () => { revision++; global.app_event.off('myListMusicUpdate', refresh) }
   }, [tab, list])
   const go = (i: number) => {
-    ref.current?.scrollToOffset({ offset: 0, animated: false })
+    if(i===3 && tab===3)ref.current?.scrollToOffset({ offset: 0, animated: false })
     if (i===0 && tab===0) select('')
     changeTab(i)
   }
@@ -121,19 +121,23 @@ export default function Shell() {
     <PromptHost />
     <SongMenuHost>
     <Suspense fallback={<View style={{flex:1}}><ListStatus busy icon="music" message="加载中" /></View>}>
-    <Page depth={tab} tabs>
-    {(tab===2 || visited===source) && <View
-      pointerEvents={tab===2?'auto':'none'} importantForAccessibility={tab===2?'auto':'no-hide-descendants'}
-      style={tab===2?{flex:1}:{position:'absolute',top:0,left:0,right:0,bottom:0,opacity:0}}>
+    <View style={{flex:1}}>
+    <TabScene active={tab===2} keep={visited===source}>
       <LibraryFocus.Provider value={tab===2}>{library}</LibraryFocus.Provider>
-    </View>}
-    {tab === 2 ? null : tab === 1 ? <Search query={query} type={type} source={source} kind={kind} classify={classify} /> : tab===3 ?
-      <FlatList ref={ref} data={[]} renderItem={()=>null} contentContainerStyle={{padding:space.page,paddingBottom:space.page+dockOverlap}} ListHeaderComponent={<Preferences scrollTop={()=>ref.current?.scrollToOffset({offset:0,animated:false})}/>}/> :
+    </TabScene>
+    <TabScene active={tab===1}>
+      <Search query={query} type={type} source={source} kind={kind} classify={classify}/>
+    </TabScene>
+    <TabScene active={tab===3}>
+      <FlatList ref={ref} data={[]} renderItem={()=>null} contentContainerStyle={{padding:space.page,paddingBottom:space.page+dockOverlap}} ListHeaderComponent={<Preferences scrollTop={()=>ref.current?.scrollToOffset({offset:0,animated:false})}/>}/>
+    </TabScene>
+    <TabScene active={tab===0}>
       <Page depth={list?1:0}>
         <View style={{flex:1,display:list?'none':'flex'}}><Listen recent={historySongs.length} select={id=>{setSongs([]);select(id)}}/></View>
         {!!list && <Collection<Song|Entry> key={list} listId={list} info={{id:list,name:title}} tracks={data} play={(item,batch)=>{void play(item,batch)}} back={()=>select('')} empty={()=>go(1)}/>}
-      </Page>}
-    </Page>
+      </Page>
+    </TabScene>
+    </View>
     </Suspense>
     </SongMenuHost>
     <BottomBar tab={tab} go={go} openPlayer={openPlayer} measure={measure}/>

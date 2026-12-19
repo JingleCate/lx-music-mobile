@@ -1,3 +1,5 @@
+import { NativeModules } from 'react-native'
+import { copyFile, CachesDirectoryPath, unlink } from 'react-native-fs'
 import { validateLists } from '@/Chengyin/backup'
 import { privateStorageDirectoryPath, readFile, writeFile, existsFile } from '@/utils/fs'
 import { LIST_IDS } from '@/config/constant'
@@ -258,22 +260,21 @@ export const handleImportList = (path: string) => {
 }
 
 
-const exportAllList = async(path: string) => {
-  const data = JSON.parse(JSON.stringify({
-    type: 'playList_v2',
-    data: await getAllLists(),
-  }))
-
-  await handleSaveFile(path + '/chengyin_' + Date.now() + '.lxmc', data)
-}
-export const handleExportList = (path: string) => {
+export const handleExportList = async() => {
   if (pending) return
   pending = true
-  toast(global.i18n.t('setting_backup_part_export_list_tip_zip'))
-  return exportAllList(path).then(() => {
-    toast(global.i18n.t('setting_backup_part_export_list_tip_success'))
-  }).catch((err: any) => {
-    log.error(err.message)
-    toast(global.i18n.t('setting_backup_part_export_list_tip_failed') + ': ' + (err.message as string))
-  }).finally(() => { pending = false })
+  const archive = CachesDirectoryPath + '/chengyin-export.lxmc'
+  try {
+    await handleSaveFile(archive, { type: 'playList_v2', data: await getAllLists() })
+    const uri: string | null = await NativeModules.UtilsModule.createPlaylistDocument()
+    if (!uri) return
+    await copyFile(archive, uri)
+    toast('歌单已导出')
+  } catch (error) {
+    log.error(error)
+    toast('导出失败，请检查保存位置和可用空间')
+  } finally {
+    await unlink(archive).catch(() => {})
+    pending = false
+  }
 }

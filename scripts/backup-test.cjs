@@ -18,7 +18,15 @@ const song={id:'local',source:'local',meta:{},name:'one'}
 let data={defaultList:[song],loveList:[],userList:[]}
 let file
 let fail=false
+let destination=null,archive=null,cleanup=0,copies=0
 const api=load('src/Chengyin/backupActions.ts',{
+ 'react-native':{NativeModules:{UtilsModule:{createPlaylistDocument:async()=>destination}}},
+ 'react-native-fs':{CachesDirectoryPath:'cache',unlink:async()=>{cleanup++},copyFile:async(path,uri)=>{
+   assert.equal(path,'cache/chengyin-export.lxmc')
+   assert.equal(uri,'content://test/file')
+   copies++
+   if(fail)throw Error('full')
+ }},
  './prompts':{confirmDialog:async()=>true},
  '@/Chengyin/backup':validator,
  '@/config/constant':{LIST_IDS:{DEFAULT:'default',LOVE:'love'}},
@@ -27,7 +35,7 @@ const api=load('src/Chengyin/backupActions.ts',{
  '@/core/list':{getListMusics:async id=>data[id+'List'],overwriteListFull:async d=>{data=d}},
  '@/utils':{filterMusicList:l=>l,fixNewMusicInfoQuality:m=>m},
  '@/utils/log':{log:{error:()=>{}}},
- '@/utils/tools':{handleReadFile:async()=>file,confirmDialog:async()=>true,toast:s=>messages.push(s),handleSaveFile:async()=>{throw Error('full')}}
+ '@/utils/tools':{handleReadFile:async()=>file,confirmDialog:async()=>true,toast:s=>messages.push(s),handleSaveFile:async(path,value)=>{archive=value}}
 })
 const flush=()=>new Promise(resolve=>setImmediate(resolve))
 ;(async()=>{
@@ -48,7 +56,20 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve))
  fail=false
  await api.restoreSnapshot()
  assert.deepEqual(data.defaultList,[song])
- api.handleExportList('target');await flush()
- assert.match(messages.at(-1),/failed/)
+ const before=messages.length
+ await api.handleExportList()
+ assert.equal(messages.length,before)
+ assert.equal(copies,0)
+ destination='content://test/file'
+ fail=true
+ await api.handleExportList()
+ assert.match(messages.at(-1),/导出失败/)
+ fail=false
+ await api.handleExportList()
+ assert.equal(archive.type,'playList_v2')
+ assert.deepEqual(archive.data[0].list,[song])
+ assert.equal(copies,2)
+ assert.equal(cleanup,3)
+ assert.equal(messages.at(-1),'歌单已导出')
  console.log('Backup restore, undo, interrupted write and export failure passed')
 })()

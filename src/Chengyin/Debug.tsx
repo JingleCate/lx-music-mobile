@@ -92,13 +92,13 @@ export default function Debug({ compact = false }) {
   }
   const start = () => { expand(false); sequence.current++; result(''); refresh(); show(true) }
   return <>
-    {compact ? <Action icon="activity" title="播放诊断" press={start} /> : <Button style={[row,{ minHeight: 54, justifyContent: 'space-between' }]} onPress={start}><SettingTitle title="播放诊断" icon="activity"/><Glyph name="chevron-right" size={18} color={t['c-font-label']}/></Button>}
+    {compact ? <Action icon="activity" title="播放诊断" press={start} /> : <Button style={[row,{ minHeight: 56, justifyContent: 'space-between' }]} onPress={start}><SettingTitle title="播放诊断" icon="activity"/><Glyph name="chevron-right" size={18} color={t['c-font-label']}/></Button>}
     <Dialog title="播放诊断" icon="activity" visible={open} tall dismiss={() => { sequence.current++; show(false) }}>
-          <ScrollView style={{flex:1}} contentContainerStyle={{gap:14}} showsVerticalScrollIndicator={false}>
-            <View style={{padding:14,borderRadius:16,backgroundColor:neutral(t.isDark),gap:10}}>
+          <ScrollView style={{flex:1}} contentContainerStyle={{gap:16}} showsVerticalScrollIndicator={false}>
+            <View style={{padding:16,borderRadius:16,backgroundColor:neutral(t.isDark),gap:8}}>
               <View style={[row,{justifyContent:'space-between'}]}>
                 <Label bold active size={19}>{labels[phase]}</Label>
-                <Label size={12}>{p.nowPlayTimeStr} / {p.maxPlayTimeStr}</Label>
+                <Label numeric size={13}>{p.nowPlayTimeStr} / {p.maxPlayTimeStr}</Label>
               </View>
               <View style={{height:5,backgroundColor:t.isDark?'#ffffff24':'#00000012',borderRadius:4,overflow:'hidden'}}>
                 <View style={{height:5,width:(Math.min(1,Math.max(0,p.progress||0))*100+'%') as `${number}%`,backgroundColor:t['c-primary']}}/>
@@ -109,12 +109,12 @@ export default function Debug({ compact = false }) {
               <SettingTitle icon="radio-outline" title="音源与播放器"/>
               <Action title="刷新诊断" icon="refresh-cw" size={18} press={refresh}/>
             </View>
-            <View style={{paddingHorizontal:2,marginTop:-10}}>
+            <View style={{paddingHorizontal:0,marginTop:-4}}>
               {['音源  '+(!source?'未启用':status.status?'已加载 '+source.version:'未就绪'),...native.split('\n'),'应用音量  '+Math.round(volume*100)+'%',...system.split('\n')].filter(Boolean).map((line,i)=>{
                 const [key,value]=line.split('  ')
-                return <View key={i} style={[row,{gap:10,paddingVertical:7}]}>
+                return <View key={i} style={[row,{gap:8,paddingVertical:8}]}>
                   <Label muted size={13}>{key}</Label>
-                  <Text style={{flex:1,textAlign:'right',color:t['c-font'],fontSize:14,includeFontPadding:false,fontVariant:['tabular-nums']}}>{value}</Text>
+                  <Text style={{flex:1,textAlign:'right',color:t['c-font'],fontSize:14,lineHeight:22,fontWeight:"500",includeFontPadding:false,fontVariant:['tabular-nums']}}>{value}</Text>
                 </View>
               })}
             </View>
@@ -123,7 +123,7 @@ export default function Debug({ compact = false }) {
             </Button>
             {details&&<Text selectable style={{color:t['c-font'],fontSize:12,lineHeight:21,padding:12,borderRadius:12,backgroundColor:t['c-content-background']}}>{log||'暂无记录'}</Text>}
           </ScrollView>
-          <View style={[row,{gap:8,marginTop:14}]}>
+          <View style={[row,{gap:8,marginTop:16}]}>
             <DialogButton icon="copy" label="复制日志" press={()=>{Clipboard.setString(report);toast('已复制诊断信息')}}/>
             <DialogButton primary busy={probe==='检测中…'} label="开始检测" icon="activity" press={()=>{void measure()}}/>
           </View>

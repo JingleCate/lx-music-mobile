@@ -1,3 +1,4 @@
+import { canvas } from './design'
 import { memo, useEffect, useMemo, useRef, useId } from 'react'
 import { Animated, Easing, StyleSheet, View, useWindowDimensions, processColor } from 'react-native'
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
@@ -6,8 +7,8 @@ export function Wash({color,dark}:{color:string,dark:boolean}) {
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
     <Svg width="100%" height="100%">
       <Defs><LinearGradient id="wash" x1="0%" y1="0%" x2="100%" y2="30%">
-        <Stop offset="0" stopColor={color} stopOpacity={dark?0.56:0.35}/>
-        <Stop offset="1" stopColor={color} stopOpacity={dark?0.12:0.045}/>
+        <Stop offset="0" stopColor={color} stopOpacity={dark?0.36:0.22}/>
+        <Stop offset="1" stopColor={color} stopOpacity={dark?0.06:0.025}/>
       </LinearGradient></Defs>
       <Rect width="100%" height="100%" fill="url(#wash)"/>
     </Svg>
@@ -16,6 +17,7 @@ export function Wash({color,dark}:{color:string,dark:boolean}) {
 
 
 const cycle = 12000
+let savedPhase = 0
 const stops = Array.from({length:33},(_,i)=>i/32)
 
 // Keep the cover hue, with adjacent shades for the two reflected lights.
@@ -33,8 +35,8 @@ function palette(color:string,dark:boolean){
 export const Flow=memo(function Flow({color,running,dark}:{color:string,running:boolean,dark:boolean}){
   const {width,height}=useWindowDimensions()
   const id='flow'+useId().replace(/[^a-z0-9]/gi,'')
-  const phase=useRef(new Animated.Value(0)).current
-  const progress=useRef(0)
+  const phase=useRef(new Animated.Value(savedPhase)).current
+  const progress=useRef(savedPhase)
   useEffect(()=>{
     if(!running)return
     let live=true
@@ -47,7 +49,7 @@ export const Flow=memo(function Flow({color,running,dark}:{color:string,running:
       })
     }
     play()
-    return ()=>{live=false;phase.stopAnimation(value=>{progress.current=value})}
+    return ()=>{live=false;phase.stopAnimation(value=>{if(Number.isFinite(value))savedPhase=progress.current=value})}
   },[running,phase])
   const shades=useMemo(()=>palette(color,dark),[color,dark])
   const paths=useMemo(()=>[0,1,2].map(i=>{
@@ -75,6 +77,23 @@ export const Flow=memo(function Flow({color,running,dark}:{color:string,running:
       </Animated.View>)}
   </View>
 })
+
+// End at exactly the same opaque color as Home's Android navigation bar.
+export function NavigationFade({dark}:{dark:boolean}){
+  const color=canvas(dark)
+  const id='nav'+useId().replace(/[^a-z0-9]/gi,'')
+  return <View pointerEvents="none" style={{position:'absolute',bottom:0,left:0,right:0,height:112}}>
+    <Svg width="100%" height="100%">
+      <Defs><LinearGradient id={id} x1="0%" y1="0%" x2="0%" y2="100%">
+        <Stop offset="0" stopColor={color} stopOpacity={0}/>
+        <Stop offset="0.4" stopColor={color} stopOpacity={0.22}/>
+        <Stop offset="0.8" stopColor={color} stopOpacity={0.91}/>
+        <Stop offset="0.96" stopColor={color} stopOpacity={1}/>
+      </LinearGradient></Defs>
+      <Rect width="100%" height="100%" fill={'url(#'+id+')'}/>
+    </Svg>
+  </View>
+}
 
 export function Reflection() {
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>

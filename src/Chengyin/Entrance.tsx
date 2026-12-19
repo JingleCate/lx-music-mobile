@@ -1,5 +1,5 @@
 import { transitions } from './motionSpec'
-import { type PropsWithChildren, useEffect, useLayoutEffect, useRef } from 'react'
+import { type PropsWithChildren, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Animated } from 'react-native'
 import { useLibraryValue } from './library'
 
@@ -17,8 +17,8 @@ export default function Entrance({children}:PropsWithChildren) {
 }
 
 // Animate the new content in place, keeping list refs and the dock mounted.
-export function Page({children,depth,inline=false,initial=false,tabs=false}:PropsWithChildren<{
-  depth:number,inline?:boolean,initial?:boolean,tabs?:boolean
+export function Page({children,depth,inline=false,initial=false}:PropsWithChildren<{
+  depth:number,inline?:boolean,initial?:boolean
 }>){
   const motion=useLibraryValue('motion')
   const previous=useRef(initial ? depth-1 : depth)
@@ -27,20 +27,45 @@ export function Page({children,depth,inline=false,initial=false,tabs=false}:Prop
     const direction=Math.sign(depth-previous.current)
     previous.current=depth
     if(!motion || !direction){shift.setValue(0);return}
-    shift.setValue(tabs?1:direction)
+    shift.setValue(direction)
     const animation=Animated.timing(shift,{
-      toValue:0,...(tabs?transitions.enter:transitions.axis),
+      toValue:0,...transitions.axis,
       useNativeDriver:true,isInteraction:false,
     })
     animation.start()
     return ()=>animation.stop()
-  },[motion,depth,shift,tabs])
+  },[motion,depth,shift])
   const map=(outputRange:number[])=>shift.interpolate({inputRange:[-1,0,1],outputRange})
-  if(tabs)return <Animated.View style={{flex:1,opacity:map([1,1,0.68]),transform:[{scale:map([1,1,0.98])}]}}>
+  return <Animated.View style={{flex:inline?undefined:1,opacity:map([0.35,1,0.35]),
+    transform:[{translateX:map([-24,0,24])}]}}>
     {children}
   </Animated.View>
-  return <Animated.View style={{flex:inline?undefined:1,opacity:map([0.35,1,0.35]),
-    transform:[{translateX:map([-30,0,30])}]}}>
+}
+
+// Keep each outgoing tree only through its fade. The library retains its scroll view.
+export function TabScene({active,keep=false,children}:PropsWithChildren<{active:boolean,keep?:boolean}>){
+  const motion=useLibraryValue('motion')
+  const [mounted,retain]=useState(active)
+  const alpha=useRef(new Animated.Value(active?1:0)).current
+  const last=useRef(active)
+  useLayoutEffect(()=>{
+    const changed=last.current!==active
+    last.current=active
+    if(!motion || !changed){
+      alpha.setValue(active?1:0)
+      retain(active)
+      return
+    }
+    if(active)retain(true)
+    const fade=Animated.timing(alpha,{toValue:active?1:0,...(active?transitions.enter:transitions.exit),
+      isInteraction:false,useNativeDriver:true})
+    fade.start(({finished})=>{if(finished && !active)retain(false)})
+    return ()=>fade.stop()
+  },[alpha,active,motion])
+  if(!active && !keep && !(motion && mounted))return null
+  return <Animated.View pointerEvents={active?'auto':'none'}
+    importantForAccessibility={active?'auto':'no-hide-descendants'}
+    style={{position:'absolute',left:0,right:0,top:0,bottom:0,opacity:alpha,zIndex:active?1:0}}>
     {children}
   </Animated.View>
 }
