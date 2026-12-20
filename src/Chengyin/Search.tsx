@@ -1,7 +1,8 @@
 import { LibraryFocus } from './LibraryFocus'
 import { Page, RetainedPage } from './Entrance'
 import { dockOverlap } from './design'
-import { platforms } from './library'
+import { getList as getHotSearch } from '@/core/hotSearch'
+import { platforms, useLibraryValue } from './library'
 import { FieldInput, Button } from './gluestack'
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { View, FlatList, BackHandler } from 'react-native'
@@ -40,6 +41,17 @@ export default function Search({query, type, source, kind, classify}: Props) {
   const music = usePlayerMusicInfo()
   const playing = usePlaying()
   const [history, remember] = useState<string[]>([])
+  const showHot=useLibraryValue('hotSearch') ?? true
+  const [hot,setHot]=useState<string[]>([])
+  const browse=active && showHot && !query.trim()
+  useEffect(()=>{
+    if(!browse)return
+    let live=true
+    void getHotSearch(source).then(words=>{
+      if(live)setHot([...new Set(words.map(word=>word.trim()).filter(Boolean))].slice(0,8))
+    }).catch(()=>{if(live)setHot([])})
+    return ()=>{live=false}
+  },[browse,source])
   const logSearch = useSettingValue('search.isShowHistorySearch')
   useEffect(() => {
     let live = true
@@ -110,6 +122,18 @@ export default function Search({query, type, source, kind, classify}: Props) {
         <Button onPress={()=>type(word)} style={{flexShrink:1,paddingLeft:12,minHeight:44,justifyContent:'center'}}><Label size={14}>{word}</Label></Button>
         <Action icon="x" title={'删除搜索记录 '+word} size={15} press={()=>{void remove(word)}}/>
       </View>)}</View></>}
+      {showHot && !!hot.length && <View style={{marginTop:logSearch && history.length?24:4}}>
+        <Label size={19} bold>热门搜索</Label>
+        <View style={[row,{flexWrap:'wrap',marginTop:8}]}>
+          {hot.map((word,i)=><Button key={word} onPress={()=>type(word)}
+            style={({pressed})=>[row,{width:'50%',paddingRight:12,minHeight:48,gap:8,opacity:pressed?0.6:1}]}>
+            <Label size={13} numeric active={i<3} muted>{String(i+1).padStart(2,'0')}</Label>
+            <View style={{flex:1}}><Label>{word}</Label></View>
+          </Button>)}
+        </View>
+      </View>}
+      {(!logSearch || !history.length) && (!showHot || !hot.length) &&
+        <View style={{marginTop:32,alignItems:'center'}}><Label muted size={14}>输入关键词，搜索歌曲、歌手、专辑或歌单</Label></View>}
     </>}
 
     {group && <View style={row}><Action title="返回分组" icon="chevron-left" press={() => expand(undefined)} /><Label bold>{group.title}</Label></View>}

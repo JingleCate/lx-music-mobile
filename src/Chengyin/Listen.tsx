@@ -20,7 +20,7 @@ import { FieldInput, Button } from './gluestack'
 import type { Bookmark } from './Collection'
 const Discover = lazy(() => import('./Discover'))
 
-export default function Listen({select, recent,capture}: {capture?:Capture,select:(id:string)=>void,recent:number}) {
+export default function Listen({select, recent,recentPic,capture}: {recentPic?:string|null,capture?:Capture,select:(id:string)=>void,recent:number}) {
   const anchors=useRef(new Map<string,View>()).current
   const toast = useNotice()
   const t = useTheme()
@@ -36,7 +36,7 @@ export default function Listen({select, recent,capture}: {capture?:Capture,selec
   const selected = lists.find(l=>l.id===edit)
 
   const [busy, wait] = useState(false)
-  const [summaries, update] = useState<Record<string,{count:number,pic?:string|null}>>({})
+  const [summaries, update] = useState<Record<string,{count:number,pic?:string|null,second?:string|null}>>({})
   const {playerListId} = usePlayInfo()
   const [count, setCount] = useState(0)
   useEffect(()=>{
@@ -45,14 +45,15 @@ export default function Listen({select, recent,capture}: {capture?:Capture,selec
     const refresh = (ids?:string[]) => {
       setCount(getList(playerListId).length)
       for (const list of lists) {
-        if (list.id==='default') continue
         if (ids && !ids.includes(list.id)) continue
         const n = (versions.get(list.id) ?? 0)+1
         versions.set(list.id,n)
         void getListMusics(list.id).then(songs=>{
           if (!live || n!==versions.get(list.id)) return
-          const summary = {count:songs.length,pic:songs.find(s=>s.meta.picUrl)?.meta.picUrl}
-          update(old=>({...old,[list.id]:summary}))
+          const pic=songs.find(s=>s.meta.picUrl)?.meta.picUrl
+          const second=list.id==='love'?songs.find(s=>s.meta.picUrl && s.meta.picUrl!==pic)?.meta.picUrl:undefined
+          const summary = {count:songs.length,pic,second}
+          update(old=>old[list.id]?.count===summary.count && old[list.id]?.pic===summary.pic && old[list.id]?.second===second?old:{...old,[list.id]:summary})
         }).catch(()=>{})
       }
     }
@@ -82,7 +83,8 @@ export default function Listen({select, recent,capture}: {capture?:Capture,selec
       {['love','recent','queue'].map((id,i)=><View key={id} style={{flex:1}}>
         {i===2?<QueueButton card count={count}/>:<Button onPress={()=>select(id)} style={({pressed})=>({alignItems:'center',paddingVertical:12,gap:4,opacity:pressed?0.62:1})}>
           <View style={{alignItems:'center',justifyContent:'center',width:32,height:32}}>
-            <Glyph name={i?'later':'heart'} filled={!i} size={22} color={i?t['c-font']:t['c-primary-font-active']}/>
+            {!i && summaries.love?.second && <View style={{position:'absolute',right:-4,top:0,transform:[{rotate:'9deg'}]}}><Art url={summaries.love.second} size={28}/></View>}
+            {(i?recentPic:summaries.love?.pic)?<Art size={30} url={i?recentPic:summaries.love?.pic}/>:<Glyph name={i?'later':'heart'} filled={!i} size={22} color={i?t['c-font']:t['c-primary-font-active']}/> }
           </View>
           <Label size={14} bold>{i?'最近播放':'喜欢的歌'}</Label>
           <Label muted size={12}>{i?recent+' 首':summaries.love?summaries.love.count+' 首':'—'}</Label>
@@ -98,7 +100,7 @@ export default function Listen({select, recent,capture}: {capture?:Capture,selec
         const info=summaries[l.id]
         const manage=()=>{rename(l.name);set(l.id)}
         return <View key={l.id} style={{width:grid?'48%':'100%'}}>
-          <Button onPress={()=>capture?capture(anchors.get(l.id)??null,info?.pic,()=>select(l.id)):select(l.id)} onLongPress={manage} style={({pressed})=>({flexDirection:grid?'column':'row',alignItems:grid?'stretch':'center',gap:grid?8:12,opacity:pressed?0.86:1})}>
+          <Button onPressIn={()=>capture?.(anchors.get(l.id)??null,info?.pic)} onPress={()=>capture?capture(anchors.get(l.id)??null,info?.pic,()=>select(l.id)):select(l.id)} onLongPress={manage} style={({pressed})=>({flexDirection:grid?'column':'row',alignItems:grid?'stretch':'center',gap:grid?8:12,opacity:pressed?0.86:1})}>
             {({pressed})=><><Pulse pressed={pressed} depth={0.98}><Art anchor={v=>{if(v)anchors.set(l.id,v);else anchors.delete(l.id)}} fluid={grid} size={grid?100:56} url={info?.pic}/></Pulse>
             <View style={{gap:4,flexGrow:1,flexShrink:1,paddingRight:44}}><Label bold>{l.name}</Label><Label muted size={12}>{info?info.count+' 首':'—'}</Label></View></>}
           </Button>
@@ -107,6 +109,10 @@ export default function Listen({select, recent,capture}: {capture?:Capture,selec
       })}
     </View>
     </>}
+    {!!summaries.default?.count && <Button onPress={()=>select('default')} style={[row,{gap:12}]}>
+      <Art url={summaries.default.pic}/><View style={{flex:1}}><Label medium>旧版收藏</Label><Label muted size={13}>原默认歌单 · {summaries.default.count} 首</Label></View>
+      <Glyph name="chevron-right" size={18} color={secondary(t.isDark)}/>
+    </Button>}
     {!!saved.length && <Label bold size={19}>收藏歌单</Label>}
     {saved.map(s=><Button key={s.source+':'+s.id} onPress={()=>show(s)} style={[row,{gap:12}]}><Art url={s.img}/><View style={{flex:1}}><Label bold>{s.name}</Label>{!!s.author&&<Label muted size={13}>{s.author}</Label>}</View></Button>)}
     <Dialog visible={edit!==undefined} dismiss={()=>{if(!busy) close()}}

@@ -18,18 +18,21 @@ import com.facebook.react.uimanager.ThemedReactContext;
 final class FrostManager extends SimpleViewManager<View> {
   @Override public String getName() { return "ChengyinFrost"; }
 
-  // Two separable passes on the tiny snapshot soften edges without per-frame work.
+  // Three separable box filters at 8 dp/sample approximate a 28 dp Gaussian.
+  // Work only on the downsampled copy, never on a full-resolution screen.
+  private static final int RADIUS = 3;
+  private static final int KERNEL = RADIUS * 2 + 1;
   private static void soften(Bitmap image) {
     int w = image.getWidth(), h = image.getHeight();
     int[] pixels = new int[w*h], tmp = new int[w*h];
     image.getPixels(pixels, 0, w, 0, 0, w, h);
-    for (int pass = 0; pass < 4; pass++) {
+    for (int pass = 0; pass < 6; pass++) {
       int[] src = pass % 2 == 0 ? pixels : tmp;
       int[] dst = pass % 2 == 0 ? tmp : pixels;
       for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) {
           int r = 0, g = 0, b = 0;
-          for (int d = -2; d <= 2; d++) {
+          for (int d = -RADIUS; d <= RADIUS; d++) {
             int pos = pass % 2 == 0 ? y*w + Math.max(0, Math.min(w-1, x+d))
                 : Math.max(0, Math.min(h-1, y+d))*w + x;
             int c = src[pos];
@@ -37,7 +40,7 @@ final class FrostManager extends SimpleViewManager<View> {
             g += (c >> 8) & 255;
             b += c & 255;
           }
-          dst[y*w+x] = android.graphics.Color.rgb(r/5, g/5, b/5);
+          dst[y*w+x] = android.graphics.Color.rgb((r+RADIUS)/KERNEL, (g+RADIUS)/KERNEL, (b+RADIUS)/KERNEL);
         }
       }
     }
@@ -77,7 +80,7 @@ final class FrostManager extends SimpleViewManager<View> {
             invalidate();
           }, getHandler());
         } catch (IllegalArgumentException ignored) {
-          // Activity surface not ready. Keep the translucent gradient fallback.
+          // Activity surface not ready. Keep the neutral glass fallback.
         }
       }
 
@@ -86,7 +89,10 @@ final class FrostManager extends SimpleViewManager<View> {
         if (backdrop == null) return;
         getLocationOnScreen(origin);
         canvas.save();
-        canvas.translate(-origin[0], -origin[1]);
+        // The first draw can happen mid-slide. Keep the entire surface covered.
+        int x = Math.max(bounds.left, Math.min(origin[0], bounds.right - getWidth()));
+        int y = Math.max(bounds.top, Math.min(origin[1], bounds.bottom - getHeight()));
+        canvas.translate(-x, -y);
         canvas.drawBitmap(backdrop, null, bounds, filter);
         canvas.restore();
       }

@@ -95,6 +95,11 @@ export const ToastProvider = ({
       } = props;
 
       if (render) {
+        const previous = timers.current.get(id);
+        if (previous != null) {
+          clearTimeout(previous);
+          timers.current.delete(id);
+        }
         const component = render({ id });
 
         setVisibleToasts(old => ({ ...old, [id]: true }));

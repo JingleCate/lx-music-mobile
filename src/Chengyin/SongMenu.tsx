@@ -39,8 +39,8 @@ function TrackDetails({song}:{song:Song}) {
     </View>
     <View style={[row,{gap:12}]}>
       <Label muted size={13}>{song.source==='local'?'格式':supported?'可选音质':'音质'}</Label>
-      <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false}
-        style={{flex:1}} contentContainerStyle={{flexGrow:1,alignItems:'center',justifyContent:'flex-end',gap:4}}>
+      <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator persistentScrollbar fadingEdgeLength={12}
+        style={{flex:1}} contentContainerStyle={{flexGrow:1,alignItems:'center',justifyContent:'flex-end',gap:6,paddingBottom:5}}>
         {tags.length ? tags.map(tag=><View key={tag} style={{flexShrink:0,backgroundColor:t['c-primary-alpha-900'],paddingHorizontal:6,paddingVertical:4,borderRadius:6}}>
           <Label size={12} active medium>{tag}</Label>
         </View>) : <Label muted size={13}>{supported?'暂无可用音质':'暂无信息'}</Label>}

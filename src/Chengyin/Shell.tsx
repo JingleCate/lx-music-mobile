@@ -5,7 +5,7 @@ import PromptHost from './PromptHost'
 import Collection from './Collection'
 import { useMyList } from '@/store/list/hook'
 import { SongMenuHost } from './SongMenu'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { type LayoutRectangle, View, BackHandler } from 'react-native'
 import StatusBar from '@/components/common/StatusBar'
 import { useTheme } from '@/store/theme/hook'
@@ -19,20 +19,39 @@ import { getListMusics } from '@/core/list'
 import { useNotice } from './notice'
 import { useLibraryValue, useHistory, type Entry } from './library'
 import { ListStatus } from './Controls'
-import Listen from './Listen'
+import ListenPage from './Listen'
 import type { Category } from './Search'
+
+const Listen=memo(ListenPage)
 
 const Preferences = lazy(() => import('./Preferences'))
 const Discover = lazy(() => import('./Discover'))
 const Search = lazy(() => import('./Search'))
 type Song = LX.Music.MusicInfo
-const Player = lazy(()=>import('./Player'))
-export default function Shell() {
+let playerModule:Promise<typeof import('./Player')>|undefined
+const loadPlayer=()=>playerModule ??= import('./Player').catch(error=>{playerModule=undefined;throw error})
+const Player = lazy(loadPlayer)
+// Isolate player visibility and dock measurement from the retained tab trees.
+function PlayerDock({tab,go}:{tab:number,go:(tab:number)=>void}) {
   const [full, showPlayer]=useState(()=>settingState.setting['player.startupPushPlayDetailScreen'])
   const flowClock=useRef({phase:0,generation:0}).current
   const [dock, measure]=useState<LayoutRectangle>()
-  const openPlayer=()=>showPlayer(true)
+  const openPlayer=useMemo(()=>()=>showPlayer(true),[])
+  // Warm the lazy module after a real mini player is laid out, outside the tap.
+  const mini=!!dock && dock.height>90
+  useEffect(()=>{
+    if(!mini || full)return
+    const timer=setTimeout(()=>{void loadPlayer().catch(()=>{})},450)
+    return ()=>clearTimeout(timer)
+  },[mini,full])
   const dismiss=useMemo(()=>()=>showPlayer(false),[])
+  return <>
+    <BottomBar tab={tab} go={go} openPlayer={openPlayer} measure={measure}/>
+    {full && <Suspense fallback={null}><Player clock={flowClock} componentId="" dock={dock} dismiss={dismiss}/></Suspense>}
+  </>
+}
+
+export default function Shell() {
   const toast = useNotice()
   useHistory()
   const theme = useTheme()
@@ -115,7 +134,7 @@ export default function Shell() {
     })
   }, [history])
   const data = list === 'recent' ? historySongs : songs
-  const title = list==='recent'?'最近播放':list==='love'?'喜欢的歌':list==='default'?'默认歌单':lists.find(l=>l.id===list)?.name ?? '歌单'
+  const title = list==='recent'?'最近播放':list==='love'?'喜欢的歌':list==='default'?'旧版收藏':lists.find(l=>l.id===list)?.name ?? '歌单'
   return <View style={{ flex: 1, paddingTop: top, backgroundColor: canvas(theme.isDark) }}>
     <StatusBar />
     <PromptHost />
@@ -135,7 +154,7 @@ export default function Shell() {
     </TabScene>
     <TabScene active={tab===0} keep>
       <Page depth={list?1:0}>
-        <RetainedPage hidden={!!list}><LibraryFocus.Provider value={tab===0 && !list}><Listen capture={transfer.capture} recent={historySongs.length} select={id=>{setSongs([]);select(id)}}/></LibraryFocus.Provider></RetainedPage>
+        <RetainedPage hidden={!!list}><LibraryFocus.Provider value={tab===0 && !list}><Listen capture={transfer.capture} recent={historySongs.length} recentPic={historySongs[0]?.song?.meta.picUrl} select={select}/></LibraryFocus.Provider></RetainedPage>
         {!!list && <Collection<Song|Entry> key={list} listId={list} info={{id:list,name:title}} tracks={data} play={(item,batch)=>{void play(item,batch)}} back={()=>select('')} empty={()=>go(1)}/>}
       </Page>
       {transfer.overlay}
@@ -143,7 +162,6 @@ export default function Shell() {
     </View>
     </Suspense>
     </SongMenuHost>
-    <BottomBar tab={tab} go={go} openPlayer={openPlayer} measure={measure}/>
-    {full && <Suspense fallback={null}><Player clock={flowClock} componentId="" dock={dock} dismiss={dismiss}/></Suspense>}
+    <PlayerDock tab={tab} go={go}/>
   </View>
 }

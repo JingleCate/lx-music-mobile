@@ -1,9 +1,9 @@
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
-import { dockOverlap } from './design'
+import { dockOverlap, textSize } from './design'
 import { useStatusbarHeight } from '@/store/common/hook'
 import Accent from './Accent'
 import Glyph from './Glyph'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useMemo, useId, useRef, useState } from 'react'
 import { FlatList, View, useWindowDimensions } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { usePlayerMusicInfo } from '@/store/player/hook'
@@ -48,9 +48,10 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
   const [expanded, expand] = useState(false)
   const [working, wait] = useState(false)
   const [compact, collapse] = useState(false)
+  const pinned=useRef(false)
   const live = useRef(true)
   useEffect(() => { live.current = true; return () => { live.current = false } }, [])
-  const data = tracks
+  const data = useMemo(()=>[null,...tracks],[tracks])
   const run = async(action:'play'|'shuffle'|'queue') => {
     if (working || !tracks.length) return
     wait(true)
@@ -78,7 +79,7 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
   const meta = [info.author, info.time, info.play_count && info.play_count+' 次播放'].filter(Boolean).join(' · ')
   const {width,height}=useWindowDimensions()
   const coverHeight=Math.round(Math.min(396,width*0.88,height*0.46))
-  const titleSize=width<360 || info.name.length>18 ? 22 : 26
+  const titleSize=width<360 || info.name.length>18 ? 22 : textSize.hero
   const bg = t['c-content-background']
   const actions = <View style={row}>
     {toggle && <Action icon="heart" size={22} title={favorite?'取消收藏':'收藏歌单'} active={favorite} press={toggle}/>}
@@ -118,8 +119,11 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
       {actions}
     </View>}
     <FlatList<T | null> onRefresh={refresh} refreshing={!!busy && !appending && !!tracks.length}
-      onEndReachedThreshold={0.55} onEndReached={busy || retry ? undefined : more} progressViewOffset={top+44} data={[null,...data]} windowSize={7} maxToRenderPerBatch={8} keyboardShouldPersistTaps="handled"
-      onScroll={e=>collapse(e.nativeEvent.contentOffset.y>coverHeight-top-110)} scrollEventThrottle={64}
+      onEndReachedThreshold={0.55} onEndReached={busy || retry ? undefined : more} progressViewOffset={top+44} data={data} initialNumToRender={Math.max(4,Math.ceil((height-coverHeight)/64)+1)} windowSize={7} maxToRenderPerBatch={4} keyboardShouldPersistTaps="handled"
+      onScroll={e=>{
+        const next=e.nativeEvent.contentOffset.y>coverHeight-top-(pinned.current?116:108)
+        if(next!==pinned.current){pinned.current=next;collapse(next)}
+      }} scrollEventThrottle={32}
       contentContainerStyle={{paddingHorizontal:20,paddingBottom:24+dockOverlap}}
       ListHeaderComponent={<View style={{gap:12}}>
         <View style={{marginHorizontal:-20,overflow:'hidden'}}>
@@ -142,7 +146,7 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
         <View style={{width:32}}><Label numeric size={12} active={item.id===current.id || (!!info.chart && index<=3)} muted>{String(index).padStart(2,'0')}</Label></View>
         <SongRow item={item} active={item.id===current.id} playing={playing} onPlay={()=>play(item)}/>
       </View>}
-      ListFooterComponent={busy && (appending || !data.length)?<ListStatus busy icon="music" message="加载中"/>:retry?<ListStatus icon="refresh-cw" message="加载失败" action="重试" onPress={retry}/>:!data.length?<ListStatus icon="music" message="暂无歌曲" action={empty?'搜索歌曲':undefined} onPress={empty}/>:null}
+      ListFooterComponent={busy && (appending || !tracks.length)?<ListStatus busy icon="music" message="加载中"/>:retry?<ListStatus icon="refresh-cw" message="加载失败" action="重试" onPress={retry}/>:!tracks.length?<ListStatus icon="music" message="暂无歌曲" action={empty?'搜索歌曲':undefined} onPress={empty}/>:null}
     />
   </View>
 }

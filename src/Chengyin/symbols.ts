@@ -1,6 +1,7 @@
-import { type LucideIcon, Disc3, AudioLines, History, HardDrive, Captions, TextCursorInput, CloudUpload, AlignCenter, House, LibraryBig, SlidersHorizontal, Search, Timer, Music2, Activity, X, ChevronLeft, ChevronRight, ChevronDown, RefreshCw, Heart, SkipBack, SkipForward, FolderPlus, Trash2, Check, Volume2, Plus, Ellipsis, Clock3, ListPlus, Link2, List, ListMusic, Play, Pause, Repeat, Repeat1, Shuffle, Waves, Palette, CloudOff, LayoutGrid, Info, RefreshCcw, Download, Share2, Save, Radio, Type, GripVertical, Languages, Server, Locate, CircleMinus, CirclePlay, Pencil, Copy, TriangleAlert, Folder } from 'lucide-react-native'
+import { type LucideIcon, Lock, Disc3, AudioLines, History, HardDrive, Captions, TextCursorInput, CloudUpload, AlignCenter, House, LibraryBig, SlidersHorizontal, Search, Timer, Music2, Activity, X, ChevronLeft, ChevronRight, ChevronDown, RefreshCw, Heart, SkipBack, SkipForward, FolderPlus, Trash2, Check, Volume2, Plus, Ellipsis, Clock3, ListPlus, Link2, List, ListMusic, Play, Pause, Repeat, Repeat1, Shuffle, Waves, Palette, CloudOff, LayoutGrid, Info, RefreshCcw, Download, Share2, Save, Radio, Type, GripVertical, Languages, Server, Locate, CircleMinus, CircleStop, CirclePlay, Pencil, Copy, TriangleAlert, Folder } from 'lucide-react-native'
 
 export const symbols: Record<string, LucideIcon> = {
+  'lock': Lock,
   'platform': Disc3,
   'quality': AudioLines,
   'history': History,
@@ -37,6 +38,7 @@ export const symbols: Record<string, LucideIcon> = {
   'layout-list': List,
   'play': Play,
   'circle-play': CirclePlay,
+  'circle-stop': CircleStop,
   'pause': Pause,
   'repeat': Repeat,
   'repeat-one': Repeat1,

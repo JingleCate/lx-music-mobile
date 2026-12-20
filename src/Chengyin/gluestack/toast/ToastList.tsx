@@ -10,7 +10,7 @@ export function ToastList() {
     for (const item of items) if (!visibleToasts[item.id]) removeToast(item.id)
   }, [items, visibleToasts, removeToast])
   const latest = items.filter(item => visibleToasts[item.id]).slice(-1)[0]
-  return latest ? <View pointerEvents="none" style={{position:'absolute', bottom:'20%', alignSelf:'center', maxWidth:'86%', elevation:12}}>
+  return latest ? <View pointerEvents="none" style={{position:'absolute', bottom:'20%', left:'7%', right:'7%', alignItems:'center', elevation:12}}>
     {latest.component}
   </View> : null
 }

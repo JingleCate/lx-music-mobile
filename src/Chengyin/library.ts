@@ -18,6 +18,7 @@ export interface Model {
   order: string[]
   pinned: string[]
   saved?: Array<import('./Collection').Bookmark>
+  hotSearch?: boolean
   grid: boolean
   motion: boolean
   tint: boolean

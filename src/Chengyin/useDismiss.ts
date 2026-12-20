@@ -10,7 +10,7 @@ export function useDismiss(componentId:string,height:number,motion:boolean,dismi
   useEffect(()=>{
     if(!motion || !dismiss){entered.current=true;offset.setValue(0);return}
     if(!ready || entered.current || closing.current)return
-    const enter=Animated.timing(offset,{toValue:0,...transitions.playerOpen,useNativeDriver:true,isInteraction:false})
+    const enter=Animated.timing(offset,{toValue:0,...transitions.playerOpen,useNativeDriver:true,isInteraction:true})
     enter.start(({finished})=>{if(finished)entered.current=true})
     return ()=>enter.stop()
   },[offset,dismiss,motion,ready])
@@ -20,7 +20,7 @@ export function useDismiss(componentId:string,height:number,motion:boolean,dismi
       if(!motion)return offset.setValue(0)
       Animated.timing(offset,{toValue:0,...transitions.enter,useNativeDriver:true,isInteraction:false}).start()
     }
-    const close=(distance=0)=>{
+    const close=(distance=0,velocity=0)=>{
       if(closing.current)return
       closing.current=true
       if(!dismiss) {
@@ -28,7 +28,13 @@ export function useDismiss(componentId:string,height:number,motion:boolean,dismi
         return
       }
       if(!motion)return dismiss()
-      Animated.timing(offset,{toValue:1,...transitions.playerClose,duration:Math.max(transitions.press.duration,Math.round(transitions.playerClose.duration*(1-distance))),useNativeDriver:true,isInteraction:false})
+      const remaining=1-distance
+      const duration=Math.max(transitions.press.duration,Math.round(remaining*Math.min(
+        transitions.playerClose.duration,height/Math.max(0.1,velocity)
+      )))
+      // A released drag already has momentum. Avoid easing in from zero a second time.
+      Animated.timing(offset,{toValue:1,...(distance>0?transitions.sheet:transitions.playerClose),
+        duration,useNativeDriver:true,isInteraction:true})
         .start(({finished})=>{if(finished)dismiss();else closing.current=false})
     }
     let start=0, delta=0, dragging=false, synced=false
@@ -52,7 +58,7 @@ export function useDismiss(componentId:string,height:number,motion:boolean,dismi
       },
       onPanResponderRelease:(_,g)=>{
         dragging=false
-        if(g.dy>Math.min(130,height*0.18)||(g.dy>34 && g.vy>0.9))close(clamp(start+delta))
+        if(g.dy>Math.min(130,height*0.18)||(g.dy>34 && g.vy>0.9))close(clamp(start+delta),g.vy)
         else reset()
       },
       onPanResponderTerminate:()=>{dragging=false;reset()},

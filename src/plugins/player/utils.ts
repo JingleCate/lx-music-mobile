@@ -135,6 +135,8 @@ export const setCurrentTime = async(time: number) => TrackPlayer.seekTo(time)
 export const setVolume = async(num: number) => TrackPlayer.setVolume(num)
 export const setPlaybackRate = async(num: number) => TrackPlayer.setRate(num)
 export interface NowPlayingTitles {
+  lyricInfo?: string
+  musicId?: string
   title?: string
   artist?: string
   album?: string

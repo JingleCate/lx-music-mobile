@@ -103,7 +103,7 @@ const mocks = {
   'react-native':{...native,StyleSheet:{hairlineWidth:1}},
   '@/store/theme/hook':{useTheme:()=>({})},
   './Controls':{row:{},Label:hidden,Art:()=>{artworks++;return null}},
-  './Glyph':{default:hidden}, './SongMenu':{default:hidden}, './design':{space:{sm:8}},
+  './Glyph':{default:hidden}, './SongMenu':{default:hidden}, './design':{space:{sm:8},textSize:{song:16}},
 }
 const rows = {}
 const code = ts.transpileModule(fs.readFileSync('src/Chengyin/SongRow.tsx','utf8'), {
@@ -222,6 +222,67 @@ assert.equal(rowsWithSeparators(null).length,0)
 assert.equal(React.Children.toArray(rowsWithSeparators(oneRow)[0].props.children).length,1)
 console.log('Settings separators: empty, single, conditional and grouped rows passed')
 
+// Exercise the actual Player tree. Progress updates should stay inside Timeline.
+{
+  let tick,deck=0,position=-1,mode='listLoop',control,notice
+  const player={}
+  const Value=class {interpolate(){return 0} setValue(){}}
+  const Animated={Value,View:native.View,ScrollView:native.View,event:()=>hidden,
+    subtract:hidden,multiply:hidden,timing:()=>({start(){},stop(){}})}
+  const imports={
+    ...mocks,
+    'react-native':{...native,Pressable:hidden,Animated,requireNativeComponent:()=>hidden,
+      Easing:{inOut:hidden},AppState:{currentState:'active',addEventListener:()=>({remove(){}})},
+      useWindowDimensions:()=>({width:320,height:640})},
+    './Controls':{row:{},Art:hidden,Label:hidden,Sleep:hidden,Action:p=>{if(p.title.startsWith("播放模式"))control=p;return null}},
+    './Surface':{Flow:hidden,NavigationFade:hidden,Reflection:hidden,GraphiteDeck:hidden},
+    './Tonearm':{default:()=>{deck++;return null}},
+    './SeekBar':{default:p=>{position=p.position;return null}},
+    './design':{control:{hit:44,cover:42,inset:16,ring:50}},
+    './BottomBar':{miniHeight:64},'./logic':{lyricIndex:()=>-1},
+    './useDismiss':{useDismiss:()=>({offset:new Value()})},
+    './coverTone':{useCoverTone:hidden},'./usePlaying':{usePlaying:()=>false},
+    './library':{useLibraryValue:()=>false},'./notice':{useNotice:()=>text=>{notice=text}},
+    '@/store/common/hook':{useStatusbarHeight:()=>24},
+    '@/store/setting/state':{default:{get setting(){return {'player.togglePlayMethod':mode}}}},
+    '@/core/common':{updateSetting:patch=>{mode=patch['player.togglePlayMethod']}},
+    '@/store/setting/hook':{useSettingValue:()=>mode},'./playMode':load('src/Chengyin/playMode'),
+    '@/core/list':{getListMusics:async()=>[]},
+    '@/store/player/hook':{useStatusText:()=>'',usePlayerMusicInfo:()=>({id:'track'}),
+      useProgress:()=>{const [now,set]=React.useState(0);tick=set;return {nowPlayTime:now,maxPlayTime:180}}},
+    'react-native-pager-view':{default:native.View},
+  }
+  const script=ts.transpileModule(fs.readFileSync('src/Chengyin/Player.tsx','utf8'),{
+    fileName:'Player.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
+  }).outputText
+  const events=global.app_event
+  global.app_event={on(){},off(){}}
+  try{
+    new Function('exports','require',script)(player,id=>imports[id]??{default:hidden})
+    render(e(player.default,{componentId:''}))
+    assert.equal(deck,1)
+    for(let i=1;i<=120;i++)tick(i)
+    assert.equal(position,120)
+    assert.equal(deck,1)
+    console.log('120 progress updates: zero additional tonearm renders')
+    for(const [value,icon,label] of [['random','shuffle','随机播放'],['singleLoop','repeat-one','单曲循环'],['listLoop','repeat','列表循环']]){
+      control.press()
+      render(e(player.default,{componentId:''}))
+      assert.equal(mode,value)
+      assert.equal(notice,label)
+      assert.equal(control.icon,icon)
+      assert.ok(!control.active)
+      assert.equal(control.title,'播放模式，'+label)
+    }
+    const press=control.press
+    for(const expected of ['随机播放','单曲循环','列表循环']){
+      press()
+      assert.equal(notice,expected)
+    }
+    console.log('Playback modes: icons, complete notices and rapid taps passed')
+  }finally{render(null);global.app_event=events}
+}
+
 // Count actual renders of the lazy library across navigation and platform changes.
 async function verifyRetainedLibrary() {
   const shell={}
@@ -260,8 +321,9 @@ async function verifyRetainedLibrary() {
     './Controls':{Art:hidden},'@/store/common/hook':{useStatusbarHeight:()=>22},
     './library':{useLibraryValue:()=>motion},'./motionSpec':{transitions:{axis:{}}}
   })[id])
-  let transfer,opens=0,late
+  let transfer,opens=0,late,routeRenders=0
   function Route({detail,active=true}){
+    routeRenders++
     transfer=cover.useCoverTransition(detail,active)
     return transfer.overlay??null
   }
@@ -272,22 +334,28 @@ async function verifyRetainedLibrary() {
   late(20,120,128,128)
   assert.equal(opens,0)
   route(false)
-  const open=()=>transfer.capture({measureInWindow:cb=>cb(20,120,128,128)},'cover',()=>opens++)
+  let measures=0
+  const thumbnail={measureInWindow:cb=>{measures++;cb(20,120,128,128)}}
+  transfer.capture(thumbnail,'cover')
+  assert.equal(opens,0)
+  const open=()=>transfer.capture(thumbnail,'cover',()=>opens++)
   open()
   assert.equal(opens,1)
+  assert.equal(measures,1)
   route(true)
-  assert.ok(transfer.overlay)
+  assert.equal(pending.size,1)
   route(false)
+  const previousRenders=routeRenders
   assert.equal(pending.size,1)
   for(const finish of [...pending])finish()
   pending.clear()
-  assert.equal(transfer.overlay,undefined)
+  assert.equal(routeRenders,previousRenders)
   motion=false
   open()
   route(true)
   assert.equal(opens,2)
   assert.equal(pending.size,0)
-  assert.equal(transfer.overlay,undefined)
+  assert.equal(transfer.overlay.props.frame,undefined)
   render(null)
   motion=true
   console.log('Cover measurement cancellation, reversal and reduced motion passed')
@@ -331,7 +399,7 @@ async function verifyRetainedLibrary() {
   render(null)
   console.log('Visited tabs and parent scroll instances survive nested navigation')
   console.log('Tab fade, interruption, cleanup and reduced motion passed')
-  let go, renders=0, platform='wy'
+  let go, expand, dismiss, renders=0, shellReads=0, platform='wy'
   const values={recent:[]}
   const children=({children})=>children
   const stubs={
@@ -341,9 +409,10 @@ async function verifyRetainedLibrary() {
     './SongMenu':{SongMenuHost:children},'./design':{canvas:()=>'',space:{page:20}},
     './Controls':{ListStatus:hidden},'./notice':{useNotice:()=>hidden},
     './library':{useHistory:hidden,useLibraryValue:k=>k==='platform'?platform:values[k]},
-    '@/store/list/hook':{useMyList:()=>[]},'@/store/theme/hook':{useTheme:()=>({})},
+    '@/store/list/hook':{useMyList:()=>{shellReads++;return []}},'@/store/theme/hook':{useTheme:()=>({})},
     '@/store/common/hook':{useStatusbarHeight:()=>0},'@/store/setting/state':{default:{setting:{}}},
-    './BottomBar':{default:p=>{go=p.go;return null}},
+    './BottomBar':{default:p=>{go=p.go;expand=p.openPlayer;return null}},
+    './Player':{default:p=>{dismiss=p.dismiss;return null}},
     './Discover':{default:()=>{renders++;return null}},
   }
   const code=ts.transpileModule(fs.readFileSync('src/Chengyin/Shell.tsx','utf8'),{
@@ -353,6 +422,11 @@ async function verifyRetainedLibrary() {
   const flush=()=>new Promise(resolve=>setImmediate(resolve))
   render(e(shell.default))
   assert.equal(renders,0)
+  const before=shellReads
+  expand();await flush();await flush()
+  dismiss();await flush()
+  assert.equal(shellReads,before)
+  console.log('Mini player open and close leave the tab shell untouched')
   go(2);await flush();await flush()
   assert.equal(renders,1)
   go(0);await flush();go(2);await flush()
@@ -395,7 +469,7 @@ async function verifyLibraryDetail(){
     './CoverTransition':{useCoverTransition:()=>({})},'./Entrance':{RetainedPage:children,Page:children},'./Motion':{Pulse:children},'./Surface':{Wash:hidden},
     './gluestack':{Button:p=>{opens++;pop=p.onPress;return null}},
     './Controls':{...mocks['./Controls'],ArtworkRevision:React.createContext(0),Action:hidden,ListStatus:hidden},
-    './design':{panel:()=>({}),space:{page:20},textSize:{title:28},dockOverlap:8},
+    './design':{panel:()=>({}),space:{page:20},textSize:{title:28,hero:26},dockOverlap:8},
     './catalog':load('src/Chengyin/catalog'),'./logic':load('src/Chengyin/logic'),
     './library':{useLibraryValue:k=>k==='platform'?'wy':undefined,platforms:[]},
     './notice':{useNotice:()=>hidden},'./usePlaying':{usePlaying:()=>false},

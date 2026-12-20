@@ -128,7 +128,56 @@ async function testNativeQueue(requests) {
   assert.equal(plays, 2)
   assert.deepEqual(queue.map(t => t.musicId), ['next', 'next'])
 }
+async function testSessionLyrics(){
+  const {EventEmitter}=require('node:events')
+  const app=global.app_event=new EventEmitter()
+  const settings=global.state_event=new EventEmitter()
+  const key='player.lockScreenLyrics'
+  const setting={[key]:false}
+  const musicInfo={id:'a',lrc:'[00:01.00]A'}
+  const sent=[]
+  const noop=()=>{}
+  const deps={
+    '@/Chengyin/lockLyrics':moduleUnderTest('../../Chengyin/lockLyrics'),
+    '@/store/setting/state':{default:{setting}},
+    '@/store/player/state':{default:{musicInfo}},
+    '@/plugins/player/utils':{updateNowPlayingTitles:async data=>{sent.push(data)}},
+    '@/core/lyric':{init:noop,toggleTranslation:noop,toggleRoma:noop,setPlaybackRate:noop,play:noop,pause:noop,stop:noop,setLyric:noop},
+    '@/core/desktopLyric':{onDesktopLyricPositionChange:noop,onLyricLinePlay:noop},
+  }
+  const init={}
+  const code=ts.transpileModule(fs.readFileSync('src/core/init/player/lyric.ts','utf8'),{
+    compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+  }).outputText
+  new Function('exports','require',code)(init,id=>deps[id])
+  await init.default(setting)
+  app.emit('lyricUpdated')
+  assert.equal(sent.length,0)
+  setting[key]=true
+  settings.emit('configUpdated',[key])
+  assert.equal(JSON.parse(sent.at(-1).lyricInfo).songId,'a')
+  app.emit('pause')
+  app.emit('play')
+  assert.equal(sent.length,1)
+  musicInfo.id='b'
+  musicInfo.lrc=null
+  app.emit('musicToggled')
+  assert.equal(sent.at(-1).lyricInfo,'')
+  musicInfo.lrc='[00:02.00]B'
+  app.emit('lyricUpdated')
+  assert.equal(JSON.parse(sent.at(-1).lyricInfo).songId,'b')
+  app.emit('stop')
+  app.emit('lyricUpdated')
+  assert.equal(sent.at(-1).lyricInfo,'')
+  app.emit('play')
+  assert.ok(sent.at(-1).lyricInfo)
+  setting[key]=false
+  settings.emit('configUpdated',[key])
+  assert.equal(sent.at(-1).lyricInfo,'')
+  console.log('Session lyric opt-in, switching, pause, late results and clearing passed')
+}
 async function main() {
+  await testSessionLyrics()
   const { requests } = moduleUnderTest('requests')
   const { diagnose } = moduleUnderTest('diagnosis')
   const sample = { delta: 2, volume: 1, playing: true }

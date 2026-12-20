@@ -1,3 +1,4 @@
+import { modeOptions, playModes } from './playMode'
 import { secondary, settingCard, control, space, dockOverlap } from './design'
 import { Page, RetainedPage } from './Entrance'
 import { Pulse } from './Motion'
@@ -48,6 +49,7 @@ export default function Preferences({active}:{active:boolean}) {
   const font=useSettingValue('playDetail.vertical.style.lrcFontSize')
   const align=useSettingValue('playDetail.style.align')
   const translation=useSettingValue('player.isShowLyricTranslation')
+  const lockLyrics=useSettingValue('player.lockScreenLyrics')
   const timeline=useSettingValue('playDetail.isShowLyricProgressSetting')
   type Choice = {selected?:boolean,text:string,style?:string,onPress?:()=>void}
   const [prompt, ask] = useState<{title:string,message:string,actions:Choice[]}>()
@@ -57,7 +59,6 @@ export default function Preferences({active}:{active:boolean}) {
     alert(title,'',values.map(([value,text])=>({text,selected:Reflect.get(current,key)===value,onPress:()=>updateSetting({[key]:value})})))
   }
   const qualityOptions:[LX.Quality,string][]=[['128k','标准'],['320k','高品质'],['flac','无损'],['flac24bit','高解析无损']]
-  const modes:[LX.AppSetting['player.togglePlayMethod'],string][]=[['listLoop','列表循环'],['singleLoop','单曲循环'],['random','随机播放']]
 
   const picker = useRef<ChoosePathType>(null)
   const mode = useRef<'source' | 'import'>('source')
@@ -105,6 +106,7 @@ export default function Preferences({active}:{active:boolean}) {
   const sources = useUserApiList()
   const platform = useLibraryValue('platform')
   const [picking,pickPlatform] = useState(false)
+  const hotSearch=useLibraryValue('hotSearch') ?? true
   const logSearch = useSettingValue('search.isShowHistorySearch')
   const selected = useSettingValue('common.apiSource')
   const status = useStatus()
@@ -210,7 +212,7 @@ export default function Preferences({active}:{active:boolean}) {
       {option(settingIcons.音乐平台,'音乐平台',platforms.find(([id])=>id===platform)?.[1]??'',()=>pickPlatform(true))}
       {option(settingIcons.自定义音源,'自定义音源',sources.find(item=>item.id===selected)?.name||'未启用',()=>open('音源'))}
       {option(settingIcons.默认音质,'默认音质',qualityOptions.find(v=>v[0]===quality)?.[1]??quality,()=>choices('player.playQuality','默认音质',qualityOptions))}
-      {option(settingIcons.播放模式,'播放模式',modes.find(v=>v[0]===playMode)?.[1]??'顺序播放',()=>choices('player.togglePlayMethod','播放模式',modes))}
+      {option(settingIcons.播放模式,'播放模式',playModes[playMode].label,()=>choices('player.togglePlayMethod','播放模式',modeOptions))}
     </SettingRows></View>
     <Label muted size={13} bold>歌词与交互</Label>
     <View style={card}><SettingRows>
@@ -218,6 +220,10 @@ export default function Preferences({active}:{active:boolean}) {
       {option(settingIcons.对齐方式,'对齐方式',align==='center'?'居中':align==='left'?'左对齐':'右对齐',()=>choices('playDetail.style.align','对齐方式',[['left','左对齐'],['center','居中'],['right','右对齐']]))}
       <View style={line}><SettingTitle title="显示翻译" icon="language-outline"/><Toggle label="显示翻译" value={translation} onChange={v=>updateSetting({'player.isShowLyricTranslation':v})}/></View>
       <View style={line}><SettingTitle title="歌词时间轴" icon="captions"/><Toggle label="歌词时间轴" value={timeline} onChange={v=>updateSetting({'playDetail.isShowLyricProgressSetting':v})}/></View>
+      <View style={{paddingVertical:8}}>
+        <View style={line}><SettingTitle title="锁屏歌词" icon="lock"/><Toggle label="锁屏歌词" value={lockLyrics} onChange={value=>updateSetting({'player.lockScreenLyrics':value})}/></View>
+        <View style={{paddingLeft:44,paddingBottom:4}}><Label muted size={13} lines={0}>将带时间轴的歌词共享给系统和可读取媒体信息的应用。显示效果取决于系统支持。</Label></View>
+      </View>
     </SettingRows></View>
     <Dialog icon={settingIcons.自定义音源} title="自定义音源" scroll={false} visible={panel === '音源'} dismiss={() => open('')}>
         <ScrollView style={{flexShrink:1}} keyboardShouldPersistTaps="handled">
@@ -270,6 +276,9 @@ export default function Preferences({active}:{active:boolean}) {
       <View style={line}><SettingTitle title="记录搜索历史" icon="history"/>
         <Toggle label="记录搜索历史" value={logSearch}
           onChange={value => updateSetting({ 'search.isShowHistorySearch': value })} />
+      </View>
+      <View style={line}><SettingTitle title="显示热门搜索" icon="search"/>
+        <Toggle label="显示热门搜索" value={hotSearch} onChange={value=>change(()=>({hotSearch:value}))}/>
       </View>
       {fold('同步与备份')}
       {option(settingIcons.清理播放缓存,'清理播放缓存',cacheSize,()=>alert('清理播放缓存？','播放缓存上限为 512 MB，空间不足时自动清理最久未使用的内容。手动清理会保留歌单和本地歌曲。',[{text:'取消'},{text:'清理',onPress:()=>{void clearCache().then(()=>getCacheSize()).then(bytes=>setCacheSize((bytes/1048576).toFixed(1)+' MB')).catch(()=>toast('清理失败'))}}]))}

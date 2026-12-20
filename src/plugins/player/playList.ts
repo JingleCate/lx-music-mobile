@@ -235,7 +235,9 @@ const updateMetaInfo = async(mInfo: LX.Player.MusicInfo) => {
     title = playerState.lastLyric
     artist = `${mInfo.name}${mInfo.singer ? ` - ${mInfo.singer}` : ''}`
   }
+  if (mInfo.id !== playerState.musicInfo.id) return
   await TrackPlayer.updateNowPlayingMetadata({
+    ...{ musicId: mInfo.id },
     title,
     artist,
     album: mInfo.album ?? undefined,

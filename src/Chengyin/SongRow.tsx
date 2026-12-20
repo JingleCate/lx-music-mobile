@@ -6,7 +6,7 @@ import Glyph from './Glyph'
 import SongMenu from './SongMenu'
 import type { Entry } from './library'
 import { useLibraryValue } from './library'
-import { space } from './design'
+import { space, textSize } from './design'
 
 export function matchText(value:string,term:string|undefined,ink:string) {
   const query=term?.trim()
@@ -30,10 +30,10 @@ function PlayingWave() {
   },[motion,phase])
   const bars=[0.35,0.85,0.5,1,0.4,0.7]
   return <View pointerEvents="none" accessibilityLabel="播放中" style={{
-    position:'absolute',left:0,right:0,top:0,bottom:0,backgroundColor:'#08091080',
+    position:'absolute',right:1,bottom:1,width:21,height:21,backgroundColor:'#080910bf',
     borderRadius:8,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:2,
   }}>
-    {[0,1,2,3].map(i=><Animated.View key={i} style={{width:2.5,height:18,borderRadius:2,backgroundColor:'#fff',
+    {[0,1,2,3].map(i=><Animated.View key={i} style={{width:2,height:13,borderRadius:2,backgroundColor:'#fff',
       transform:[{scaleY:phase.interpolate({
         inputRange:[0,1/6,2/6,3/6,4/6,5/6,1],
         outputRange:Array.from({length:7},(_,j)=>bars[(i+j)%6]),
@@ -72,7 +72,7 @@ const SongContent = memo(function SongContent({ item, active, playing, queue, co
         {queue && playing && <PlayingWave/>}
       </View>
       <View style={{flex:1,gap:queue?2:4}}>
-        <Label medium active={active} bold={active}>{matchText(item.name,query,theme['c-primary-font-active'])}</Label>
+        <Label size={compact?15:textSize.song} medium active={active} bold={active}>{matchText(item.name,query,theme['c-primary-font-active'])}</Label>
         <Label muted size={13}>{matchText([item.singer, queue ? null : song?.meta.albumName].filter(Boolean).join(' · '),query,theme['c-primary-font-active'])}</Label>
       </View>
       {!queue && <View style={{minWidth:36,alignItems:"flex-end"}}>{active && playing ? <Glyph name="volume-2" size={17} color={theme['c-primary']} /> : <Label numeric muted size={12}>{song?.interval}</Label>}</View>}

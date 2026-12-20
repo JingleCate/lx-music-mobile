@@ -9,6 +9,7 @@ import { useLayout } from '@/utils/hooks'
 // export type { OnLoadEvent } from 'react-native-fast-image'
 
 export interface ImageProps extends ViewProps {
+  fadeDuration?: number
   style: ComponentProps<typeof FastImage>['style']
   url?: string | number | null
   cache?: boolean
@@ -35,7 +36,7 @@ const EmptyPic = memo(({ style, nativeID }: { style: ImageProps['style'], native
   )
 })
 
-const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, onArtworkReady, nativeID }: ImageProps) => {
+const Image = memo(({ url, cache, fadeDuration, resizeMode = 'cover', style, onError, onArtworkReady, nativeID }: ImageProps) => {
   const [isError, setError] = useState(false)
   const handleError = useCallback(() => {
     setError(true)
@@ -59,6 +60,7 @@ const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, onArtwor
           <FastImage
             style={style}
             source={source}
+            fadeDuration={fadeDuration}
             resizeMethod="resize"
             onLoad={onArtworkReady}
             onError={handleError}
@@ -68,7 +70,7 @@ const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, onArtwor
         )
   )
 }, (prevProps, nextProps) => {
-  return prevProps.cache === nextProps.cache && prevProps.resizeMode === nextProps.resizeMode &&
+  return prevProps.fadeDuration === nextProps.fadeDuration && prevProps.cache === nextProps.cache && prevProps.resizeMode === nextProps.resizeMode &&
     prevProps.onError === nextProps.onError && prevProps.onArtworkReady === nextProps.onArtworkReady && prevProps.url == nextProps.url &&
     prevProps.style == nextProps.style &&
     prevProps.nativeID == nextProps.nativeID

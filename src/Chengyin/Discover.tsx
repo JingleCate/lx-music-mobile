@@ -42,6 +42,7 @@ function CatalogPage({selected,back,capture,open=()=>{}}:{capture?:Capture,
   selected?:Tile & {source?:LX.OnlineSource},back?:()=>void,open?:(item:Tile)=>void
 }){
   const t = useTheme()
+  const {fontScale}=useWindowDimensions()
   const anchors=useRef(new Map<string,View>()).current
   const saved = useLibraryValue('saved') ?? []
   const [total, count] = useState(0)
@@ -153,8 +154,8 @@ function CatalogPage({selected,back,capture,open=()=>{}}:{capture?:Capture,
         {[0,1,2,3,4,5].map(i=><View key={i} style={{width:'31%',aspectRatio:1,borderRadius:14,backgroundColor:t['c-border-background']}}/>)}
       </View>}
       <View style={[row,{ flexWrap:'wrap', justifyContent:'space-between', marginTop:12,marginBottom:24,rowGap:16,alignItems:"flex-start" }]}>
-        {tiles.slice(0,expanded?tiles.length:6).map(item => <Button key={item.id} style={({pressed}) => ({ width:'31%', gap:8, opacity:pressed?0.72:1 })} onPress={() => capture?capture(anchors.get((expanded?'all:':'home:')+item.id)??null,item.img,()=>open(item)):open(item)}>
-          {({pressed})=><><Pulse pressed={pressed} depth={0.98}><Art anchor={v=>{if(v)anchors.set((expanded?'all:':'home:')+item.id,v);else anchors.delete((expanded?'all:':'home:')+item.id)}} url={item.img} fluid /></Pulse><Label size={13} lines={2}>{item.name}</Label></>}
+        {tiles.slice(0,expanded?tiles.length:6).map(item => <Button key={item.id} onPressIn={()=>capture?.(anchors.get((expanded?'all:':'home:')+item.id)??null,item.img)} style={({pressed}) => ({ width:'31%', gap:8, opacity:pressed?0.72:1 })} onPress={() => capture?capture(anchors.get((expanded?'all:':'home:')+item.id)??null,item.img,()=>open(item)):open(item)}>
+          {({pressed})=><><Pulse pressed={pressed} depth={0.98}><Art anchor={v=>{if(v)anchors.set((expanded?'all:':'home:')+item.id,v);else anchors.delete((expanded?'all:':'home:')+item.id)}} url={item.img} fluid /></Pulse><View style={{minHeight:Math.ceil(13*1.5*fontScale)*2}}><Label size={13} lines={2}>{item.name}</Label></View></>}
         </Button>)}
       </View>
       {!expanded && <Label size={19} bold>排行榜</Label>}
@@ -178,7 +179,9 @@ function CatalogPage({selected,back,capture,open=()=>{}}:{capture?:Capture,
 
 const ChartPreview=memo(function ChartPreview({info,index,visible,open,refresh}:{refresh:number,info:Tile,index:number,visible:boolean,open:(info:Tile,view?:View|null,url?:string)=>void}) {
   const {width,fontScale}=useWindowDimensions()
+  const featured=index<3
   const narrow=width<360 || fontScale>1.15
+  const side=Math.round(Math.max(72,Math.min(108,(width-64)*0.32/Math.max(1,fontScale))))
   const seen=useRef<number>()
   const focused=useContext(LibraryFocus)
   const [tracks, show]=useState<LX.Music.MusicInfoOnline[]>([])
@@ -199,14 +202,14 @@ const ChartPreview=memo(function ChartPreview({info,index,visible,open,refresh}:
   const [ready,loaded]=useState<string|null>()
   const enabled=useLibraryValue('tint')
   const tone=useCoverTone(enabled?url:null,ready===url && focused && visible,art)
-  return <View style={[panel(t.isDark),{marginTop:12,overflow:'hidden'}]}>
-    <Wash color={tone || t['c-content-background']} dark={t.isDark}/>
+  return <View style={[panel(t.isDark),{marginTop:featured?12:8,overflow:'hidden'}]}>
+    <View pointerEvents="none" style={{position:"absolute",top:0,left:0,right:0,bottom:0,opacity:featured?1:0.56}}><Wash color={tone || t['c-content-background']} dark={t.isDark}/></View>
     <Button onPress={()=>open(info,art.current,url??undefined)} style={({pressed})=>[row,{gap:narrow?8:12,padding:12,opacity:pressed?0.75:1}]}>
-      <View ref={art} collapsable={false}><Art size={narrow?84:108} url={url} onReady={()=>loaded(url)}/></View>
+      <View ref={art} collapsable={false}><Art size={featured?side:Math.round(side*0.68)} url={url} onReady={()=>loaded(url)}/></View>
       <View style={{flex:1,gap:4}}>
-        <View style={{paddingRight:32}}><Label bold size={17} lines={2}>{info.name}</Label></View>
+        <View style={{paddingRight:32}}><Label bold size={featured?17:16} lines={2}>{info.name}</Label></View>
         {!tracks.length && !!info.time && <Label muted size={12}>{info.time}</Label>}
-        {tracks.map((song,i)=><View key={i} style={[row,{gap:4}]}>
+        {tracks.slice(0,featured?3:1).map((song,i)=><View key={i} style={[row,{gap:4}]}>
           <View style={{width:20}}><Label numeric size={12} muted>{String(i+1).padStart(2,'0')}</Label></View>
           <View style={{flex:1}}><Label size={13}>{song.name}</Label></View>
           {!!song.singer && <View style={{maxWidth:narrow?'32%':'36%',flexShrink:1}}><Label muted size={12}>{song.singer}</Label></View>}

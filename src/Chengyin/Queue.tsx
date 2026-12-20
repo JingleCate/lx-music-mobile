@@ -1,7 +1,9 @@
+import { cyclePlayMode, playModes } from './playMode'
+import settingState from '@/store/setting/state'
 import { transitions } from './motionSpec'
 import { useLibraryValue } from './library'
 import Glyph from './Glyph'
-import { queueLayout, queueRowHeight, reorder } from './logic'
+import { queueLayout, queueRowHeight, queueShift, reorder } from './logic'
 import { Dialog, DialogButton } from './ui'
 import { stop } from '@/core/player/player'
 import { setPlayListId, setPlayMusicInfo, updatePlayIndex } from '@/core/player/playInfo'
@@ -11,7 +13,7 @@ import { LIST_IDS } from '@/config/constant'
 import playerActions from '@/store/player/action'
 import { useNotice } from './notice'
 import { Action, Label, row as inline } from './Controls'
-import { useRef } from 'react'
+import type { CellRendererProps } from '@react-native/virtualized-lists'
 import { clearTempPlayeList } from '@/core/player/tempPlayList'
 import { updateSetting } from '@/core/common'
 import { useSettingValue } from '@/store/setting/hook'
@@ -20,12 +22,20 @@ import SongRow from './SongRow'
 import { usePlayInfo, usePlayerMusicInfo } from '@/store/player/hook'
 import { getList } from '@/core/player/playInfo'
 import { playSelection } from './playback'
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, StyleSheet, useWindowDimensions, FlatList, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
 import player from '@/store/player/state'
 import { moveTempToFront, removeTempPlayList } from '@/core/player/tempPlayList'
+
+// Stack the actual FlatList cells. Raising only the nested card lets the
+// following cell paint over it when dragging down.
+const DraggedRow=createContext(-1)
+function QueueCell({index,style,onLayout,onFocusCapture,children}:CellRendererProps<unknown>){
+  const raised=useContext(DraggedRow)===index
+  return <View onLayout={onLayout} {...{onFocusCapture}} style={[style,{zIndex:raised?2:0}]}>{children}</View>
+}
 
 export default function Queue({close}:{close:()=>void}) {
   const theme = useTheme()
@@ -89,7 +99,8 @@ export default function Queue({close}:{close:()=>void}) {
   const ref = useRef<FlatList<typeof rows[number]>>(null)
   const [manual, browse] = useState(false)
   const playing = usePlaying()
-  const mode = useSettingValue('player.togglePlayMethod')
+  const mode = playModes[useSettingValue('player.togglePlayMethod')]
+  const cycle = () => cyclePlayMode(settingState,updateSetting,toast)
   const index = rows.findIndex(r=>r.kind==='song' && ('progress' in r.item?r.item.metadata.musicInfo.id:r.item.id)===current.id)
   const {width,fontScale}=useWindowDimensions()
   const compact=width/fontScale<420
@@ -123,34 +134,24 @@ export default function Queue({close}:{close:()=>void}) {
     })
     return ()=>{cancelAnimationFrame(frame);pulse.stop();flash.setValue(0)}
   },[index,height,manual,items.length,rowHeight,motion,flash])
-  const drag = useRef<{start:number,from:number,to:number,source:typeof rows,settling:boolean}>()
+  const drag = useRef<{start:number,from:number,source:typeof rows,settling:boolean}>()
   const [dragOffset]=useState(()=>new Animated.Value(0))
-  const [gap]=useState(()=>new Animated.Value(0))
-  const [lift]=useState(()=>new Animated.Value(0))
-  const [target, highlight]=useState(-1)
-  const animate=(value:Animated.Value,toValue:number)=>{
-    if(!motion){value.setValue(toValue);return}
-    Animated.timing(value,{...transitions.release,toValue,useNativeDriver:true,isInteraction:false}).start()
-  }
+  const [dragging,setDragging]=useState(-1)
   const cancel=()=>{
     drag.current=undefined
     dragOffset.setValue(0)
-    lift.setValue(0)
-    gap.setValue(0)
-    highlight(-1)
+    setDragging(-1)
   }
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if(drag.current && drag.current.source!==rows)cancel()
   },[rows])
-  useEffect(()=>()=>{drag.current=undefined;dragOffset.stopAnimation();gap.stopAnimation();lift.stopAnimation()},[dragOffset,gap,lift])
+  useEffect(()=>()=>{drag.current=undefined;dragOffset.stopAnimation()},[dragOffset])
   const began = (from:number,start:number)=>{
     if(editing.current || drag.current || (!playerListId && from>=items.length))return
-    drag.current={start,from,to:from,source:rows,settling:false}
+    drag.current={start,from,source:rows,settling:false}
     dragOffset.setValue(0)
-    gap.setValue(from)
-    animate(lift,1)
     browse(true)
-    highlight(from)
+    setDragging(from)
   }
   const move = (y:number,finish=false)=>{
     const d=drag.current
@@ -159,16 +160,12 @@ export default function Queue({close}:{close:()=>void}) {
     const later=d.from<items.length
     const first=later?0:items.length
     const last=later?items.length-1:rows.length-1
-    const to=Math.min(last,Math.max(first,d.from+Math.round((y-d.start)/rowHeight)))
-    if(to!==d.to){
-      d.to=to
-      animate(gap,to)
-      highlight(to)
-    }
+    const displacement=Math.min((last-d.from)*rowHeight,Math.max((first-d.from)*rowHeight,y-d.start))
     if(!finish){
-      dragOffset.setValue(Math.min((last-d.from)*rowHeight,Math.max((first-d.from)*rowHeight,y-d.start)))
+      dragOffset.setValue(displacement)
       return
     }
+    const to=d.from+Math.round(displacement/rowHeight)
     d.settling=true
     const commit=async()=>{
       if(drag.current!==d)return
@@ -183,19 +180,18 @@ export default function Queue({close}:{close:()=>void}) {
       }finally{if(drag.current===d)cancel()}
     }
     if(!motion){void commit();return}
-    animate(lift,0)
     Animated.timing(dragOffset,{...transitions.release,toValue:(to-d.from)*rowHeight,useNativeDriver:true,isInteraction:false})
       .start(({finished})=>{if(finished)void commit();else if(drag.current===d)cancel()})
   }
+  const raised=drag.current?.source===rows?dragging:-1
   const rowStyle=(i:number)=>{
-    const from=drag.current?.from
-    const base={...inline,height:rowHeight,borderRadius:12}
-    if(from===undefined)return base
-    if(i===from)return {...base,zIndex:2,elevation:4,backgroundColor:theme['c-content-background'],
-      transform:[{translateY:dragOffset},{scale:lift.interpolate({inputRange:[0,1],outputRange:[1,1.015]})}]}
-    const translateY=gap.interpolate({inputRange:i>from?[i-1,i]:[i,i+1],
-      outputRange:i>from?[0,-rowHeight]:[rowHeight,0],extrapolate:'clamp'})
-    return {...base,transform:[{translateY}]}
+    // Reserve the card's padding before lift so no text or control changes position.
+    const base={...inline,height:rowHeight-4,marginVertical:2,marginLeft:-10,marginRight:-6,
+      paddingLeft:10,paddingRight:6,borderRadius:14}
+    if(raised<0 || (i<items.length)!==(raised<items.length))return base
+    if(i===raised)return {...base,backgroundColor:theme['c-content-background'],elevation:5,
+      shadowColor:'#080910',transform:[{translateY:dragOffset}]}
+    return {...base,transform:[{translateY:dragOffset.interpolate(queueShift(i-raised,rowHeight))}]}
   }
   const handle=(i:number)=><View accessible accessibilityLabel="拖动排序" style={{height:48,width:44,justifyContent:'center',alignItems:'center'}}
     onStartShouldSetResponder={()=>true}
@@ -203,7 +199,7 @@ export default function Queue({close}:{close:()=>void}) {
     onResponderMove={e=>move(e.nativeEvent.pageY)}
     onResponderRelease={e=>move(e.nativeEvent.pageY,true)}
     onResponderTerminationRequest={()=>false} onResponderTerminate={cancel}>
-    <Glyph name="reorder-three-outline" size={24} color={theme[i===drag.current?.from?'c-primary':'c-font-label']}/>
+    <Glyph name="reorder-three-outline" size={24} color={theme[i===raised?'c-primary':'c-font-label']}/>
   </View>
   const button = (name: string, onPress: () => void) => (
     <TouchableOpacity accessibilityRole="button" style={{ paddingHorizontal: 4, minWidth:40,alignItems:"center", minHeight: 44, justifyContent: 'center' }} onPress={onPress}>
@@ -214,7 +210,7 @@ export default function Queue({close}:{close:()=>void}) {
     <>
     <View style={[inline,{paddingHorizontal:16}]}>
       <View style={{flex:1}}><Label bold size={width/fontScale<350?15:17} lines={2}>{width/fontScale<300?'队列':'播放队列'} · {rows.length}</Label></View>
-      <Action title="播放模式" icon={mode==='random'?'shuffle':'repeat'} active={mode==='singleLoop'} press={()=>updateSetting({'player.togglePlayMethod':mode==='random'?'singleLoop':mode==='singleLoop'?'listLoop':'random'})}/>
+      <Action title={'播放模式，'+mode.label} icon={mode.icon} press={cycle} />
       {manual && index>=0 && <Action title="定位当前歌曲" icon="locate-outline" press={()=>browse(false)}/>}
       {!!rows.length && <Action title="清空播放队列" icon="trash-2" press={()=>ask(true)}/>}
       <Action title="关闭队列" icon="x" press={close}/>
@@ -223,7 +219,8 @@ export default function Queue({close}:{close:()=>void}) {
       <Label muted lines={0}>将停止播放并清空当前队列，原歌单会保留。</Label>
       <View style={[inline,{gap:12}]}><DialogButton label="取消" press={()=>ask(false)}/><DialogButton label="清空" icon="trash-2" danger press={()=>{void clear()}}/></View>
     </Dialog>
-    <FlatList scrollEnabled={target<0} extraData={target} ref={ref} getItemLayout={(_,i)=>queueLayout(i,items.length,rowHeight)} onLayout={e=>measure(e.nativeEvent.layout.height)} onScroll={e=>{scrollY.current=e.nativeEvent.contentOffset.y}} scrollEventThrottle={32} onScrollBeginDrag={()=>browse(true)} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 12 }} data={rows} initialNumToRender={10} maxToRenderPerBatch={8} windowSize={7}
+    <DraggedRow.Provider value={raised}>
+    <FlatList CellRendererComponent={QueueCell} removeClippedSubviews={false} scrollEnabled={dragging<0} extraData={raised} ref={ref} getItemLayout={(_,i)=>queueLayout(i,items.length,rowHeight)} onLayout={e=>measure(e.nativeEvent.layout.height)} onScroll={e=>{scrollY.current=e.nativeEvent.contentOffset.y}} scrollEventThrottle={32} onScrollBeginDrag={()=>browse(true)} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft:18,paddingRight:14 }} data={rows} initialNumToRender={10} maxToRenderPerBatch={8} windowSize={7}
       keyExtractor={(row, index) => row.kind === 'song' ? 'song-' + row.item.id + '-' + (index - items.length) : 'later-' + row.item.musicInfo.id + '-' + index}
       ListHeaderComponent={<View>
         {!!items.length && <View style={[inline,{height:46,justifyContent:'space-between'}]}><Label muted>稍后播放 · {items.length}</Label>{button('清空稍后播放',clearTempPlayeList)}</View>}
@@ -233,10 +230,10 @@ export default function Queue({close}:{close:()=>void}) {
         if (row.kind === 'song') {
           const item = row.item
           const song = 'progress' in item ? item.metadata.musicInfo : item
-          return <View style={{zIndex:index===drag.current?.from?2:0}}>
+          return <View>
             {items.length > 0 && index === items.length && <View style={{height:44,justifyContent:"center"}}><Label muted>当前列表 · {songs.length}</Label></View>}
             <Animated.View style={rowStyle(index)}>
-              {current.id===song.id && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{opacity:flash,borderRadius:12,backgroundColor:theme['c-primary-alpha-800']}]}/>}
+              {current.id===song.id && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{opacity:flash,borderRadius:14,backgroundColor:theme['c-primary-alpha-800']}]}/>}
               <SongRow item={song} compact={compact} queue playing={playing} active={current.id === song.id}
               onPlay={() => { if (playerListId) void playSelection(playerListId, item.id) }} />
             {current.id!==song.id && <Action title="移出队列" icon="remove-circle-outline" size={18} press={()=>{void revise(item.id)}}/>}{handle(index)}</Animated.View>
@@ -258,6 +255,7 @@ export default function Queue({close}:{close:()=>void}) {
           </Animated.View>
         )
       }} />
+    </DraggedRow.Provider>
     </>
   )
 }

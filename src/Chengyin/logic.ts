@@ -79,7 +79,18 @@ export function progressAt(x: number, width: number, duration: number) {
 }
 
 export function queueRowHeight(fontScale:number) {
-  return Math.max(56, Math.ceil(42 * fontScale) + 12)
+  return Math.max(62, Math.ceil(45 * fontScale) + 16)
+}
+
+// A neighbour moves one slot as the dragged centre crosses its own slot.
+// Both rows use the same pixel displacement, including during snap-back.
+export function queueShift(delta:number, height:number) {
+  const start=(delta>0?delta-1:delta)*height
+  return {
+    inputRange:[start,start+height],
+    outputRange:delta>0?[0,-height]:[height,0],
+    extrapolate:'clamp' as const,
+  }
 }
 
 export function queueLayout(index: number, later: number, rowHeight=56) {

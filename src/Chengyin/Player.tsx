@@ -1,3 +1,5 @@
+import { cyclePlayMode, playModes } from './playMode'
+import settingState from '@/store/setting/state'
 import { LyricBackdrop } from './Words'
 import { useCoverTone } from './coverTone'
 import { control } from './design'
@@ -5,7 +7,7 @@ import { Pulse } from './Motion'
 import Entrance from './Entrance'
 import Tonearm from './Tonearm'
 import { type FlowClock, Flow, GraphiteDeck, Reflection, NavigationFade } from './Surface'
-import { MiniContent, miniHeight } from './BottomBar'
+import { miniHeight } from './BottomBar'
 import { lyricIndex } from './logic'
 import { usePlaying } from './usePlaying'
 import Debug from './Debug'
@@ -69,8 +71,6 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
     return () => fade.stop()
   }, [color, motion, glow])
   const playing = usePlaying()
-  const status = useStatusText()
-  const p = useProgress()
   const top = useStatusbarHeight()
   const { width, height } = useWindowDimensions()
   const landscape = width >= 600 && width > height
@@ -82,14 +82,13 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
   const [scrollY]=useState(()=>new Animated.Value(0))
   const scroll=useMemo(()=>Animated.event([{nativeEvent:{contentOffset:{y:scrollY}}}],{useNativeDriver:true}),[scrollY])
   const { offset, close, handlers } = useDismiss(componentId, Math.max(1,destination), motion, dismiss, !!frame && pagerHeight>0)
-  const interpolate=(from:number,to:number)=>offset.interpolate({inputRange:[0,1],outputRange:[from,to],extrapolate:'clamp'})
   const small = height - top < 690
   const inset = width < 360 ? 18 : 28
   const size = landscape ? Math.max(120, Math.min(width * 0.44, height - top - 84)) : Math.max(128, Math.min(width - inset * 2, height - top - (small ? 310 : 350), 420))
-  const [seek, preview] = useState<number | null>(null)
-  useEffect(() => { preview(null) }, [song.id])
-  const mode = useSettingValue('player.togglePlayMethod')
+  const mode = playModes[useSettingValue('player.togglePlayMethod')]
+  const cycle = () => cyclePlayMode(settingState,updateSetting,toast)
   const [page, setPage] = useState(0)
+  const [lyricsMounted,mountLyrics]=useState(false)
   const [foreground, setForeground] = useState(AppState.currentState === 'active')
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => setForeground(state === 'active'))
@@ -119,11 +118,6 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
     spin.stopAnimation(turn)
     return () => { live = false; spin.stopAnimation() }
   }, [motion, playing, foreground, page, spin])
-  const cycle = () => {
-    const next = mode === 'listLoop' ? 'random' : mode === 'random' ? 'singleLoop' : 'listLoop'
-    updateSetting({ 'player.togglePlayMethod': next })
-    toast(next === 'random' ? '随机播放' : next === 'singleLoop' ? '单曲循环' : '列表循环')
-  }
   const [liked, like] = useState(false)
   useEffect(() => {
     let live = true
@@ -132,11 +126,6 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
     global.app_event.on('myListMusicUpdate', refresh)
     return () => { live = false; global.app_event.off('myListMusicUpdate', refresh) }
   }, [song.id])
-  const lines = useMemo(() => (song.lrc || '').split(/\r?\n/).flatMap(line => {
-    const text = line.replace(/\[[^\]]+\]/g, '').trim()
-    return text ? Array.from(line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g), m => ({ time: Math.round((Number(m[1]) * 60 + Number(m[2])) * 1000), text })) : []
-  }).sort((a, b) => a.time - b.time), [song.lrc])
-  const index = lyricIndex(lines, (seek ?? p.nowPlayTime) * 1000)
   const transfer=motion && !page && !landscape && destination<fullHeight && pagerHeight>0 && !!song.pic
   const centerY=top+control.hit+pagerHeight/2+size*0.0275
   const diameter=size*0.49
@@ -146,26 +135,33 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
     const targetScale=control.cover/diameter
     const curve=(inputRange:number[],outputRange:number[])=>offset.interpolate({inputRange,outputRange,extrapolate:'clamp'})
     return {
+      slide:curve([0,1],[0,destination]),
+      fade:curve([0,0.94,1],[1,1,0]),
+      shade:curve([0,0.78,1],[1,1,0]),
+      shift:curve([0,1],[0,(miniHeight-fullHeight)/2]),
+      squash:curve([0,1],[1,miniHeight/Math.max(1,fullHeight)]),
+      stage:curve([0,0.14,0.66,1],[1,1,0,0]),
+      zoom:curve([0,1],[1,0.68]),
       x:curve([0,0.18,0.55,0.88,1],[0,dx*0.05,dx*0.44,dx*0.93,dx]),
       y:Animated.subtract(curve([0,1],[0,miniHeight/2-centerY]),Animated.multiply(scrollY,curve([0,1],[1,0]))),
       scale:curve([0,0.32,0.88,1],[1,0.87,targetScale+0.06,targetScale]),
       rotation:spin.interpolate({inputRange:[0,1],outputRange:['0deg','360deg']}),
-      visible:curve([0,0.025,0.93,1],[0,1,1,0]),
+      visible:curve([0,0.025,0.89,1],[0,1,1,0]),
       embedded:curve([0,0.025],[1,0]),
     }
-  },[offset,scrollY,fullWidth,centerY,diameter,spin])
+  },[offset,scrollY,fullWidth,fullHeight,destination,centerY,diameter,spin])
   const between = { ...row, justifyContent: 'space-between' as const }
   return <View accessibilityViewIsModal onLayout={e=>layout(e.nativeEvent.layout)} style={{position:'absolute',top:0,bottom:0,left:0,right:0,zIndex:100,elevation:12}}>
     <Animated.View style={{position:'absolute',left:0,right:0,top:0,height:fullHeight,
-      transform:[{translateY:interpolate(0,destination)}],
-      opacity:offset.interpolate({inputRange:[0,0.94,1],outputRange:[1,1,0]})}}>
+      transform:[{translateY:flight.slide}],
+      opacity:flight.fade}}>
     <Animated.View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height:fullHeight,
-      backgroundColor:t['c-content-background'],transform:[
-        {translateY:interpolate(0,(miniHeight-fullHeight)/2)},
-        {scaleY:interpolate(1,miniHeight/Math.max(1,fullHeight))},
+      backgroundColor:t['c-content-background'],opacity:flight.shade,transform:[
+        {translateY:flight.shift},
+        {scaleY:flight.squash},
       ]}}/>
-    <Animated.View style={{width:fullWidth,height:fullHeight,opacity:offset.interpolate({inputRange:[0,0.14,0.66,1],outputRange:[1,1,0,0]}),
-      transform:[{translateY:interpolate(0,(miniHeight-fullHeight)/2)},{scale:interpolate(1,0.68)}]}}>
+    <Animated.View style={{width:fullWidth,height:fullHeight,opacity:flight.stage,
+      transform:[{translateY:flight.shift},{scale:flight.zoom}]}}>
     <Animated.ScrollView onScroll={scroll} scrollEventThrottle={16} contentContainerStyle={{ flexGrow: 1, paddingTop: top, paddingBottom: small ? 6 : 16, backgroundColor: t['c-content-background'] }}>
     <View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,left:0,right:0}}>
       <View style={{position:'absolute',top:0,left:0,right:0,bottom:0,opacity:t.isDark?0.10:0.08}}>
@@ -177,7 +173,7 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
     <Animated.View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,left:0,right:0,
       backgroundColor:t['c-content-background'],opacity:swipe.interpolate({inputRange:[0,1],outputRange:[0,0.58],extrapolate:'clamp'})}}/>
     <NavigationFade dark={t.isDark}/>
-    {tint && !!song.pic && <View pointerEvents="none" style={{position:'absolute',opacity:0,left:0,top:top}}>
+    {tint && !sampled && !!song.pic && <View pointerEvents="none" style={{position:'absolute',opacity:0,left:0,top:top}}>
       <View key={song.pic ?? song.id} ref={artwork} collapsable={false}><Art size={48} url={song.pic} onReady={onArtworkReady}/></View>
     </View>}
     <View {...handlers} style={[between, { paddingHorizontal: 12 }]}>
@@ -189,7 +185,7 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
       </View><View style={row}><Sleep compact /><Debug compact /></View>
     </View>
     <View style={{ flex: 1, flexDirection: landscape ? 'row' : 'column', alignItems: 'stretch' }}>
-    <PagerView onLayout={e=>setPagerHeight(e.nativeEvent.layout.height)} onPageScroll={e => swipe.setValue(e.nativeEvent.position + e.nativeEvent.offset)} onPageSelected={e => setPage(e.nativeEvent.position)} style={{ flex: 1, minHeight: size + 26 }}>
+    <PagerView onLayout={e=>setPagerHeight(e.nativeEvent.layout.height)} onPageScroll={e => {const x=e.nativeEvent.position+e.nativeEvent.offset;swipe.setValue(x);if(x>0 && !lyricsMounted)mountLyrics(true)}} onPageSelected={e => setPage(e.nativeEvent.position)} style={{ flex: 1, minHeight: size + 26 }}>
       <View {...handlers} key="cover" collapsable={false} style={{ paddingTop:size*0.055,justifyContent: 'center', alignItems: 'center' }}><View style={{ width: size, height: size * 0.94, borderRadius: size * 0.1, backgroundColor: t.isDark ? '#202126' : '#fafafa', alignItems: 'center', justifyContent: 'center', borderWidth:1,borderColor:t.isDark?'#ffffff2a':'#ffffffbd',shadowColor:'#191a20',elevation:6 }}>
           {t.isDark && <GraphiteDeck radius={size*0.1-1}/>}
           <View style={{ width: size * 0.81, height: size * 0.81, borderRadius: size, backgroundColor: color, overflow:'hidden',borderWidth:t.isDark?2:size*0.012,borderColor:t.isDark?'#101115':'#ededee', alignItems: 'center', justifyContent: 'center' }}>
@@ -201,7 +197,7 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
           <Tonearm dark={t.isDark} size={size} arm={arm}/>
         </View></View>
       <View key="lyrics" collapsable={false} style={{ flex: 1, paddingHorizontal: 14 }}>
-        {song.lrc || song.lxlrc ? <LyricBackdrop.Provider value={color}><Lyrics visible={page===1} /></LyricBackdrop.Provider> : <View style={{flex:1,alignItems:'center',justifyContent:'center'}}><Label muted>暂无歌词</Label></View>}
+        {song.lrc || song.lxlrc ? <LyricBackdrop.Provider value={color}>{(lyricsMounted || page===1) && <Lyrics visible={page===1} />}</LyricBackdrop.Provider> : <View style={{flex:1,alignItems:'center',justifyContent:'center'}}><Label muted>暂无歌词</Label></View>}
       </View>
     </PagerView>
     <View style={{ flex: landscape ? 1 : undefined, justifyContent: 'center', paddingHorizontal: inset, gap: small ? 2 : 4 }}>
@@ -209,17 +205,9 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
         <Label size={small ? 22 : 28} bold>{song.name}</Label>
         <Label muted size={13}>{[song.singer, song.album].filter(Boolean).join(' · ')}</Label>
       </View></Entrance><Action title={liked ? '取消喜欢' : '喜欢'} active={liked} icon="heart" press={liked ? uncollectMusic : collectMusic} /></View>
-      <View style={{ minHeight: 32, justifyContent: 'center' }}>
-        <Label muted size={14}>{seek === null && !playing && status ? status : page ? '' : lines[index]?.text}</Label>
-      </View>
-      <SeekBar key={song.id} duration={p.maxPlayTime} position={seek ?? p.nowPlayTime} dragging={seek !== null}
-        preview={preview} commit={value => {
-          void seekTo(value).catch(() => toast('无法跳转'))
-          preview(null)
-        }} />
-      <View style={between}><Label muted active={seek !== null} numeric size={12}>{seek === null ? p.nowPlayTimeStr : Math.floor(seek / 60) + ':' + String(Math.floor(seek % 60)).padStart(2, '0')}</Label><Label muted numeric size={12}>{p.maxPlayTimeStr}</Label></View>
+      <Timeline key={song.id} page={page} playing={playing}/>
       <View style={[between,{ marginBottom: small ? 4 : 12 }]}>
-        <Action title="播放模式" icon={mode === 'random' ? 'shuffle' : 'repeat'} active={mode === 'singleLoop'} press={cycle} />
+        <Action title={'播放模式，'+mode.label} icon={mode.icon} press={cycle} />
         <Action title="上一首" icon="skip-back" press={() => { void playPrev() }} />
         <Pressable accessibilityRole="button" accessibilityLabel={playing ? '暂停' : '播放'} onPress={togglePlay} style={({ pressed }) => ({ opacity:pressed?0.85:1, borderRadius: 32, backgroundColor:t['c-font'], width: 64, height: 64, alignItems: 'center', justifyContent: 'center' })}>{({pressed})=><Pulse pressed={pressed} depth={0.96}><Glyph name={playing ? "pause" : "play"} color={t['c-content-background']} size={24} /></Pulse>}</Pressable>
         <Action title="下一首" icon="skip-forward" press={() => { void playNext() }} />
@@ -237,10 +225,31 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
         transform:[{translateX:flight.x},{translateY:flight.y},{scale:flight.scale},{rotate:flight.rotation}]}}>
       <Art size={diameter} url={song.pic}/>
     </Animated.View>}
-    {destination<fullHeight && <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{
-      position:'absolute',left:control.inset,right:control.inset,top:0,height:miniHeight,paddingVertical:7,flexDirection:'row',alignItems:'center',
-      opacity:offset.interpolate({inputRange:[0,0.70,0.96,1],outputRange:[0,0,1,1]}),
-    }}><MiniContent openPlayer={close}/></Animated.View>}
     </Animated.View>
   </View>
+}
+
+function Timeline({page,playing}:{page:number,playing:boolean}) {
+  const song=usePlayerMusicInfo()
+  const status=useStatusText()
+  const toast=useNotice()
+  const p=useProgress()
+  const [seek,preview]=useState<number|null>(null)
+  const between={...row,justifyContent:'space-between' as const}
+  const lines = useMemo(() => (song.lrc || '').split(/\r?\n/).flatMap(line => {
+    const text = line.replace(/\[[^\]]+\]/g, '').trim()
+    return text ? Array.from(line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g), m => ({ time: Math.round((Number(m[1]) * 60 + Number(m[2])) * 1000), text })) : []
+  }).sort((a, b) => a.time - b.time), [song.lrc])
+  const index = lyricIndex(lines, (seek ?? p.nowPlayTime) * 1000)
+  return <>
+      {!page && <View style={{ minHeight: 32, justifyContent: 'center' }}>
+        <Label muted size={14}>{seek === null && !playing && status ? status : lines[index]?.text}</Label>
+      </View>}
+      <SeekBar key={song.id} duration={p.maxPlayTime} position={seek ?? p.nowPlayTime} dragging={seek !== null}
+        preview={preview} commit={value => {
+          void seekTo(value).catch(() => toast('无法跳转'))
+          preview(null)
+        }} />
+      <View style={between}><Label muted active={seek !== null} numeric size={12}>{seek === null ? p.nowPlayTimeStr : Math.floor(seek / 60) + ':' + String(Math.floor(seek % 60)).padStart(2, '0')}</Label><Label muted numeric size={12}>{p.maxPlayTimeStr}</Label></View>
+  </>
 }

@@ -1,3 +1,5 @@
+import { lockLyrics } from '@/Chengyin/lockLyrics'
+import settingState from '@/store/setting/state'
 import { init as initLyricPlayer, toggleTranslation, toggleRoma, play, pause, stop, setLyric, setPlaybackRate } from '@/core/lyric'
 import { updateSetting } from '@/core/common'
 import { onDesktopLyricPositionChange, showDesktopLyric, onLyricLinePlay, showRemoteLyric } from '@/core/desktopLyric'
@@ -55,6 +57,26 @@ export default async(setting: LX.AppSetting) => {
   })
 
 
+  // Publish the timeline once per change. The existing session supplies position and speed.
+  let published=false
+  let stopped=false
+  const publish=(clear=false)=>{
+    const settings=settingState.setting
+    const song=playerState.musicInfo
+    const enabled=settings['player.lockScreenLyrics']
+    if(stopped && !clear)return
+    if(!published && (clear || !enabled || !song.id))return
+    const lyricInfo=clear || !enabled?'':lockLyrics(song,settings['player.isShowLyricTranslation'])
+    published=!!lyricInfo
+    void updateNowPlayingTitles({musicId:song.id??'',lyricInfo}).catch(()=>{})
+  }
+  global.state_event.on('configUpdated',keys=>{
+    if(keys.includes('player.lockScreenLyrics') || keys.includes('player.isShowLyricTranslation'))publish()
+  })
+  global.app_event.on('musicToggled',()=>{stopped=false;publish(true)})
+  global.app_event.on('stop',()=>{stopped=true;publish(true)})
+  global.app_event.on('lyricUpdated',()=>publish())
+  global.app_event.on('play',()=>{stopped=false;if(!published && playerState.musicInfo.lrc)publish()})
   global.app_event.on('play', play)
   global.app_event.on('pause', pause)
   global.app_event.on('stop', stop)

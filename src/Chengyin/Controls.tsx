@@ -16,7 +16,7 @@ export function Label({ children, size = textSize.body, lines = 1, white, invers
 export function Action({ icon, title, press, size = control.glyph, active }: { icon: string, title: string, press: () => void, size?: number, active?: boolean }) {
   const t = useTheme()
   return <Button accessibilityRole="button" accessibilityLabel={title} onPress={press} style={({ pressed }) => ({ width: control.hit, height: control.hit, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: pressed ? t['c-primary-alpha-800'] : 'transparent', opacity: pressed ? 0.72 : 1 })}>
-    {({pressed})=><Pulse pressed={pressed} depth={0.96}><Glyph name={icon === 'repeat' && active ? 'repeat-one' : icon} filled={active} size={size} color={t[active ? 'c-primary-font-active' : 'c-font']} /></Pulse>}
+    {({pressed})=><Pulse pressed={pressed} depth={0.96}><Glyph name={icon} filled={active} size={size} color={t[active ? 'c-primary-font-active' : 'c-font']} /></Pulse>}
   </Button>
 }
 export const ArtworkRevision = React.createContext(0)
@@ -32,7 +32,7 @@ export function Art({ url, size = 48, fluid, wide = false, onReady, anchor }: { 
       <View style={{position:'absolute',width:'54%',aspectRatio:1,borderRadius:500,backgroundColor:t['c-primary'],opacity:0.11}}/>
       <Glyph name="music" size={fluid||wide?32:Math.min(26,size*0.42)} color={t['c-primary-font-active']}/>
     </View>}
-    {url ? <Image key={revision} cache={!reload} onArtworkReady={onReady} url={url} style={StyleSheet.absoluteFillObject} /> : null}
+    {url ? <Image fadeDuration={0} key={revision} cache={!reload} onArtworkReady={onReady} url={url} style={StyleSheet.absoluteFillObject} /> : null}
   </View>
 }
 export function Sleep({ compact = false }: { compact?: boolean }) {

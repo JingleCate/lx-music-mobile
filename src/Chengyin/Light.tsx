@@ -17,7 +17,7 @@ export default memo(function Light({cover,radius=24,topOnly=false}:{
   return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{overflow:'hidden',
     borderTopLeftRadius:radius,borderTopRightRadius:radius,
     borderBottomLeftRadius:topOnly?0:radius,borderBottomRightRadius:topOnly?0:radius}]}>
-    <Frost style={[StyleSheet.absoluteFill,{opacity:topOnly?0.17:0.14}]}/>
+    <Frost style={[StyleSheet.absoluteFill,{opacity:topOnly?0.23:0.20}]}/>
     {artwork && <Image blurRadius={38} resizeMethod="resize" source={{uri:artwork.startsWith('/')?'file://'+artwork:artwork}}
       style={{...StyleSheet.absoluteFillObject,opacity:t.isDark?0.035:0.025}}/>}
     <Svg width="100%" height="100%">

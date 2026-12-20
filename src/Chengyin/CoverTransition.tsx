@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Animated, View, useWindowDimensions } from 'react-native'
 import { useStatusbarHeight } from '@/store/common/hook'
 import { Art } from './Controls'
@@ -6,70 +6,96 @@ import { useLibraryValue } from './library'
 import { transitions } from './motionSpec'
 
 type Frame={x:number,y:number,size:number,url:string,width:number,height:number}
-export type Capture=(view:View|null,url:string|null|undefined,open:()=>void)=>void
+export type Capture=(view:View|null,url:string|null|undefined,open?:()=>void)=>void
 
 // Keep only the thumbnail coordinates. Both routes retain their own list state.
 export function useCoverTransition(detail:boolean,active:boolean){
   const motion=useLibraryValue('motion')
   const {width,height}=useWindowDimensions()
   const top=useStatusbarHeight()
-  const [progress]=useState(()=>new Animated.Value(0))
   const from=useRef<Frame>()
-  const [frame,show]=useState<Frame>()
   const previous=useRef(detail)
   const token=useRef(0)
-  const transition=useRef<Animated.CompositeAnimation>()
   const pending=useRef<ReturnType<typeof setTimeout>>()
-  const capture:Capture=(view,url,open)=>{
+  const measured=useRef<{view:View,frame:Frame,time:number}>()
+  // Start measuring on touch-down, before the press is committed.
+  const capture:Capture=useCallback((view,url,open)=>{
+    const cached=measured.current
+    measured.current=undefined
     const request=++token.current
     from.current=undefined
     clearTimeout(pending.current)
-    if(!motion || !view?.measureInWindow || !url)return open()
+    if(!motion || !active || !view?.measureInWindow || !url)return open?.()
+    if(open && cached && cached.view===view && cached.frame.url===url && Date.now()-cached.time<350){
+      from.current=cached.frame
+      return open()
+    }
     const finish=(origin?:Frame)=>{
       if(token.current!==request)return
       token.current++
       clearTimeout(pending.current)
+      if(!open){
+        if(origin)measured.current={view,frame:origin,time:Date.now()}
+        return
+      }
       from.current=origin
       open()
     }
-    pending.current=setTimeout(()=>finish(),100)
+    if(open)pending.current=setTimeout(()=>finish(),34)
     view.measureInWindow((x,y,size,h)=>{
       if(size>0 && h>0 && y>=top && y+h<=height)finish({x,y,size,url,width,height})
       else finish()
     })
-  }
+  },[motion,active,width,height,top])
+  const valid=motion && active && from.current?.width===width && from.current.height===height
+  const frame=valid && (detail || previous.current) ? from.current : undefined
   useLayoutEffect(()=>{
-    const changed=previous.current!==detail
+    if(!valid || (!detail && previous.current))from.current=undefined
     previous.current=detail
-    const origin=from.current
-    if(!motion || !active || !origin || width!==origin.width || height!==origin.height){
-      from.current=undefined
-      show(undefined)
-      progress.setValue(0)
-    }else if(changed){
-      show(origin)
-      transition.current=Animated.timing(progress,{toValue:detail?1:0,...transitions.axis,useNativeDriver:true,isInteraction:false})
-      transition.current.start(({finished})=>{
-        if(!finished)return
-        show(undefined)
-        if(!detail)from.current=undefined
-      })
-    }
     return ()=>{
       token.current++
+      measured.current=undefined
       clearTimeout(pending.current)
-      transition.current?.stop()
     }
-  },[detail,active,width,height,motion,progress])
+  },[detail,active,width,height,motion,valid,top])
+  return {capture,overlay:<CoverLayer frame={frame} detail={detail} top={top} active={motion && active} width={width} height={height}/>}
+}
+
+// Keep animation bookkeeping local: completion must not reconcile the whole catalog.
+function CoverLayer({frame:source,detail,top,active,width,height}:{
+  frame?:Frame,detail:boolean,top:number,active:boolean,width:number,height:number
+}){
+  const [progress]=useState(()=>new Animated.Value(0))
+  const [finished,finish]=useState<boolean>()
+  const closing=useRef<Frame>()
+  const frame=source ?? (!detail?closing.current:undefined)
+  const valid=active && frame?.width===width && frame.height===height
+  useLayoutEffect(()=>{
+    if(!valid){
+      closing.current=undefined
+      progress.setValue(0)
+      finish(undefined)
+      return
+    }
+    closing.current=detail?undefined:frame
+    finish(undefined)
+    const animation=Animated.timing(progress,{toValue:detail?1:0,...transitions.axis,useNativeDriver:true,isInteraction:true})
+    animation.start(result=>{
+      if(!result.finished)return
+      if(!detail)closing.current=undefined
+      finish(detail)
+    })
+    return ()=>animation.stop()
+  },[valid,frame,detail,progress])
+  if(!valid || !frame || finished===detail)return null
   const hero=Math.round(Math.min(396,width*0.88,height*0.46))
   const map=(a:number,b:number)=>progress.interpolate({inputRange:[0,1],outputRange:[a,b]})
-  const overlay=frame && <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants"
+  return <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants"
     style={{position:'absolute',top:-top,left:0,width,height:width,overflow:'hidden',zIndex:8,
-      opacity:progress.interpolate({inputRange:[0,0.12,0.65,1],outputRange:[0.85,1,0.95,0]}),
+      opacity:progress.interpolate({inputRange:[0,0.12,0.65,1],outputRange:[1,1,0.88,0]}),
       transform:[{translateX:map(frame.x+(frame.size-width)/2,0)},
         {translateY:map(frame.y+(frame.size-width)/2,(hero-width)/2)},
         {scale:map(frame.size/width,1)}]}}>
-    <Art size={width} url={frame.url}/>
+    <Art wide size={width} url={frame.url}/>
   </Animated.View>
-  return {capture,overlay}
 }

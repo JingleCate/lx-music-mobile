@@ -1,6 +1,7 @@
+import { lockLyrics } from '../src/Chengyin/lockLyrics.ts'
 import assert from 'node:assert/strict'
 import { validateLists } from '../src/Chengyin/backup.ts'
-import { qualityTags, lyricInk, palette, reorder, bookmarkMatches, queueRowHeight, queueLayout, progressAt, lyricIndex, accentColor, rank, sleepLabel, characterTimes, timedWords } from '../src/Chengyin/logic.ts'
+import { qualityTags, lyricInk, palette, reorder, bookmarkMatches, queueRowHeight, queueShift, queueLayout, progressAt, lyricIndex, accentColor, rank, sleepLabel, characterTimes, timedWords } from '../src/Chengyin/logic.ts'
 const timeline = Array.from({length:1000}, (_, i) => ({time:Math.floor(i/2)*100}))
 for (let ms = -1; ms <= 50100; ms += 17) {
   assert.equal(lyricIndex(timeline,ms), timeline.findLastIndex(line=>line.time<=ms))
@@ -92,7 +93,19 @@ console.log('Per-character timing, rests and line-only estimates passed')
 
 for (const scale of [0.85,1,1.15,1.3,1.6,2]) {
   const height=queueRowHeight(scale)
-  assert.ok(height>=56 && height>=scale*42+12)
+  assert.ok(height>=62 && height>=scale*45+16)
+  for(const target of [-4,-1,0,1,4]){
+    const positions=[]
+    for(let i=-5;i<=5;i++){
+      if(i===0){positions.push(target);continue}
+      const {inputRange:[a,b],outputRange:[lo,hi]}=queueShift(i,height)
+      const shift=y=>lo+(hi-lo)*Math.min(1,Math.max(0,(y-a)/(b-a)))
+      assert.equal(shift(0),0)
+      assert.equal(shift((a+b)/2),-Math.sign(i)*height/2)
+      positions.push(i+shift(target*height)/height)
+    }
+    assert.deepEqual(positions.sort((a,b)=>a-b),[-5,-4,-3,-2,-1,0,1,2,3,4,5])
+  }
   for (const later of [0,1,12]) {
     let y=later?46:0
     for(let index=0;index<1000;index++){
@@ -121,3 +134,18 @@ assert.deepEqual(qualityTags(tagged),['128K','320K','FLAC','FLAC 24bit'])
 assert.deepEqual(qualityTags(tagged,['128k','flac']),['128K','FLAC'])
 assert.deepEqual(qualityTags(tagged,[]),[])
 assert.deepEqual(qualityTags({source:'local',meta:{ext:'wav'}}),['WAV'])
+
+{
+  const song={id:'demo',name:'Test',singer:'Test',lrc:'[00:01.5][01:02.30]AB',tlrc:'[00:01.500]XY',lxlrc:'[00:01.50]<0,200>A<200,150>B'}
+  const info=JSON.parse(lockLyrics(song,true))
+  assert.equal(info.lyric,'[00:01.500]AB\n[01:02.300]AB\n')
+  assert.equal(info.translationLyric,'[00:01.500]XY\n')
+  assert.ok(info.rawLyric.includes('<00:01.500>A<00:01.700>B<00:01.850>'))
+  assert.equal(JSON.parse(lockLyrics(song,false)).translationLyric,undefined)
+  assert.equal(JSON.parse(lockLyrics({...song,lxlrc:null},true)).rawLyric,undefined)
+  assert.equal(JSON.parse(lockLyrics({...song,lrc:'untimed'},true)).noLyric,true)
+  assert.equal(lockLyrics({...song,lrc:null},true),'')
+  assert.equal(lockLyrics({...song,id:null},true),'')
+  assert.equal(JSON.parse(lockLyrics({...song,lrc:'[00:01.00]'+'x'.repeat(50000)},false)).noLyric,true)
+  console.log('Lock screen line, word, translation, empty and oversized timelines passed')
+}
