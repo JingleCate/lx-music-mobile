@@ -98,9 +98,9 @@ def getNpmPackageJson() {
     return packageJson
 }
 def npmPackageJson = getNpmPackageJson()
-def verCode = 95
+def verCode = 96
 // Chengyin uses its own version without changing the upstream data migration version.
-def verName = "0.3.4"
+def verName = "0.3.5"
 def applicationName = npmPackageJson["name"]
 
 android {

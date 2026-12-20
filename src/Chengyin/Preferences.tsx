@@ -27,7 +27,7 @@ import { SYNC_CODE } from '@/plugins/sync/constants'
 import { useStatus as useSyncStatus } from '@/store/sync/hook'
 import { getSyncHost, setSyncHost } from '@/utils/data'
 import { updateSetting } from '@/core/common'
-import { snapshotInfo, snapshot, restoreSnapshot, handleImportList, handleExportList } from './backupActions'
+import { type Scope, snapshotInfo, snapshot, restoreSnapshot, handleImportList, handleExportList } from './backupActions'
 import { toast } from '@/utils/tools'
 import { Label, row, Action } from './Controls'
 import { version } from './version'
@@ -43,7 +43,14 @@ const settingIcons:Record<string,string>={
 export default function Preferences({active}:{active:boolean}) {
   const theme = useTheme()
   const [cacheSize, setCacheSize]=useState('')
-  useEffect(()=>{void getCacheSize().then(bytes=>setCacheSize((bytes/1048576).toFixed(1)+' MB')).catch(()=>{})},[])
+  useEffect(()=>{
+    if(!active)return
+    let live=true
+    const read=()=>{void getCacheSize().then(bytes=>{if(live)setCacheSize((bytes/1048576).toFixed(1)+' / 512 MB')}).catch(()=>{if(live)setCacheSize('读取失败')})}
+    read()
+    const timer=setInterval(read,30000)
+    return ()=>{live=false;clearInterval(timer)}
+  },[active])
   const quality=useSettingValue('player.playQuality')
   const playMode=useSettingValue('player.togglePlayMethod')
   const font=useSettingValue('playDetail.vertical.style.lrcFontSize')
@@ -112,6 +119,7 @@ export default function Preferences({active}:{active:boolean}) {
   const status = useStatus()
   const [panel, open] = useState('')
   const nested=panel==='同步与备份'||panel==='关于澄音'
+  const [scope,setScope]=useState<Scope>('all')
   const [backup, summary]=useState<Awaited<ReturnType<typeof snapshotInfo>>>()
   const [backupBusy, locking]=useState(false)
   const [backupError, failed]=useState(false)
@@ -181,6 +189,11 @@ export default function Preferences({active}:{active:boolean}) {
         {enabled&&!sync.status&&!needsCode&&sync.message!==SYNC_CODE.connecting&&<View style={row}><DialogButton icon="refresh-cw" label="重新连接" busy={connecting} press={()=>{void toggleSync(true)}}/></View>}
         <Label muted size={13} lines={0}>{enabled?'关闭同步后可修改地址。':'填写服务器地址后开启同步。'}</Label>
       </View>
+      <Label muted bold size={13}>恢复范围 · 适用于本机恢复与文件导入</Label>
+      <View style={[row,{flexWrap:'wrap',gap:8,marginVertical:12}]}>
+        {([['all','全部'],['lists','本地歌单'],['saved','在线收藏'],['recent','最近播放'],['preferences','界面偏好']] as const).map(([id,name])=>
+          <Button key={id} disabled={backupBusy} accessibilityState={{selected:scope===id}} onPress={()=>setScope(id)} style={{padding:12,borderRadius:14,backgroundColor:scope===id?theme['c-primary-alpha-800']:neutral(theme.isDark)}}><Label active={scope===id} size={14}>{name}</Label></Button>)}
+      </View>
       <Label muted bold size={13}>本机备份</Label>
       <View style={[card,{paddingVertical:16,gap:16}]}>
         <SettingTitle icon="save-outline" title={backupError?'读取备份失败':backup?'最近一次备份':backup===null?'暂无本机备份':'正在读取备份…'}/>
@@ -190,13 +203,14 @@ export default function Preferences({active}:{active:boolean}) {
         </View>}
         <View style={[row,{gap:8}]}>
           <DialogButton primary busy={backupBusy} icon="save-outline" label="立即备份" press={()=>{void perform(async()=>{await snapshot();toast('已备份到本机')})}}/>
-          <DialogButton disabled={!backup||backupBusy||backupError} icon="refresh-cw" label="恢复备份" press={()=>{void perform(restoreSnapshot)}}/>
+          <DialogButton disabled={!backup||backupBusy||backupError} icon="refresh-cw" label="恢复备份" press={()=>{void perform(()=>restoreSnapshot(scope))}}/>
         </View>
-        <Label muted size={13} lines={0}>备份包含歌单和歌曲信息，不含音频文件。卸载应用前请先导出歌单。</Label>
+        <Label muted size={13} lines={0}>备份歌单、在线收藏、最近播放和澄音界面偏好。音频、音源脚本和连接信息不包含在内。</Label>
       </View>
       <Label muted bold size={13}>歌单文件</Label>
       <View style={card}><SettingRows>
-        {option('download-outline','导入歌单','选择文件',()=>{if(!backupBusy)pick('import')})}
+        {option('download-outline','导入备份或歌单','选择文件',()=>{if(!backupBusy)pick('import')})}
+        {option('save-outline','导出澄音备份','全部',()=>{void perform(()=>handleExportList(true))})}
         {option('share-outline','导出歌单',backupBusy?'处理中…':'另存为',()=>{void perform(handleExportList)})}
       </SettingRows></View>
     </>}
@@ -281,7 +295,7 @@ export default function Preferences({active}:{active:boolean}) {
         <Toggle label="显示热门搜索" value={hotSearch} onChange={value=>change(()=>({hotSearch:value}))}/>
       </View>
       {fold('同步与备份')}
-      {option(settingIcons.清理播放缓存,'清理播放缓存',cacheSize,()=>alert('清理播放缓存？','播放缓存上限为 512 MB，空间不足时自动清理最久未使用的内容。手动清理会保留歌单和本地歌曲。',[{text:'取消'},{text:'清理',onPress:()=>{void clearCache().then(()=>getCacheSize()).then(bytes=>setCacheSize((bytes/1048576).toFixed(1)+' MB')).catch(()=>toast('清理失败'))}}]))}
+      {option(settingIcons.清理播放缓存,'清理播放缓存',cacheSize,()=>alert('清理播放缓存？','播放缓存上限为 512 MB，空间不足时自动清理最久未使用的内容。手动清理会保留歌单和本地歌曲。',[{text:'取消'},{text:'清理',onPress:()=>{void clearCache().then(()=>getCacheSize()).then(bytes=>setCacheSize((bytes/1048576).toFixed(1)+' / 512 MB')).catch(()=>toast('清理失败'))}}]))}
       <Button style={line} onPress={() => alert('清空最近播放？', '歌单不受影响', [{ text: '取消' }, { text: '清空', onPress: () => change(() => ({ recent: [] })) }])}><SettingTitle title="清空最近播放" icon={settingIcons.清空最近播放}/></Button>
     </SettingRows></View>
     <Label muted size={13} bold>其他</Label>
@@ -293,7 +307,7 @@ export default function Preferences({active}:{active:boolean}) {
     {child}
     <ChoosePath ref={picker} onConfirm={path => {
       if (mode.current === 'source') handleImportLocalFile(path)
-      else void perform(async()=>{await handleImportList(path)})
+      else void perform(async()=>{await handleImportList(path,scope)})
     }} />
   </Page>
 }

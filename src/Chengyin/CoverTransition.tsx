@@ -90,7 +90,7 @@ function CoverLayer({frame:source,detail,top,active,width,height}:{
   if(!valid || !frame || finished===detail)return null
   const hero=Math.round(Math.min(396,width*0.88,height*0.46))
   const map=(a:number,b:number)=>progress.interpolate({inputRange:[0,1],outputRange:[a,b]})
-  return <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants"
+  return <Animated.View renderToHardwareTextureAndroid pointerEvents="none" importantForAccessibility="no-hide-descendants"
     style={{position:'absolute',top:-top,left:0,width,height:width,overflow:'hidden',zIndex:8,
       opacity:progress.interpolate({inputRange:[0,0.12,0.65,1],outputRange:[1,1,0.88,0]}),
       transform:[{translateX:map(frame.x+(frame.size-width)/2,0)},

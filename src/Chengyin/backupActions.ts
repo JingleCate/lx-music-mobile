@@ -1,9 +1,21 @@
+import { readLibrary, saveLibrary, platforms, type Model } from './library'
+export type Scope='all'|'lists'|'saved'|'recent'|'preferences'
+function checked(value:Model){
+  if(!value || !platforms.some(([id])=>id===value.platform) ||
+    !Array.isArray(value.recent) || !Array.isArray(value.order) || !Array.isArray(value.pinned) ||
+    ![value.motion,value.tint,value.grid].every(v=>typeof v==='boolean') ||
+    !Array.isArray(value.saved??[]) || value.saved?.some(item=>!item || !platforms.some(([id])=>id===item.source) || !item.id || typeof item.name!=='string') ||
+    value.recent.some(item=>!item || typeof item.id!=='string'||typeof item.list!=='string'||typeof item.name!=='string'||typeof item.singer!=='string'||(item.song && !item.song.meta)))throw Error('资料格式错误')
+  const {recent,order,pinned,saved=[],platform,motion,tint,grid,album,duration,accent,hotSearch,updateChannel}=value
+  if(accent!==undefined && (!Number.isInteger(accent)||accent<0||accent>5))throw Error('主题数据错误')
+  return {recent:recent.filter(it=>it.list!=='default').slice(0,100),order,pinned,saved,platform,motion,tint,grid,album,duration,accent,hotSearch,updateChannel}
+}
 import { NativeModules } from 'react-native'
 import { copyFile, CachesDirectoryPath, unlink } from 'react-native-fs'
 import { validateLists } from '@/Chengyin/backup'
 import { privateStorageDirectoryPath, readFile, writeFile, existsFile } from '@/utils/fs'
 import { LIST_IDS } from '@/config/constant'
-import { createList, getListMusics, overwriteList, overwriteListFull, overwriteListMusics } from '@/core/list'
+import { createList, getListMusics, overwriteList, overwriteListFull } from '@/core/list'
 import { filterMusicList, fixNewMusicInfoQuality, toNewMusicInfo } from '@/utils'
 import { log } from '@/utils/log'
 import { confirmDialog } from './prompts'
@@ -13,7 +25,7 @@ import listState from '@/store/list/state'
 
 const getAllLists = async() => {
   const lists = []
-  lists.push(await getListMusics(listState.defaultList.id).then(musics => ({ ...listState.defaultList, list: musics })))
+  lists.push({ ...listState.defaultList,list:[] as LX.Music.MusicInfo[] })
   lists.push(await getListMusics(listState.loveList.id).then(musics => ({ ...listState.loveList, list: musics })))
 
   for await (const list of listState.userList) {
@@ -23,7 +35,7 @@ const getAllLists = async() => {
   return lists
 }
 
-type Snapshot = { saved: number, lists: Awaited<ReturnType<typeof getAllLists>> }
+type Snapshot = { saved: number, library?:Model, lists: Awaited<ReturnType<typeof getAllLists>> }
 const pathOf = (slot: number) => privateStorageDirectoryPath + '/chengyin-restore-' + slot + '.json'
 
 const readSnapshot = async(slot: number) => {
@@ -34,6 +46,8 @@ const readSnapshot = async(slot: number) => {
     const data = JSON.parse(raw) as Snapshot
     validateLists(data.lists)
     if (!Number.isSafeInteger(data.saved) || data.lists[0]?.id !== LIST_IDS.DEFAULT || data.lists[1]?.id !== LIST_IDS.LOVE) return null
+    if(data.library)checked(data.library)
+    data.lists[0].list=[]
     return { ...data, slot }
   } catch { return null }
 }
@@ -45,19 +59,35 @@ const latest = async() => {
 
 export const snapshotInfo = async() => {
   const data=await latest()
-  return data ? {saved:data.saved,count:data.lists.length,tracks:data.lists.reduce((sum,list)=>sum+list.list.length,0)} : null
+  return data ? {saved:data.saved,count:data.lists.length-1,tracks:data.lists.reduce((sum,list)=>sum+list.list.length,0)} : null
 }
 export const snapshot = async() => {
   const old = await latest()
   const slot = old?.slot === 0 ? 1 : 0
   const saved = Math.max(Date.now(), (old?.saved ?? 0) + 1)
-  const raw = JSON.stringify({ saved, lists: await getAllLists() })
+  const raw = JSON.stringify({ saved, library:await readLibrary(),lists: await getAllLists() })
   await writeFile(pathOf(slot), raw)
   if ((await readSnapshot(slot))?.saved !== saved) throw new Error('快照校验失败')
 }
 
 let pending = false
-export const restoreSnapshot = async() => {
+async function restore(data:Snapshot,scope:Scope){
+  validateLists(data.lists)
+  if(data.lists[0]?.id!=='default'||data.lists[1]?.id!=='love')throw Error('歌单顺序错误')
+  const library=data.library && checked(data.library)
+  if(!library && scope!=='lists' && scope!=='all')return toast('此备份仅包含歌单')
+  await snapshot()
+  if(scope==='all'||scope==='lists'){
+    const [,favorites,...custom]=data.lists
+    await overwriteListFull({defaultList:[],loveList:favorites.list,userList:custom as LX.List.UserListInfoFull[]})
+  }
+  if(library && scope!=='lists'){
+    const {saved,recent,...preferences}=library
+    await saveLibrary(()=>scope==='saved'?{saved}:scope==='recent'?{recent}:scope==='preferences'?preferences:library)
+  }
+  toast('已恢复所选内容')
+}
+export const restoreSnapshot = async(scope:Scope='all') => {
   if (pending) return
   pending = true
   try {
@@ -65,13 +95,10 @@ export const restoreSnapshot = async() => {
     if (!data) return toast('暂无可恢复的歌单')
     if (!await confirmDialog({
       title:'恢复本机备份？', icon:'refresh-cw', danger:true,
-      message: '恢复 ' + new Date(data.saved).toLocaleString() + ' 的歌单？当前歌单会先自动备份。',
+      message: '恢复 ' + new Date(data.saved).toLocaleString() + ' 的所选内容？当前数据会先自动备份。',
       cancelButtonText: '取消', confirmButtonText: '恢复',
     })) return
-    await snapshot()
-    const [defaults, favorites, ...custom] = data.lists
-    await overwriteListFull({ defaultList: defaults.list, loveList: favorites.list, userList: custom as LX.List.UserListInfoFull[] })
-    toast('已恢复歌单')
+    await restore(data,scope)
   } catch (err) {
     log.error(err)
     toast('恢复失败，请检查存储空间')
@@ -81,6 +108,7 @@ export const restoreSnapshot = async() => {
 const importOldListData = async(lists: any[]) => {
   const allLists = await getAllLists()
   for (const list of lists) {
+    if(list.id===LIST_IDS.DEFAULT)continue
     const targetList = allLists.find(l => l.id == list.id)
     if (targetList) {
       targetList.list = filterMusicList((list.list as any[]).map(m => toNewMusicInfo(m)))
@@ -104,6 +132,7 @@ const importOldListData = async(lists: any[]) => {
 const importNewListData = async(lists: Array<LX.List.MyDefaultListInfoFull | LX.List.MyLoveListInfoFull | LX.List.UserListInfoFull>) => {
   const allLists = await getAllLists()
   for (const list of lists) {
+    if(list.id===LIST_IDS.DEFAULT)continue
     const targetList = allLists.find(l => l.id == list.id)
     if (targetList) {
       targetList.list = filterMusicList(list.list).map(m => fixNewMusicInfoQuality(m))
@@ -132,6 +161,7 @@ const importNewListData = async(lists: Array<LX.List.MyDefaultListInfoFull | LX.
  * @returns
  */
 const importPart = async(listData: LX.ConfigFile.MyListInfoPart['data'], position: number = listState.userList.length) => {
+  if(listData.id===LIST_IDS.DEFAULT)return toast('已跳过旧版收藏')
   validateLists([listData])
   const targetList = listState.allList.find(l => l.id === listData.id)
   if (targetList) {
@@ -180,12 +210,12 @@ export const handleImportListPart = async(data: LX.ConfigFile.MyListInfoPart['da
 
 const showConfirm = async() => {
   return confirmDialog({
-    title:'导入歌单？', icon:'download-outline',
-    message:'编号相同的歌单会被覆盖。导入前将自动备份当前歌单。',
+    title:'导入所选内容？', icon:'download-outline',
+    message:'澄音备份将替换所选范围内的数据，旧格式歌单按编号合并。导入前将自动备份。',
     cancelButtonText:'取消', confirmButtonText:'导入',
   })
 }
-const importPlayList = async(path: string) => {
+const importPlayList = async(path: string,scope:Scope) => {
   let configData: any
   try {
     configData = await handleReadFile(path)
@@ -194,12 +224,17 @@ const importPlayList = async(path: string) => {
     throw error
   }
 
+  if(scope!=='all' && scope!=='lists' && configData.type!=='chengyin_v1'){
+    toast('此文件仅包含歌单')
+    return true
+  }
   switch (configData.type) {
-    case 'defautlList': // 兼容0.6.2及以前版本的列表数据
-      if (!await showConfirm()) return true
-      await snapshot()
-      await overwriteListMusics(LIST_IDS.DEFAULT, filterMusicList((configData.data as LX.List.MyDefaultListInfoFull).list.map(m => toNewMusicInfo(m))))
-      break
+    case 'chengyin_v1':
+      if(await showConfirm())await restore(configData.data,scope)
+      return true
+    case 'defautlList':
+      toast('已跳过旧版收藏')
+      return true
     case 'playList':
       validateLists(configData.data, true)
       if (!await showConfirm()) return true
@@ -213,13 +248,9 @@ const importPlayList = async(path: string) => {
       await importNewListData(configData.data)
       break
     case 'allData':
-      if (!configData.defaultList) validateLists(configData.playList, true)
-      if (!await showConfirm()) return true
-      if (configData.defaultList) await snapshot()
-      // 兼容0.6.2及以前版本的列表数据
-      if (configData.defaultList) await overwriteListMusics(LIST_IDS.DEFAULT, filterMusicList((configData.defaultList as LX.List.MyDefaultListInfoFull).list.map(m => toNewMusicInfo(m))))
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-      else await importOldListData(configData.playList)
+      validateLists(configData.playList,true)
+      if(!await showConfirm())return true
+      await importOldListData(configData.playList)
       break
     case 'allData_v2':
       validateLists(configData.playList)
@@ -246,11 +277,11 @@ const importPlayList = async(path: string) => {
   }
 }
 
-export const handleImportList = (path: string) => {
+export const handleImportList = (path: string,scope:Scope="all") => {
   if (pending) return
   pending = true
   toast(global.i18n.t('setting_backup_part_import_list_tip_unzip'))
-  return importPlayList(path).then((skipTip) => {
+  return importPlayList(path,scope).then((skipTip) => {
     if (skipTip) return
     toast(global.i18n.t('setting_backup_part_import_list_tip_success'))
   }).catch((err) => {
@@ -260,16 +291,16 @@ export const handleImportList = (path: string) => {
 }
 
 
-export const handleExportList = async() => {
+export const handleExportList = async(full=false) => {
   if (pending) return
   pending = true
   const archive = CachesDirectoryPath + '/chengyin-export.lxmc'
   try {
-    await handleSaveFile(archive, { type: 'playList_v2', data: await getAllLists() })
+    await handleSaveFile(archive,full?{type:'chengyin_v1',data:{saved:Date.now(),library:await readLibrary(),lists:await getAllLists()}}:{ type: 'playList_v2', data: await getAllLists() })
     const uri: string | null = await NativeModules.UtilsModule.createPlaylistDocument()
     if (!uri) return
     await copyFile(archive, uri)
-    toast('歌单已导出')
+    toast(full?'澄音备份已导出':'歌单已导出')
   } catch (error) {
     log.error(error)
     toast('导出失败，请检查保存位置和可用空间')

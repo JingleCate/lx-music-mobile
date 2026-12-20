@@ -1,3 +1,4 @@
+export const sessionStatus={message:'未发送'}
 // ColorOS reads a JSON string from the existing session's lyricInfo field.
 const two=(n:number)=>String(n).padStart(2,'0')
 const time=(ms:number)=>two(Math.floor(ms/60000))+':'+two(Math.floor(ms/1000)%60)+'.'+String(ms%1000).padStart(3,'0')

@@ -18,6 +18,7 @@ import { secondary, surfaceColor, space, panel } from './design'
 import { ListStatus, Label, Art, row, Action } from './Controls'
 import Glyph from './Glyph'
 import SongRow, { matchText } from './SongRow'
+import Collection from './Collection'
 import Discover from './Discover'
 
 type Source = import('./library').Model['platform']
@@ -146,8 +147,10 @@ export default function Search({query, type, source, kind, classify}: Props) {
           <View style={{flex:1,gap:8}}>{[0,1].map(j=><View key={j} style={{height:j?10:14,width:j?'42%':i%2?'60%':'72%',borderRadius:4,backgroundColor:theme['c-border-background']}}/>)}</View>
         </View>)}
       </View> : <ListStatus busy={false} icon={failed ? 'cloud-offline-outline' : 'search'} message={loading ? '正在搜索' : failed ? hint : '没有匹配结果'} />}
-    ListFooterComponent={!group && (more || failed) ? <Button disabled={loading} onPress={next} style={{alignItems:'center',padding:20}}>
-      <Label active>{loading ? '加载中…' : failed ? '重新加载' : '加载更多'}</Label>
+    onEndReachedThreshold={0.55}
+    onEndReached={active && !group && !detail && more && !failed && !loading ? next:undefined}
+    ListFooterComponent={!group && (loading || failed) ? <Button disabled={loading} onPress={next} style={{alignItems:'center',padding:20}}>
+      <Label active>{loading ? '加载中…' : '重新加载'}</Label>
     </Button> : null}
     renderItem={({item}) => {
       if ('meta' in item) return <SongRow query={query} item={item} active={music.id === item.id} playing={playing} onPlay={() => {
@@ -168,7 +171,11 @@ export default function Search({query, type, source, kind, classify}: Props) {
     }} />
   return <Page depth={detail?2:group?1:0}>
     <RetainedPage hidden={!!detail || !!group}>{list()}</RetainedPage>
-    {group && list(group)}
+    {group && <Collection info={{name:group.title,id:kind+group.title,img:group.tracks[0]?.meta.picUrl??undefined,
+      author:kind==='专辑'?group.tracks[0]?.singer:'歌手 · 匹配歌曲',
+      desc:kind==='歌手'?[...new Set(group.tracks.map(song=>song.meta.albumName).filter(Boolean))].slice(0,5).join(' · '):'专辑 · 匹配歌曲'}}
+      tracks={group.tracks} back={()=>expand(undefined)}
+      play={(song,batch)=>{save();void playSelection(kind+':'+group.title,song.id,batch??group.tracks)}}/>}
     {detail && <Discover initial={detail} back={()=>select(undefined)}/>}
   </Page>
 }

@@ -1,4 +1,4 @@
-import { lockLyrics } from '@/Chengyin/lockLyrics'
+import { lockLyrics, sessionStatus } from '@/Chengyin/lockLyrics'
 import settingState from '@/store/setting/state'
 import { init as initLyricPlayer, toggleTranslation, toggleRoma, play, pause, stop, setLyric, setPlaybackRate } from '@/core/lyric'
 import { updateSetting } from '@/core/common'
@@ -60,6 +60,7 @@ export default async(setting: LX.AppSetting) => {
   // Publish the timeline once per change. The existing session supplies position and speed.
   let published=false
   let stopped=false
+  let request=0
   const publish=(clear=false)=>{
     const settings=settingState.setting
     const song=playerState.musicInfo
@@ -68,7 +69,11 @@ export default async(setting: LX.AppSetting) => {
     if(!published && (clear || !enabled || !song.id))return
     const lyricInfo=clear || !enabled?'':lockLyrics(song,settings['player.isShowLyricTranslation'])
     published=!!lyricInfo
-    void updateNowPlayingTitles({musicId:song.id??'',lyricInfo}).catch(()=>{})
+    const current=++request
+    sessionStatus.message='发送中'
+    void updateNowPlayingTitles({musicId:song.id??'',lyricInfo}).then(()=>{
+      if(current===request)sessionStatus.message=!enabled?'已关闭':!lyricInfo?'已清除':lyricInfo.includes('"noLyric":true')?'暂无可用歌词':lyricInfo.includes('"rawLyric"')?'已提交逐字时间轴':'已提交逐行时间轴'
+    }).catch(()=>{if(current===request)sessionStatus.message='提交失败'})
   }
   global.state_event.on('configUpdated',keys=>{
     if(keys.includes('player.lockScreenLyrics') || keys.includes('player.isShowLyricTranslation'))publish()

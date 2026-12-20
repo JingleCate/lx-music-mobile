@@ -6,6 +6,7 @@ import { playList, play } from '@/core/player/player'
 export default async(setting: LX.AppSetting) => {
   const info = await getPlayInfo()
   global.lx.restorePlayInfo = null
+  if (info?.listId === 'default') return
   if (!info?.listId || info.index < 0) return
 
   const list = await getListMusics(info.listId)

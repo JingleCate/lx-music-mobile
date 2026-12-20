@@ -16,7 +16,7 @@ import Collection, { type Cover as Tile } from './Collection'
 import { useLibraryValue, change } from './library'
 import { memo, useCallback, useContext, useEffect, useState, useRef } from 'react'
 import { ActivityIndicator, BackHandler, View, FlatList } from 'react-native'
-import { getListDetailAll, getList, getSortList, getListDetail } from '@/core/songlist'
+import { getListDetailAll, getTags, getList, getSortList, getListDetail } from '@/core/songlist'
 import { getListDetailAll as chartAll, getBoardsList, getListDetail as chart } from '@/core/leaderboard'
 import { useTheme } from '@/store/theme/hook'
 import { ArtworkRevision, ListStatus, Art, Label, Action, row } from './Controls'
@@ -47,12 +47,39 @@ function CatalogPage({selected,back,capture,open=()=>{}}:{capture?:Capture,
   const saved = useLibraryValue('saved') ?? []
   const [total, count] = useState(0)
   const [details, describe] = useState<Partial<Tile>>({})
+  const [tag,choose]=useState('')
+  const [tags,setTags]=useState<Array<{id:string,name:string}>>([])
+  const [extra,append]=useState<Tile[]>([])
+  const [lastPage,limit]=useState(1)
+  const [cursor,advance]=useState(1)
+  const [loadingMore,loading]=useState(false)
+  const [retryMore,retry]=useState(false)
+  const generation=useRef(0)
   const [expanded, expand] = useState(false)
   const preferred = useLibraryValue('platform')
 
   const [visible, setVisible] = useState<string[]>([])
   const visibility = useRef(({viewableItems}:{viewableItems:{item:Tile}[]})=>setVisible(viewableItems.map(v=>v.item.id))).current
   const platform = selected?.source ?? preferred
+  const sort=()=>{const sorts=getSortList(platform);return (sorts.find(it=>it.tid==='recommend')??sorts[0]).id}
+  const pages=(data:{maxPage:number,total:number,limit:number})=>data.maxPage || (data.limit>0?Math.ceil(data.total/data.limit):1)
+  useEffect(()=>{
+    if(!expanded || !getTags)return
+    let live=true
+    void getTags(platform).then(data=>{
+      if(live)setTags([...new Map([...(data.hotTag??[]),...(data.tags??[]).flatMap(t=>t.list)].map(t=>[t.id,t])).values()])
+    }).catch(()=>{})
+    return ()=>{live=false}
+  },[expanded,platform])
+  const loadMore=(id:string,n:number,fresh=false)=>{
+    const seq=++generation.current
+    retry(false);loading(true)
+    void getList(platform,id,sort(),n,fresh).then(data=>{
+      if(seq!==generation.current)return
+      append(prev=>[...new Map([...(n===1?[]:prev),...data.list].map(it=>[it.id,it])).values()])
+      limit(data.list.length?pages(data):n);advance(n)
+    }).catch(()=>{if(seq===generation.current)retry(true)}).finally(()=>{if(seq===generation.current)loading(false)})
+  }
   const [page, turn] = useState(1)
   const [more, hasMore] = useState(false)
   const [failure, fail] = useState('')
@@ -108,8 +135,11 @@ function CatalogPage({selected,back,capture,open=()=>{}}:{capture?:Capture,
         return results
       })
       if (!live) return
-      if (boardsResult.status==='fulfilled') rank(boardsResult.value.slice(0,10).map(item=>({...item,chart:true})))
-      if (listsResult.status==='fulfilled') set(listsResult.value.list)
+      if (boardsResult.status==='fulfilled') rank(boardsResult.value.map(item=>({...item,chart:true})))
+      if (listsResult.status==='fulfilled'){
+        set(listsResult.value.list)
+        if(!tag && cursor===1){append([]);limit(pages(listsResult.value))}
+      }
       if (boardsResult.status==='rejected'||listsResult.status==='rejected') fail('部分数据加载失败')
     }
     void load().catch(() => { if (live) fail('加载失败，点击重试') }).finally(() => { if (live) wait(false) })
@@ -139,12 +169,16 @@ function CatalogPage({selected,back,capture,open=()=>{}}:{capture?:Capture,
     const fetchAll = async()=>more || total>songs.length ? (selected.chart ? chartAll(selected.id) : getListDetailAll(platform,selected.id)) : songs
     return <Page depth={2}><ArtworkRevision.Provider value={revision}>{events}<Collection info={info} tracks={songs} total={total} back={back??(()=>{})} busy={busy}
       favorite={favorite} toggle={()=>change(s=>({saved:s.saved?.some(matches)?s.saved.filter(v=>!matches(v)):[info,...(s.saved??[])]}))}
-      all={fetchAll} play={(song,batch)=>{void playSelection('library:'+platform+':'+selected.id,song.id,batch??songs)}}
+      all={fetchAll} play={(song,batch)=>{void playSelection('library:'+platform+':'+selected.id,song.id,batch??songs,!batch && (more || total>songs.length)?fetchAll:undefined)}}
       refresh={update} appending={page>1} retry={failure?()=>{wait(true);reload(n=>n+1)}:undefined} more={more?next:undefined}/></ArtworkRevision.Provider></Page>
   }
   const content={padding:space.page,paddingBottom:32+dockOverlap}
   const grid = (expanded:boolean) => <>
     {header(expanded)}
+    {expanded && !!tags.length && <View style={[row,{flexWrap:'wrap',gap:8}]}>
+      {[{id:'',name:'推荐'},...tags.filter(it=>it.id)].slice(0,15).map(it=><Button key={it.id} style={{padding:10,borderRadius:12,backgroundColor:it.id===tag?t['c-primary-alpha-800']:t['c-content-background']}}
+        onPress={()=>{choose(it.id);append([]);advance(0);loadMore(it.id,1)}}><Label size={14} active={it.id===tag}>{it.name}</Label></Button>)}
+    </View>}
       {!expanded && <View style={[row,{justifyContent:'space-between'}]}>
         <Label size={19} bold>推荐歌单</Label>
         {tiles.length>6 && <Button onPress={()=>{expand(true)}} style={({pressed})=>[row,{height:44,opacity:pressed?0.55:1}]}><Label muted size={13}>更多</Label><Glyph name="chevron-right" size={15} color={t['c-font-label']}/></Button>}
@@ -154,7 +188,7 @@ function CatalogPage({selected,back,capture,open=()=>{}}:{capture?:Capture,
         {[0,1,2,3,4,5].map(i=><View key={i} style={{width:'31%',aspectRatio:1,borderRadius:14,backgroundColor:t['c-border-background']}}/>)}
       </View>}
       <View style={[row,{ flexWrap:'wrap', justifyContent:'space-between', marginTop:12,marginBottom:24,rowGap:16,alignItems:"flex-start" }]}>
-        {tiles.slice(0,expanded?tiles.length:6).map(item => <Button key={item.id} onPressIn={()=>capture?.(anchors.get((expanded?'all:':'home:')+item.id)??null,item.img)} style={({pressed}) => ({ width:'31%', gap:8, opacity:pressed?0.72:1 })} onPress={() => capture?capture(anchors.get((expanded?'all:':'home:')+item.id)??null,item.img,()=>open(item)):open(item)}>
+        {(expanded?[...new Map([...(tag?[]:tiles),...extra].map(it=>[it.id,it])).values()]:tiles.slice(0,6)).map(item => <Button key={item.id} onPressIn={()=>capture?.(anchors.get((expanded?'all:':'home:')+item.id)??null,item.img)} style={({pressed}) => ({ width:'31%', gap:8, opacity:pressed?0.72:1 })} onPress={() => capture?capture(anchors.get((expanded?'all:':'home:')+item.id)??null,item.img,()=>open(item)):open(item)}>
           {({pressed})=><><Pulse pressed={pressed} depth={0.98}><Art anchor={v=>{if(v)anchors.set((expanded?'all:':'home:')+item.id,v);else anchors.delete((expanded?'all:':'home:')+item.id)}} url={item.img} fluid /></Pulse><View style={{minHeight:Math.ceil(13*1.5*fontScale)*2}}><Label size={13} lines={2}>{item.name}</Label></View></>}
         </Button>)}
       </View>
@@ -164,14 +198,16 @@ function CatalogPage({selected,back,capture,open=()=>{}}:{capture?:Capture,
   return <Page depth={expanded?1:0}><ArtworkRevision.Provider value={revision}>{events}
     <RetainedPage hidden={expanded}>
     <FlatList onRefresh={update} refreshing={busy && !!tiles.length} data={boards}
-      keyExtractor={item=>item.id} onViewableItemsChanged={visibility} initialNumToRender={10}
+      keyExtractor={item=>item.id} onViewableItemsChanged={visibility} initialNumToRender={5}
       windowSize={5} showsVerticalScrollIndicator={false} contentContainerStyle={content}
       ListHeaderComponent={grid(false)}
     renderItem={({item,index})=><ChartPreview refresh={refresh} info={item} visible={!expanded && visible.includes(item.id)} index={index} open={openBoard}/>}
     />
     </RetainedPage>
     {expanded && <FlatList data={[]} renderItem={()=>null} ListHeaderComponent={grid(true)}
-      onRefresh={update} refreshing={busy && !!tiles.length} showsVerticalScrollIndicator={false} contentContainerStyle={content}/>}
+      onRefresh={()=>loadMore(tag,1,true)} refreshing={loadingMore && cursor===0} onEndReachedThreshold={0.5}
+      onEndReached={!loadingMore && !retryMore && cursor<lastPage?()=>loadMore(tag,cursor+1):undefined}
+      ListFooterComponent={retryMore?<Action title="重新加载" icon="refresh-cw" press={()=>loadMore(tag,cursor+1)}/>:loadingMore?<ActivityIndicator/>:null} showsVerticalScrollIndicator={false} contentContainerStyle={content}/>}
   </ArtworkRevision.Provider></Page>
 }
 
@@ -179,7 +215,6 @@ function CatalogPage({selected,back,capture,open=()=>{}}:{capture?:Capture,
 
 const ChartPreview=memo(function ChartPreview({info,index,visible,open,refresh}:{refresh:number,info:Tile,index:number,visible:boolean,open:(info:Tile,view?:View|null,url?:string)=>void}) {
   const {width,fontScale}=useWindowDimensions()
-  const featured=index<3
   const narrow=width<360 || fontScale>1.15
   const side=Math.round(Math.max(72,Math.min(108,(width-64)*0.32/Math.max(1,fontScale))))
   const seen=useRef<number>()
@@ -202,14 +237,14 @@ const ChartPreview=memo(function ChartPreview({info,index,visible,open,refresh}:
   const [ready,loaded]=useState<string|null>()
   const enabled=useLibraryValue('tint')
   const tone=useCoverTone(enabled?url:null,ready===url && focused && visible,art)
-  return <View style={[panel(t.isDark),{marginTop:featured?12:8,overflow:'hidden'}]}>
-    <View pointerEvents="none" style={{position:"absolute",top:0,left:0,right:0,bottom:0,opacity:featured?1:0.56}}><Wash color={tone || t['c-content-background']} dark={t.isDark}/></View>
+  return <View style={[panel(t.isDark),{marginTop:12,overflow:'hidden'}]}>
+    <View pointerEvents="none" style={{position:"absolute",top:-4,left:-4,right:-4,bottom:-4}}><Wash color={tone || t['c-content-background']} dark={t.isDark}/></View>
     <Button onPress={()=>open(info,art.current,url??undefined)} style={({pressed})=>[row,{gap:narrow?8:12,padding:12,opacity:pressed?0.75:1}]}>
-      <View ref={art} collapsable={false}><Art size={featured?side:Math.round(side*0.68)} url={url} onReady={()=>loaded(url)}/></View>
+      <View ref={art} collapsable={false}><Art size={side} url={url} onReady={()=>loaded(url)}/></View>
       <View style={{flex:1,gap:4}}>
-        <View style={{paddingRight:32}}><Label bold size={featured?17:16} lines={2}>{info.name}</Label></View>
+        <View style={{paddingRight:32}}><Label bold size={17} lines={2}>{info.name}</Label></View>
         {!tracks.length && !!info.time && <Label muted size={12}>{info.time}</Label>}
-        {tracks.slice(0,featured?3:1).map((song,i)=><View key={i} style={[row,{gap:4}]}>
+        {tracks.slice(0,3).map((song,i)=><View key={i} style={[row,{gap:4}]}>
           <View style={{width:20}}><Label numeric size={12} muted>{String(i+1).padStart(2,'0')}</Label></View>
           <View style={{flex:1}}><Label size={13}>{song.name}</Label></View>
           {!!song.singer && <View style={{maxWidth:narrow?'32%':'36%',flexShrink:1}}><Label muted size={12}>{song.singer}</Label></View>}

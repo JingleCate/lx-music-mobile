@@ -41,7 +41,7 @@ function PlayerDock({tab,go}:{tab:number,go:(tab:number)=>void}) {
   const mini=!!dock && dock.height>90
   useEffect(()=>{
     if(!mini || full)return
-    const timer=setTimeout(()=>{void loadPlayer().catch(()=>{})},450)
+    const timer=setTimeout(()=>{void loadPlayer().catch(()=>{})},120)
     return ()=>clearTimeout(timer)
   },[mini,full])
   const dismiss=useMemo(()=>()=>showPlayer(false),[])
@@ -134,7 +134,7 @@ export default function Shell() {
     })
   }, [history])
   const data = list === 'recent' ? historySongs : songs
-  const title = list==='recent'?'最近播放':list==='love'?'喜欢的歌':list==='default'?'旧版收藏':lists.find(l=>l.id===list)?.name ?? '歌单'
+  const title = list==='recent'?'最近播放':list==='love'?'喜欢的歌':lists.find(l=>l.id===list)?.name ?? '歌单'
   return <View style={{ flex: 1, paddingTop: top, backgroundColor: canvas(theme.isDark) }}>
     <StatusBar />
     <PromptHost />

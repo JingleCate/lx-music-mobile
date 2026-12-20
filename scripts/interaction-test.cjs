@@ -201,6 +201,15 @@ async function selectionTest() {
   await Promise.all([first,second])
   assert.deepEqual(played,['b'])
   assert.equal(songs[0].id,'b')
+  const finish=()=>new Promise(res=>setImmediate(res))
+  await service.playSelection('long','a',[{id:'a'}],async()=>[{id:'a'},{id:'c'}])
+  await finish()
+  assert.deepEqual(songs.map(it=>it.id),['a','c'])
+  await service.playSelection('long','a',[{id:'a'}],()=>new Promise(resolve=>{release=resolve}))
+  await service.editQueue(async()=>{songs=[]})
+  release([{id:'a'},{id:'c'}])
+  await finish()
+  assert.deepEqual(songs,[])
 }
 async function seekTest() {
   const player = { isPlay:false, musicInfo:{id:'a'}, progress:{nowPlayTime:10} }

@@ -69,10 +69,16 @@ export function WordPaint({words,motion,ms}:{words:Word[],motion:boolean,ms:numb
   const cursor=index<0?words.length:index
   const current=words[cursor]
   const active=current && ms>=current.at
+  const {line,offsets}=useMemo(()=>{
+    let line=''
+    const offsets=[0]
+    for(const word of words){line+=word.text;offsets.push(line.length)}
+    return {line,offsets}
+  },[words])
   return <>
-    <Text style={{fontWeight:'700',color:accent}}>{words.slice(0,cursor).map(w=>w.text).join('')}</Text>
+    <Text style={{fontWeight:'700',color:accent}}>{line.slice(0,offsets[cursor])}</Text>
     {active && <Text style={{fontWeight:'700',color:motion?wordColor(ms,current.at,current.end,ink,accent):accent}}>{current.text}</Text>}
-    <Text style={{fontWeight:'700',color:ink}}>{words.slice(cursor+(active?1:0)).map(w=>w.text).join('')}</Text>
+    <Text style={{fontWeight:'700',color:ink}}>{line.slice(offsets[cursor+(active?1:0)])}</Text>
   </>
 }
 

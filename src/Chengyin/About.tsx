@@ -10,7 +10,7 @@ import { Label, row, SettingTitle } from './Controls'
 import { SettingRows, DialogButton } from './ui'
 import Glyph from './Glyph'
 import { cancelDownload, downloadUpdate, installUpdate, readDownload, subscribeDownload } from './updateDownload'
-import { version } from './version'
+import { changes, version } from './version'
 import { useNotice } from './notice'
 import { checkUpdates, compareVersions, type Release } from './updates'
 import { neutral, settingCard, surfaceColor, secondary } from './design'
@@ -120,7 +120,7 @@ export default function About(){
     </View>
     <Label muted bold size={13}>应用资料</Label>
     <View style={card}><SettingRows>
-      {section('更新记录','later',version+'\n'+(notes||'· 优化迷你播放器展开时的背景衔接\n· 新增澄音橙主题和亮绿色调\n· 支持应用内下载更新和系统文件导出\n· 优化榜单取色与长歌单自动加载'))}
+      {section('更新记录','later',version+'\n'+(notes||changes))}
       {section('应用信息','information-circle-outline','包名  app.chengyin.mobile\n当前版本  '+version+'\n适用架构  ARM64\n基于 LX Music Mobile 的独立 Android 分支。')}
       {section('隐私与数据','server-outline','检查和下载更新会访问 GitHub。安装前会校验文件和签名，并由系统请求确认。开启锁屏歌词后，系统及有媒体读取权限的应用可获取歌词。同步使用你设置的服务器。音源脚本启用后可访问网络，请只导入可信脚本。卸载前请将歌单导出到应用外。')}
       {section('开源许可与使用说明','book-open','基于 lyswhut 与贡献者的 LX Music Mobile 修改，遵循 Apache License 2.0。界面图标使用 Lucide（ISC / MIT 许可）。应用不附带音乐或音源脚本。')}

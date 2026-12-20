@@ -45,6 +45,7 @@ export default function Listen({select, recent,recentPic,capture}: {recentPic?:s
     const refresh = (ids?:string[]) => {
       setCount(getList(playerListId).length)
       for (const list of lists) {
+        if(list.id==='default')continue
         if (ids && !ids.includes(list.id)) continue
         const n = (versions.get(list.id) ?? 0)+1
         versions.set(list.id,n)
@@ -109,10 +110,6 @@ export default function Listen({select, recent,recentPic,capture}: {recentPic?:s
       })}
     </View>
     </>}
-    {!!summaries.default?.count && <Button onPress={()=>select('default')} style={[row,{gap:12}]}>
-      <Art url={summaries.default.pic}/><View style={{flex:1}}><Label medium>旧版收藏</Label><Label muted size={13}>原默认歌单 · {summaries.default.count} 首</Label></View>
-      <Glyph name="chevron-right" size={18} color={secondary(t.isDark)}/>
-    </Button>}
     {!!saved.length && <Label bold size={19}>收藏歌单</Label>}
     {saved.map(s=><Button key={s.source+':'+s.id} onPress={()=>show(s)} style={[row,{gap:12}]}><Art url={s.img}/><View style={{flex:1}}><Label bold>{s.name}</Label>{!!s.author&&<Label muted size={13}>{s.author}</Label>}</View></Button>)}
     <Dialog visible={edit!==undefined} dismiss={()=>{if(!busy) close()}}

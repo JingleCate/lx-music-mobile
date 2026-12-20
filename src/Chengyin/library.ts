@@ -30,29 +30,47 @@ export interface Model {
 const key = '@chengyin/library/v1'
 const defaults: Model = { platform:'wy', recent: [], order: [], pinned: [], grid: true, motion: true, tint: true }
 let model = defaults
+let persisted=defaults
+let readable=true
+function notifyFailure(){
+  void import('@/utils/tools').then(({toast})=>toast('本地数据保存失败，请检查可用空间'))
+}
 const listeners = new Set<() => void>()
 let writes = Promise.resolve()
 const ready = AsyncStorage.getItem(key).then(raw => {
   if (!raw) return
   const data = JSON.parse(raw) as Model
   if ([data.recent, data.pinned, data.order].every(Array.isArray)) model = { ...defaults, ...data }
-}).catch(() => {}).then(() => { listeners.forEach(notify => notify()) })
+  model.recent=model.recent.filter(item=>item.list!=='default')
+  persisted=model
+}).catch(() => { readable=false;notifyFailure() }).then(() => { listeners.forEach(notify => notify()) })
 
 const subscribe = (notify: () => void) => {
   listeners.add(notify)
   return () => { listeners.delete(notify) }
 }
 
-export const change = (fn: (previous: Model) => Partial<Model>) => {
-  void ready.then(() => {
+export const readLibrary=async()=>{await ready;await writes;if(!readable)throw Error('读取失败');return model}
+export const saveLibrary = (fn: (previous: Model) => Partial<Model>) => {
+  return ready.then(() => {
+    if(!readable)throw Error('读取失败')
     const patch = fn(model)
     if (!(Object.keys(patch) as Array<keyof Model>).some(key => !Object.is(model[key], patch[key]))) return
     model = { ...model, ...patch }
     listeners.forEach(notify => notify())
-    const value = JSON.stringify(model)
-    writes = writes.then(async() => AsyncStorage.setItem(key, value)).catch(() => {})
+    const next=model
+    const task=writes.then(async()=>{
+      try{await AsyncStorage.setItem(key,JSON.stringify(next))}
+      catch{await AsyncStorage.setItem(key,JSON.stringify(next))}
+      persisted=next
+    })
+    writes=task.catch(()=>{
+      if(model===next){model=persisted;listeners.forEach(notify=>notify())}
+    })
+    return task
   })
 }
+export const change=(fn:(previous:Model)=>Partial<Model>)=>{void saveLibrary(fn).catch(notifyFailure)}
 export function useLibraryValue<K extends keyof Model>(key: K): Model[K] {
   return useSyncExternalStore(subscribe, () => model[key])
 }

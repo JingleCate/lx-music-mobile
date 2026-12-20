@@ -1,5 +1,5 @@
 import { transitions } from './motionSpec'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, BackHandler, PanResponder } from 'react-native'
 import { pop } from '@/navigation'
 
@@ -7,7 +7,7 @@ export function useDismiss(componentId:string,height:number,motion:boolean,dismi
   const [offset]=useState(()=>new Animated.Value(motion && dismiss ? 1 : 0))
   const closing=useRef(false)
   const entered=useRef(false)
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if(!motion || !dismiss){entered.current=true;offset.setValue(0);return}
     if(!ready || entered.current || closing.current)return
     const enter=Animated.timing(offset,{toValue:0,...transitions.playerOpen,useNativeDriver:true,isInteraction:true})

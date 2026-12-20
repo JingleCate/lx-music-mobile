@@ -1,3 +1,4 @@
+import { sessionStatus } from './lockLyrics'
 import { neutral } from './design'
 import Glyph from './Glyph'
 import { Button } from './gluestack'
@@ -44,7 +45,18 @@ export default function Debug({ compact = false }) {
     result('检测中…')
     try {
       const start = await getPosition()
-      await new Promise(resolve => setTimeout(resolve, 2400))
+      let previous=performance.now(),longest=0,samples=0
+      const tick=()=>{
+        if(token!==sequence.current)return
+        const now=performance.now()
+        longest=Math.max(longest,now-previous)
+        previous=now
+        samples++
+        frame=requestAnimationFrame(tick)
+      }
+      let frame=requestAnimationFrame(tick)
+      await new Promise(resolve=>setTimeout(resolve,2400))
+      cancelAnimationFrame(frame)
       const [end, state, gain, info] = await Promise.all([
         getPosition(), TrackPlayer.getState(), TrackPlayer.getVolume().catch(() => undefined),
         NativeModules.ChengyinArtwork?.audioSnapshot?.().catch(() => undefined),
@@ -56,7 +68,7 @@ export default function Debug({ compact = false }) {
         volume, gain, system: info?.volume, playing: state === State.Playing,
         buffering: state === State.Buffering || state === State.Connecting,
         failed: playback.read() === 'error',
-      }))
+      })+(samples?'\nJS 帧采样 '+samples+' 次 · 最长间隔 '+Math.round(longest)+' ms':''))
     } catch { if (token === sequence.current) result('无法读取播放器状态或进度') }
   }
   const [details, expand]=useState(false)
@@ -84,6 +96,7 @@ export default function Debug({ compact = false }) {
         [State.Connecting, '连接中'], [State.Ready, '就绪'], [State.Stopped, '停止'], [State.None, '空闲'],
       ])
       snapshot([
+        '锁屏歌词  '+sessionStatus.message,
         '原生状态  ' + (state.status === 'fulfilled' ? names.get(state.value) ?? '未知' : '读取失败'),
         '缓冲位置  ' + (buffered.status === 'fulfilled' ? buffered.value.toFixed(1) + ' 秒' : '读取失败'),
         '播放器音量  ' + (gain.status === 'fulfilled' ? Math.round(gain.value * 100) + '%' : '读取失败'),

@@ -21,7 +21,7 @@ import { usePlaying } from './usePlaying'
 import SongRow from './SongRow'
 import { usePlayInfo, usePlayerMusicInfo } from '@/store/player/hook'
 import { getList } from '@/core/player/playInfo'
-import { playSelection } from './playback'
+import { editQueue, playSelection } from './playback'
 import { createContext, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, StyleSheet, useWindowDimensions, FlatList, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
@@ -31,6 +31,12 @@ import { moveTempToFront, removeTempPlayList } from '@/core/player/tempPlayList'
 
 // Stack the actual FlatList cells. Raising only the nested card lets the
 // following cell paint over it when dragging down.
+const keys=new WeakMap<object,string>()
+let sequence=0
+function laterKey(item:object){
+  if(!keys.has(item))keys.set(item,'later-'+(++sequence))
+  return keys.get(item)!
+}
 const DraggedRow=createContext(-1)
 function QueueCell({index,style,onLayout,onFocusCapture,children}:CellRendererProps<unknown>){
   const raised=useContext(DraggedRow)===index
@@ -45,6 +51,7 @@ export default function Queue({close}:{close:()=>void}) {
   const clear = async()=>{
     ask(false)
     try {
+      await editQueue(async()=>{
       await stop()
       clearTempPlayeList()
       clearPlayedList()
@@ -52,6 +59,7 @@ export default function Queue({close}:{close:()=>void}) {
       setPlayMusicInfo(null,null)
       setSongs([])
       close()
+      })
     } catch {toast('停止播放失败')}
   }
   // Detach the playing sequence before editing it. Never remove from the source playlist.
@@ -64,6 +72,10 @@ export default function Queue({close}:{close:()=>void}) {
       const from=source.findIndex(s=>s.id===id)
       if (source.length!==songs.length || from<0 || from===to) return
       const remaining=to===undefined ? source.filter(s=>s.id!==id) : reorder(source,from,to)
+      await editQueue(async()=>{
+      const latest=getList(playerListId)
+      if(player.playInfo.playerListId!==playerListId || player.playMusicInfo.musicInfo!==original ||
+        latest.length!==songs.length || latest.some((it,i)=>it.id!==songs[i].id))return
       await overwriteListMusics(LIST_IDS.TEMP,remaining)
       if (player.playInfo.playerListId!==playerListId || player.playMusicInfo.musicInfo!==original) return
       setPlayListId(LIST_IDS.TEMP)
@@ -71,6 +83,7 @@ export default function Queue({close}:{close:()=>void}) {
       clearPlayedList()
       updatePlayIndex()
       setSongs(remaining)
+      })
     } catch {toast('无法更新播放队列')} finally {editing.current=false}
   }
   const { playerListId } = usePlayInfo()
@@ -134,10 +147,16 @@ export default function Queue({close}:{close:()=>void}) {
     })
     return ()=>{cancelAnimationFrame(frame);pulse.stop();flash.setValue(0)}
   },[index,height,manual,items.length,rowHeight,motion,flash])
-  const drag = useRef<{start:number,from:number,source:typeof rows,settling:boolean}>()
+  const edgeFrame=useRef<number>()
+  const stopEdge=()=>{
+    if(edgeFrame.current!==undefined)cancelAnimationFrame(edgeFrame.current)
+    edgeFrame.current=undefined
+  }
+  const drag = useRef<{origin:number,y:number,start:number,from:number,source:typeof rows,settling:boolean}>()
   const [dragOffset]=useState(()=>new Animated.Value(0))
   const [dragging,setDragging]=useState(-1)
   const cancel=()=>{
+    stopEdge()
     drag.current=undefined
     dragOffset.setValue(0)
     setDragging(-1)
@@ -145,10 +164,10 @@ export default function Queue({close}:{close:()=>void}) {
   useLayoutEffect(()=>{
     if(drag.current && drag.current.source!==rows)cancel()
   },[rows])
-  useEffect(()=>()=>{drag.current=undefined;dragOffset.stopAnimation()},[dragOffset])
+  useEffect(()=>()=>{stopEdge();drag.current=undefined;dragOffset.stopAnimation()},[dragOffset])
   const began = (from:number,start:number)=>{
     if(editing.current || drag.current || (!playerListId && from>=items.length))return
-    drag.current={start,from,source:rows,settling:false}
+    drag.current={origin:scrollY.current,y:start,start,from,source:rows,settling:false}
     dragOffset.setValue(0)
     browse(true)
     setDragging(from)
@@ -160,11 +179,27 @@ export default function Queue({close}:{close:()=>void}) {
     const later=d.from<items.length
     const first=later?0:items.length
     const last=later?items.length-1:rows.length-1
-    const displacement=Math.min((last-d.from)*rowHeight,Math.max((first-d.from)*rowHeight,y-d.start))
+    d.y=y
+    const displacement=Math.min((last-d.from)*rowHeight,Math.max((first-d.from)*rowHeight,y-d.start+scrollY.current-d.origin))
     if(!finish){
       dragOffset.setValue(displacement)
+      const layout=queueLayout(d.from,items.length,rowHeight)
+      const center=layout.offset+layout.length-rowHeight/2+displacement-scrollY.current
+      const speed=center<rowHeight?-6:center>height-rowHeight?6:0
+      const bottom=queueLayout(last,items.length,rowHeight)
+      const target=Math.max(0,Math.min(bottom.offset+bottom.length-height,scrollY.current+speed))
+      if(speed && height>2*rowHeight && edgeFrame.current===undefined && (target-scrollY.current)*speed>0){
+        edgeFrame.current=requestAnimationFrame(()=>{
+          edgeFrame.current=undefined
+          if(drag.current!==d || d.settling)return
+          ref.current?.scrollToOffset({offset:target,animated:false})
+          scrollY.current=target
+          move(d.y)
+        })
+      }
       return
     }
+    stopEdge()
     const to=d.from+Math.round(displacement/rowHeight)
     d.settling=true
     const commit=async()=>{
@@ -220,8 +255,8 @@ export default function Queue({close}:{close:()=>void}) {
       <View style={[inline,{gap:12}]}><DialogButton label="取消" press={()=>ask(false)}/><DialogButton label="清空" icon="trash-2" danger press={()=>{void clear()}}/></View>
     </Dialog>
     <DraggedRow.Provider value={raised}>
-    <FlatList CellRendererComponent={QueueCell} removeClippedSubviews={false} scrollEnabled={dragging<0} extraData={raised} ref={ref} getItemLayout={(_,i)=>queueLayout(i,items.length,rowHeight)} onLayout={e=>measure(e.nativeEvent.layout.height)} onScroll={e=>{scrollY.current=e.nativeEvent.contentOffset.y}} scrollEventThrottle={32} onScrollBeginDrag={()=>browse(true)} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft:18,paddingRight:14 }} data={rows} initialNumToRender={10} maxToRenderPerBatch={8} windowSize={7}
-      keyExtractor={(row, index) => row.kind === 'song' ? 'song-' + row.item.id + '-' + (index - items.length) : 'later-' + row.item.musicInfo.id + '-' + index}
+    <FlatList CellRendererComponent={QueueCell} removeClippedSubviews={false} scrollEnabled={dragging<0} extraData={raised} ref={ref} getItemLayout={(_,i)=>queueLayout(i,items.length,rowHeight)} onLayout={e=>measure(e.nativeEvent.layout.height)} onScroll={e=>{scrollY.current=e.nativeEvent.contentOffset.y}} scrollEventThrottle={16} onScrollBeginDrag={()=>browse(true)} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft:18,paddingRight:14 }} data={rows} initialNumToRender={10} maxToRenderPerBatch={8} windowSize={7}
+      keyExtractor={row=>row.kind==='song'?'song-'+row.item.id:laterKey(row.item)}
       ListHeaderComponent={<View>
         {!!items.length && <View style={[inline,{height:46,justifyContent:'space-between'}]}><Label muted>稍后播放 · {items.length}</Label>{button('清空稍后播放',clearTempPlayeList)}</View>}
       </View>}
