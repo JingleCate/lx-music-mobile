@@ -20,13 +20,13 @@ export function Action({ icon, title, press, size = control.glyph, active }: { i
   </Button>
 }
 export const ArtworkRevision = React.createContext(0)
-export function Art({ url, size = 48, fluid, wide = false, onReady }: { url?: string | null, size?: number, fluid?: boolean, wide?: boolean, onReady?: () => void }) {
+export function Art({ url, size = 48, fluid, wide = false, onReady, anchor }: { anchor?: React.Ref<View>, url?: string | null, size?: number, fluid?: boolean, wide?: boolean, onReady?: () => void }) {
   const t = useTheme()
   const revision=React.useContext(ArtworkRevision)
   const previous=useRef(revision)
   const reload=revision!==previous.current && revision>0
   React.useEffect(()=>{previous.current=revision},[revision])
-  return <View style={{ width: wide || fluid ? '100%' : size, aspectRatio: fluid ? 1 : undefined, height: fluid ? undefined : size, overflow: 'hidden', borderRadius: wide ? 0 : fluid ? radius.small : size > 80 ? radius.card : radius.thumb, backgroundColor: t['c-primary-alpha-800'] }}>
+  return <View ref={anchor} collapsable={anchor?false:undefined} style={{ width: wide || fluid ? '100%' : size, aspectRatio: fluid ? 1 : undefined, height: fluid ? undefined : size, overflow: 'hidden', borderRadius: wide ? 0 : fluid ? radius.small : size > 80 ? radius.card : radius.thumb, backgroundColor: t['c-primary-alpha-800'] }}>
     {!url && <View style={{flex:1,alignItems:'center',justifyContent:'center'}}>
       <View style={{position:'absolute',width:'72%',aspectRatio:1,borderRadius:500,backgroundColor:t['c-primary'],opacity:0.09}}/>
       <View style={{position:'absolute',width:'54%',aspectRatio:1,borderRadius:500,backgroundColor:t['c-primary'],opacity:0.11}}/>

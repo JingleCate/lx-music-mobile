@@ -17,9 +17,9 @@ export default memo(function Light({cover,radius=24,topOnly=false}:{
   return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{overflow:'hidden',
     borderTopLeftRadius:radius,borderTopRightRadius:radius,
     borderBottomLeftRadius:topOnly?0:radius,borderBottomRightRadius:topOnly?0:radius}]}>
-    <Frost style={[StyleSheet.absoluteFill,{opacity:t.isDark?0.055:0.065}]}/>
-    {artwork && <Image blurRadius={24} resizeMethod="resize" source={{uri:artwork.startsWith('/')?'file://'+artwork:artwork}}
-      style={{...StyleSheet.absoluteFillObject,opacity:t.isDark?0.045:0.03}}/>}
+    <Frost style={[StyleSheet.absoluteFill,{opacity:topOnly?0.17:0.14}]}/>
+    {artwork && <Image blurRadius={38} resizeMethod="resize" source={{uri:artwork.startsWith('/')?'file://'+artwork:artwork}}
+      style={{...StyleSheet.absoluteFillObject,opacity:t.isDark?0.035:0.025}}/>}
     <Svg width="100%" height="100%">
       <Defs>
         <LinearGradient id={id+'edge'} x1="0%" y1="0%" x2="22%" y2="100%">

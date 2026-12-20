@@ -24,7 +24,7 @@ export default function QueueButton({ card, compact, count }: { count?:number, c
         {card && <Label muted size={12}>{count} 首</Label>}
       </Button>
       {visible ? <Sheet close={close} queue>
-            <ToastProvider><SongMenuHost><Queue close={close} /></SongMenuHost></ToastProvider>
+            <ToastProvider><SongMenuHost queue><Queue close={close} /></SongMenuHost></ToastProvider>
       </Sheet> : null}
     </>
   )

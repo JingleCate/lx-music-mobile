@@ -79,14 +79,14 @@ export function progressAt(x: number, width: number, duration: number) {
 }
 
 export function queueRowHeight(fontScale:number) {
-  return Math.max(64, Math.ceil(60 * fontScale) + 4)
+  return Math.max(56, Math.ceil(42 * fontScale) + 12)
 }
 
-export function queueLayout(index: number, later: number, rowHeight=64) {
+export function queueLayout(index: number, later: number, rowHeight=56) {
   const header = later ? 46 : 0
   const section = later && index >= later ? 44 : 0
-  const offset = header + Math.min(index,later)*(rowHeight+10) + Math.max(0,index-later)*rowHeight
-  return {index, offset:offset+(index>later?section:0), length:index<later?rowHeight+10:rowHeight+(index===later?section:0)}
+  const offset = header + index*rowHeight
+  return {index, offset:offset+(index>later?section:0), length:rowHeight+(index===later?section:0)}
 }
 
 export function bookmarkMatches(a: {source:string,id:string,chart?:boolean}, b: {source:string,id:string,chart?:boolean}) {
@@ -113,4 +113,39 @@ export function characterTimes(raw:string,start:number,text:string,next?:number)
     chars.forEach((char,i)=>units.push({text:char,at:span.at+i*duration,end:span.at+(i+1)*duration}))
   }
   return units
+}
+
+// Adjust brightness without rotating the selected hue. Lyrics sit on a moving wash.
+export function lyricInk(color:string,dark:boolean,background?:string) {
+  if(!/^#[a-f0-9]{6}$/i.test(color))return dark?'#ffffff':'#18181b'
+  const channels=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))
+  const rgb=channels(color)
+  const cover=background && /^#[a-f0-9]{6}$/i.test(background)?channels(background):rgb
+  const lightness=([r,g,b]:number[])=>0.2126*r+0.7152*g+0.0722*b
+  // Reserve contrast for the darkest/lightest part of the moving gradient.
+  const shade=lightness(cover)/255
+  const target=dark?0.47+0.15*shade:0.117-0.035*(1-shade)
+  for(let step=0;step<=20;step++){
+    const values=rgb.map(c=>Math.round(c+((dark?255:0)-c)*step/20))
+    const [r,g,b]=values.map(c=>c<=10?c/3294.6:Math.pow((c/255+0.055)/1.055,2.4))
+    const light=lightness([r,g,b])
+    if(dark?light>=target:light<=target)return '#'+values.map(v=>v.toString(16).padStart(2,'0')).join('')
+  }
+  return color
+}
+
+const qualityNames: Record<LX.Quality,string> = {
+  '128k':'128K','192k':'192K','320k':'320K',
+  flac:'FLAC',flac24bit:'FLAC 24bit',ape:'APE 无损',wav:'WAV',
+}
+
+export function qualityTags(song:LX.Music.MusicInfo,supported?:LX.Quality[]) {
+  if(song.source==='local')return [song.meta.ext?.toUpperCase() || '本地文件']
+  const declared=new Set<string>([
+    ...(song.meta.qualitys ?? []).map(item=>item.type),
+    ...Object.keys(song.meta._qualitys ?? {}).filter(k=>song.meta._qualitys?.[k as LX.Quality]),
+  ])
+  return (Object.keys(qualityNames) as LX.Quality[])
+    .filter(k=>declared.has(k) && (!supported || supported.includes(k)))
+    .map(k=>qualityNames[k])
 }

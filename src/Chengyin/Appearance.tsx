@@ -24,7 +24,7 @@ export default function Appearance() {
   }
   return (
     <>
-      <View style={{ flexDirection: 'row', gap: 12, paddingTop:16,paddingBottom:12 }}>
+      <View style={{ flexDirection: 'row', gap: 8, paddingTop:16,paddingBottom:12 }}>
         {['浅色', '深色', '跟随系统'].map((name, i) => (
           <Button key={name} accessibilityRole="radio" accessibilityState={{ checked: mode === i }}
             style={{ flex: 1, alignItems: 'center',gap:8 }} onPress={() => { select(i) }}>
@@ -37,7 +37,7 @@ export default function Appearance() {
                 </View>
               ))}
             </View>
-            <Label size={13} bold={mode===i} active={mode===i}>{name}</Label>
+            <Label size={13} lines={2} bold={mode===i} active={mode===i}>{name}</Label>
           </Button>
         ))}
       </View>
@@ -52,8 +52,10 @@ export default function Appearance() {
           return (
             <Button key={name} accessibilityLabel={name} accessibilityRole="radio" accessibilityState={{ checked: selected }}
               onPress={() => { change(() => ({ accent: i })) }} style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.isDark ? dark : light }}>
-                {selected ? <Glyph name="check" size={17} color={theme.isDark || i===3 || i===4 ? '#101012' : '#fff'}/> : null}
+              <View style={{padding:3,borderRadius:18,borderWidth:1.5,borderColor:selected?theme['c-primary']:'transparent'}}>
+                <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.isDark ? dark : light }}>
+                  {selected ? <Glyph name="check" size={17} color={theme.isDark || i===3 || i===4 ? '#101012' : '#fff'}/> : null}
+                </View>
               </View>
             </Button>
           )

@@ -18,6 +18,32 @@ import com.facebook.react.uimanager.ThemedReactContext;
 final class FrostManager extends SimpleViewManager<View> {
   @Override public String getName() { return "ChengyinFrost"; }
 
+  // Two separable passes on the tiny snapshot soften edges without per-frame work.
+  private static void soften(Bitmap image) {
+    int w = image.getWidth(), h = image.getHeight();
+    int[] pixels = new int[w*h], tmp = new int[w*h];
+    image.getPixels(pixels, 0, w, 0, 0, w, h);
+    for (int pass = 0; pass < 4; pass++) {
+      int[] src = pass % 2 == 0 ? pixels : tmp;
+      int[] dst = pass % 2 == 0 ? tmp : pixels;
+      for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+          int r = 0, g = 0, b = 0;
+          for (int d = -2; d <= 2; d++) {
+            int pos = pass % 2 == 0 ? y*w + Math.max(0, Math.min(w-1, x+d))
+                : Math.max(0, Math.min(h-1, y+d))*w + x;
+            int c = src[pos];
+            r += (c >> 16) & 255;
+            g += (c >> 8) & 255;
+            b += c & 255;
+          }
+          dst[y*w+x] = android.graphics.Color.rgb(r/5, g/5, b/5);
+        }
+      }
+    }
+    image.setPixels(pixels, 0, w, 0, 0, w, h);
+  }
+
   @Override protected View createViewInstance(ThemedReactContext context) {
     return new View(context) {
       private Bitmap backdrop;
@@ -44,6 +70,7 @@ final class FrostManager extends SimpleViewManager<View> {
         try {
           PixelCopy.request(window, small, result -> {
             if (result != PixelCopy.SUCCESS || request != generation || !isAttachedToWindow()) return;
+            soften(small);
             backdrop = Bitmap.createScaledBitmap(small, Math.max(1, small.getWidth()/2),
                 Math.max(1, small.getHeight()/2), true);
             bounds.set(origin[0], origin[1], origin[0]+w, origin[1]+h);

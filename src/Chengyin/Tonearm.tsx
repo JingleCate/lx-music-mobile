@@ -5,7 +5,9 @@ import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop 
 // Deck coordinates are 360 × 338. The tangent at the bend meets the headshell at 45°.
 const tube='M339 -23 L291 204 Q288 219 277 230 L251 256'
 
-export default memo(function Tonearm({size,arm}:{size:number,arm:Animated.Value}) {
+export default memo(function Tonearm({size,arm,dark}:{size:number,arm:Animated.Value,dark:boolean}) {
+  const steel=dark?['#292b32','#666972','#c6cad2','#838790','#4e5058','#23252c','#9498a2','#44464f']:['#55585e','#b4b6ba','#fff','#c6c8cc','#87898c','#505258','#eceef0','#a8aaae']
+  const edge=dark?'#c6c9d1':'#fff'
   const u=size/360
   // Pivot (328, 30) relative to the centre of the cropped SVG (284, 130).
   return <Animated.View pointerEvents="none" style={{
@@ -17,11 +19,11 @@ export default memo(function Tonearm({size,arm}:{size:number,arm:Animated.Value}
     <Svg width="100%" height="100%" viewBox="208 -34 152 328">
       <Defs>
         <LinearGradient id="chrome" x1="0%" y1="0%" x2="100%" y2="0%">
-          {['#55585e','#b4b6ba','#fff','#c6c8cc','#87898c','#505258','#eceef0','#a8aaae'].map((stopColor,i)=>
+          {steel.map((stopColor,i)=>
             <Stop key={i} offset={['0','.09','.23','.46','.60','.73','.84','1'][i]} stopColor={stopColor}/>)}
         </LinearGradient>
         <LinearGradient id="ceramic" x1="20%" y1="0%" x2="80%" y2="100%">
-          <Stop offset="0" stopColor="#fff"/><Stop offset=".55" stopColor="#f3f4f6"/><Stop offset="1" stopColor="#c8c9cd"/>
+          <Stop offset="0" stopColor={edge}/><Stop offset=".55" stopColor={dark?'#747881':'#f3f4f6'}/><Stop offset="1" stopColor={dark?'#373a42':'#c8c9cd'}/>
         </LinearGradient>
         <RadialGradient id="shade" cx="50%" cy="50%" rx="50%" ry="50%">
           <Stop offset="0" stopColor="#11131a" stopOpacity={0.52}/>
@@ -32,10 +34,10 @@ export default memo(function Tonearm({size,arm}:{size:number,arm:Animated.Value}
       <Circle cx="254" cy="263" r="23" fill="url(#shade)"/>
       <G strokeLinecap="round" fill="none">
         {[15,10,7].map((w,i)=><Path key={w} d={tube} transform="translate(3 4)" stroke="#151825" strokeOpacity={0.045+i*0.032} strokeWidth={w}/>)}
-        <Path d={tube} stroke="#64666c" strokeWidth="6.5"/>
-        <Path d={tube} stroke="#a2a4aa" strokeWidth="5" transform="translate(-0.3 -0.2)"/>
-        <Path d={tube} stroke="#edf0f4" strokeWidth="3.1" transform="translate(-0.6 -0.3)"/>
-        <Path d={tube} stroke="#fff" strokeWidth="1.25" transform="translate(-1 -0.5)"/>
+        <Path d={tube} stroke={dark?'#262831':'#64666c'} strokeWidth="6.5"/>
+        <Path d={tube} stroke={dark?'#595d67':'#a2a4aa'} strokeWidth="5" transform="translate(-0.3 -0.2)"/>
+        <Path d={tube} stroke={dark?'#959ba5':'#edf0f4'} strokeWidth="3.1" transform="translate(-0.6 -0.3)"/>
+        <Path d={tube} stroke={edge} strokeWidth="1.25" transform="translate(-1 -0.5)"/>
       </G>
       <G transform="rotate(12 328 30)">
         <Rect x="314" y="-15" width="28" height="21" rx="2" fill="url(#chrome)"/>
@@ -45,13 +47,13 @@ export default memo(function Tonearm({size,arm}:{size:number,arm:Animated.Value}
       </G>
       <G transform="rotate(45 251 256)">
         <Rect x="255" y="254" width="24" height="3" rx="1.5" fill="#a8a9ae"/>
-        <Rect x="255" y="254" width="24" height="1.3" rx="0.6" fill="#f5f6fa"/>
-        <Rect x="243" y="241" width="16" height="30" rx="8" fill="url(#ceramic)" stroke="#fff" strokeWidth="0.6"/>
-        <Circle cx="251" cy="263" r="3" fill="#f2f3f4" stroke="#c6c8cb" strokeWidth="0.8"/>
+        <Rect x="255" y="254" width="24" height="1.3" rx="0.6" fill={edge}/>
+        <Rect x="243" y="241" width="16" height="30" rx="8" fill="url(#ceramic)" stroke={edge} strokeWidth="0.6"/>
+        <Circle cx="251" cy="263" r="3" fill={dark?'#494b52':'#f2f3f4'} stroke="#c6c8cb" strokeWidth="0.8"/>
       </G>
       <Circle cx="330" cy="33" r="15.5" fill="#11131a" fillOpacity={0.16}/>
-      <Circle cx="328" cy="30" r="15" fill="url(#ceramic)" stroke="#fff" strokeWidth=".6"/>
-      <Circle cx="328" cy="30" r="8" fill="url(#ceramic)" stroke="#caced2" strokeWidth=".7"/>
+      <Circle cx="328" cy="30" r="15" fill="url(#ceramic)" stroke={edge} strokeWidth=".6"/>
+      <Circle cx="328" cy="30" r="8" fill="url(#ceramic)" stroke={dark?'#494c54':'#caced2'} strokeWidth=".7"/>
     </Svg>
   </Animated.View>
 })

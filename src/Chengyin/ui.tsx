@@ -21,7 +21,7 @@ export function Dialog({ visible, dismiss, children, tall, title, icon = 'inform
     enter.setValue(0)
     const a=Animated.timing(enter,{toValue:1,...transitions.enter,useNativeDriver:true})
     a.start()
-    return ()=>a.stop()
+    return ()=>{a.stop();enter.stopAnimation()}
   },[enter,visible,motion])
   const closing=useRef(false)
   useEffect(()=>{closing.current=false},[visible])
@@ -153,7 +153,7 @@ export function Sheet({children, close, back, queue, cover}:PropsWithChildren<{c
     <View style={{flex:1,justifyContent:'flex-end'}}>
       <Button accessibilityLabel="关闭面板" onPress={finish} style={StyleSheet.absoluteFill}/>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{opacity:offset.interpolate({inputRange:[0,1],outputRange:[1,0]}),backgroundColor:t.isDark?'rgba(0,0,0,0.30)':queue?'rgba(0,0,0,0.20)':'rgba(0,0,0,0.16)'}]}/>
-      <Animated.View onLayout={e=>{measure(Math.max(1,e.nativeEvent.layout.height))}} style={{height:queue?'66%':undefined,maxHeight:'82%',paddingBottom:space.section,...glass(t.isDark),elevation:5,borderTopLeftRadius:radius.modal,borderTopRightRadius:radius.modal,transform:[{translateY:motion?offset.interpolate({inputRange:[0,1],outputRange:[0,panelHeight]}):0}]}}>
+      <Animated.View onLayout={e=>{measure(Math.max(1,e.nativeEvent.layout.height))}} style={{height:queue?'70%':undefined,maxHeight:'82%',paddingBottom:space.section,...glass(t.isDark),elevation:4,borderTopLeftRadius:radius.modal,borderTopRightRadius:radius.modal,transform:[{translateY:motion?offset.interpolate({inputRange:[0,1],outputRange:[0,panelHeight]}):0}]}}>
         <Light cover={cover} topOnly radius={radius.modal}/>
         <View {...pan.panHandlers} style={{height:28,alignItems:'center',justifyContent:'center'}}><View style={{width:38,height:4,borderRadius:2,backgroundColor:t.isDark?'#ffffff27':'#15182422'}}/></View>
         {children}

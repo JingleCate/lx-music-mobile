@@ -1,3 +1,4 @@
+import Light from './Light'
 import { useCoverTone } from './coverTone'
 import { transitions } from './motionSpec'
 import { Pulse } from './Motion'
@@ -114,11 +115,12 @@ export default function BottomBar({ tab, go, openPlayer, measure }: {
       zIndex:3,paddingTop:control.top,
     }}>
       {hasMini && <View pointerEvents="none" style={{position:'absolute',left:0,right:0,top:0,bottom:0,overflow:'hidden',borderTopLeftRadius:24,borderTopRightRadius:24}}>
+        <Light topOnly/>
         <Svg width="100%" height="100%">
           <Defs><LinearGradient id={dockId} x1="0%" y1="0%" x2="0%" y2="100%">
-            <Stop offset="0" stopColor={theme.isDark?'#34343a':'#fff'} stopOpacity={0.9}/>
-            <Stop offset="0.04" stopColor={canvas(theme.isDark)} stopOpacity={0.97}/>
-            <Stop offset="0.08" stopColor={canvas(theme.isDark)} stopOpacity={1}/>
+            <Stop offset="0" stopColor={theme.isDark?'#34343a':'#fff'} stopOpacity={0.94}/>
+            <Stop offset="0.04" stopColor={canvas(theme.isDark)} stopOpacity={0.96}/>
+            <Stop offset="0.16" stopColor={canvas(theme.isDark)} stopOpacity={1}/>
             <Stop offset="1" stopColor={canvas(theme.isDark)}/>
           </LinearGradient></Defs>
           <Rect width="100%" height="100%" fill={'url(#'+dockId+')'}/>

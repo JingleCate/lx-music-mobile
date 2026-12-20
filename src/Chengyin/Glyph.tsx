@@ -16,7 +16,7 @@ export function IconTile({icon,danger=false}:{icon:string,danger?:boolean}){
   const t=useTheme()
   const ink=danger?(t.isDark?'#ff9895':'#c63f42'):t['c-primary-font-active']
   return <View style={{width:32,height:32,borderRadius:8,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
-    <View style={[StyleSheet.absoluteFill,{backgroundColor:ink,opacity:t.isDark?0.12:0.055}]}/>
+    <View style={[StyleSheet.absoluteFill,{backgroundColor:ink,opacity:danger?0.085:t.isDark?0.075:0.035}]}/>
     <Glyph name={icon} color={ink} size={18}/>
   </View>
 }

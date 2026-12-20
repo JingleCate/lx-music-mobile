@@ -21,12 +21,12 @@ export const canvas = (dark:boolean) => dark ? '#09090b' : '#f6f6f7'
 export const neutral = (dark:boolean) => dark ? '#29292e' : '#f2f3f5'
 
 export const glass = (dark:boolean) => ({
-  backgroundColor: dark ? '#191a1f' : '#f6f8fb',
+  backgroundColor: dark ? 'rgba(25,26,31,0.92)' : 'rgba(248,249,251,0.93)',
   borderColor: dark ? '#ffffff24' : '#ffffffb8', borderWidth:0.8,
   shadowColor:dark?'#000':'#283247',
 })
 export const dockOverlap = 8
 
 export const settingCard=(dark:boolean)=>({
-  ...panel(dark),paddingHorizontal:space.lg,marginTop:space.sm,marginBottom:space.xl,
+  ...panel(dark),paddingHorizontal:space.lg,marginTop:space.md,marginBottom:space.xl,
 })

@@ -1,5 +1,7 @@
+import { useCoverTone } from './coverTone'
+import { useCoverTransition, type Capture } from './CoverTransition'
 import { LibraryFocus } from './LibraryFocus'
-import { Page } from './Entrance'
+import { Page, RetainedPage } from './Entrance'
 import { Pulse } from './Motion'
 import { dockOverlap } from './design'
 import Glyph from './Glyph'
@@ -12,8 +14,8 @@ import { platforms } from './library'
 import { Button } from './gluestack'
 import Collection, { type Cover as Tile } from './Collection'
 import { useLibraryValue, change } from './library'
-import { useContext, useEffect, useState, useRef } from 'react'
-import { findNodeHandle, NativeModules, ActivityIndicator, BackHandler, View, FlatList } from 'react-native'
+import { memo, useCallback, useContext, useEffect, useState, useRef } from 'react'
+import { ActivityIndicator, BackHandler, View, FlatList } from 'react-native'
 import { getListDetailAll, getList, getSortList, getListDetail } from '@/core/songlist'
 import { getListDetailAll as chartAll, getBoardsList, getListDetail as chart } from '@/core/leaderboard'
 import { useTheme } from '@/store/theme/hook'
@@ -23,22 +25,24 @@ import { playSelection } from './playback'
 export default function Discover({ initial, back }: { initial?: Tile & { source: LX.OnlineSource }, back?: () => void }) {
   const focused=useContext(LibraryFocus)
   const [detail,select]=useState<Tile>()
+  const transfer=useCoverTransition(!!detail,focused)
   if(initial)return <CatalogPage key={initial.source+initial.id} selected={initial} back={back}/>
-  return <Page depth={detail?1:0}>
+  return <><Page depth={detail?1:0}>
     <View pointerEvents={detail?'none':'auto'} importantForAccessibility={detail?'no-hide-descendants':'auto'}
       style={detail?{position:'absolute',top:0,bottom:0,left:0,right:0,opacity:0}:{flex:1}}>
       <LibraryFocus.Provider value={focused && !detail}>
-        <CatalogPage open={select}/>
+        <CatalogPage capture={transfer.capture} open={select}/>
       </LibraryFocus.Provider>
     </View>
     {detail && <CatalogPage key={detail.id} selected={detail} back={()=>select(undefined)}/>}
-  </Page>
+  </Page>{transfer.overlay}</>
 }
 
-function CatalogPage({selected,back,open=()=>{}}:{
+function CatalogPage({selected,back,capture,open=()=>{}}:{capture?:Capture,
   selected?:Tile & {source?:LX.OnlineSource},back?:()=>void,open?:(item:Tile)=>void
 }){
   const t = useTheme()
+  const anchors=useRef(new Map<string,View>()).current
   const saved = useLibraryValue('saved') ?? []
   const [total, count] = useState(0)
   const [details, describe] = useState<Partial<Tile>>({})
@@ -110,8 +114,15 @@ function CatalogPage({selected,back,open=()=>{}}:{
     void load().catch(() => { if (live) fail('加载失败，点击重试') }).finally(() => { if (live) wait(false) })
     return () => { live = false }
   }, [selected, refresh, platform, page])
+  const currentOpen=useRef({capture,open})
+  currentOpen.current={capture,open}
+  const openBoard=useCallback((item:Tile,view?:View|null,url?:string)=>{
+    const {capture,open}=currentOpen.current
+    if(view && capture)capture(view,url,()=>open(item))
+    else open(item)
+  },[])
   const empty = <ListStatus icon="music" message="暂无内容" action="重新加载" onPress={update} />
-  const header = <>
+  const header = (expanded:boolean) => <>
     <View style={[row,{ marginBottom: 16,minHeight:44 }]}>
       {expanded && <Action title="返回音乐库" icon="chevron-left" press={()=>expand(false)}/>}
       <View style={{flex:1}}><Label bold size={textSize.title}>{expanded?'推荐歌单':'音乐库'}</Label></View>
@@ -130,9 +141,9 @@ function CatalogPage({selected,back,open=()=>{}}:{
       all={fetchAll} play={(song,batch)=>{void playSelection('library:'+platform+':'+selected.id,song.id,batch??songs)}}
       refresh={update} appending={page>1} retry={failure?()=>{wait(true);reload(n=>n+1)}:undefined} more={more?next:undefined}/></ArtworkRevision.Provider></Page>
   }
-  return <Page depth={expanded?1:0}><ArtworkRevision.Provider value={revision}>{events}<FlatList onRefresh={update} refreshing={busy && !!tiles.length} key={platform+(expanded?'all':'home')} data={expanded?[]:boards} keyExtractor={item=>item.id} onViewableItemsChanged={visibility} initialNumToRender={10} windowSize={5} showsVerticalScrollIndicator={false} contentContainerStyle={{padding:space.page,paddingBottom:32+dockOverlap}}
-    ListHeaderComponent={<>
-    {header}
+  const content={padding:space.page,paddingBottom:32+dockOverlap}
+  const grid = (expanded:boolean) => <>
+    {header(expanded)}
       {!expanded && <View style={[row,{justifyContent:'space-between'}]}>
         <Label size={19} bold>推荐歌单</Label>
         {tiles.length>6 && <Button onPress={()=>{expand(true)}} style={({pressed})=>[row,{height:44,opacity:pressed?0.55:1}]}><Label muted size={13}>更多</Label><Glyph name="chevron-right" size={15} color={t['c-font-label']}/></Button>}
@@ -142,20 +153,30 @@ function CatalogPage({selected,back,open=()=>{}}:{
         {[0,1,2,3,4,5].map(i=><View key={i} style={{width:'31%',aspectRatio:1,borderRadius:14,backgroundColor:t['c-border-background']}}/>)}
       </View>}
       <View style={[row,{ flexWrap:'wrap', justifyContent:'space-between', marginTop:12,marginBottom:24,rowGap:16,alignItems:"flex-start" }]}>
-        {tiles.slice(0,expanded?tiles.length:6).map(item => <Button key={item.id} style={({pressed}) => ({ width:'31%', gap:8, opacity:pressed?0.72:1 })} onPress={() => open(item)}>
-          {({pressed})=><><Pulse pressed={pressed} depth={0.98}><Art url={item.img} fluid /></Pulse><Label size={13} lines={2}>{item.name}</Label></>}
+        {tiles.slice(0,expanded?tiles.length:6).map(item => <Button key={item.id} style={({pressed}) => ({ width:'31%', gap:8, opacity:pressed?0.72:1 })} onPress={() => capture?capture(anchors.get((expanded?'all:':'home:')+item.id)??null,item.img,()=>open(item)):open(item)}>
+          {({pressed})=><><Pulse pressed={pressed} depth={0.98}><Art anchor={v=>{if(v)anchors.set((expanded?'all:':'home:')+item.id,v);else anchors.delete((expanded?'all:':'home:')+item.id)}} url={item.img} fluid /></Pulse><Label size={13} lines={2}>{item.name}</Label></>}
         </Button>)}
       </View>
       {!expanded && <Label size={19} bold>排行榜</Label>}
       {!expanded && !boards.length && !busy && !failure && empty}
-    </>}
-    renderItem={({item,index})=><ChartPreview refresh={refresh} info={item} visible={visible.includes(item.id)} index={index} open={()=>open(item)}/>}
-  /></ArtworkRevision.Provider></Page>
+    </>
+  return <Page depth={expanded?1:0}><ArtworkRevision.Provider value={revision}>{events}
+    <RetainedPage hidden={expanded}>
+    <FlatList onRefresh={update} refreshing={busy && !!tiles.length} data={boards}
+      keyExtractor={item=>item.id} onViewableItemsChanged={visibility} initialNumToRender={10}
+      windowSize={5} showsVerticalScrollIndicator={false} contentContainerStyle={content}
+      ListHeaderComponent={grid(false)}
+    renderItem={({item,index})=><ChartPreview refresh={refresh} info={item} visible={!expanded && visible.includes(item.id)} index={index} open={openBoard}/>}
+    />
+    </RetainedPage>
+    {expanded && <FlatList data={[]} renderItem={()=>null} ListHeaderComponent={grid(true)}
+      onRefresh={update} refreshing={busy && !!tiles.length} showsVerticalScrollIndicator={false} contentContainerStyle={content}/>}
+  </ArtworkRevision.Provider></Page>
 }
 
 // Bounded cache also covers cards recycled by the native list.
-const coverColors=new Map<string,string>()
-function ChartPreview({info,index,visible,open,refresh}:{refresh:number,info:Tile,index:number,visible:boolean,open:()=>void}) {
+
+const ChartPreview=memo(function ChartPreview({info,index,visible,open,refresh}:{refresh:number,info:Tile,index:number,visible:boolean,open:(info:Tile,view?:View|null,url?:string)=>void}) {
   const {width,fontScale}=useWindowDimensions()
   const narrow=width<360 || fontScale>1.15
   const seen=useRef<number>()
@@ -176,28 +197,11 @@ function ChartPreview({info,index,visible,open,refresh}:{refresh:number,info:Til
   const url=info.img || tracks[0]?.meta.picUrl
   const art=useRef<View>(null)
   const [ready,loaded]=useState<string|null>()
-  const [color,tint]=useState<string>()
   const enabled=useLibraryValue('tint')
-  useEffect(()=>{
-    if(!enabled || !url || !NativeModules.ChengyinArtwork)return
-    const cached=coverColors.get(url)
-    if(cached){tint(cached);return}
-    if(ready!==url)return
-    let live=true
-    const frame=requestAnimationFrame(()=>{
-      const tag=findNodeHandle(art.current)
-      if(tag) void NativeModules.ChengyinArtwork.sample(tag).then((c:string)=>{
-        if(!live || !c)return
-        if(coverColors.size>=80)coverColors.delete(coverColors.keys().next().value!)
-        coverColors.set(url,c)
-        tint(c)
-      }).catch(()=>{})
-    })
-    return ()=>{live=false;cancelAnimationFrame(frame)}
-  },[url,ready,enabled])
+  const tone=useCoverTone(enabled?url:null,ready===url && focused && visible,art)
   return <View style={[panel(t.isDark),{marginTop:12,overflow:'hidden'}]}>
-    <Wash color={(enabled && ((url && coverColors.get(url))||color))||t['c-content-background']} dark={t.isDark}/>
-    <Button onPress={open} style={({pressed})=>[row,{gap:narrow?8:12,padding:12,opacity:pressed?0.75:1}]}>
+    <Wash color={tone || t['c-content-background']} dark={t.isDark}/>
+    <Button onPress={()=>open(info,art.current,url??undefined)} style={({pressed})=>[row,{gap:narrow?8:12,padding:12,opacity:pressed?0.75:1}]}>
       <View ref={art} collapsable={false}><Art size={narrow?84:108} url={url} onReady={()=>loaded(url)}/></View>
       <View style={{flex:1,gap:4}}>
         <View style={{paddingRight:32}}><Label bold size={17} lines={2}>{info.name}</Label></View>
@@ -212,13 +216,12 @@ function ChartPreview({info,index,visible,open,refresh}:{refresh:number,info:Til
     <View style={{position:'absolute',right:4,top:4,width:44,height:44,alignItems:'center',justifyContent:'center'}}>
     {working?<ActivityIndicator/>:<Action title={'播放'+info.name} icon="play" press={()=>{
       wait(true)
-      void chartAll(info.id).then(list=>list.length?playSelection('chart:'+info.id,list[0].id,list):open()).catch(open).finally(()=>wait(false))
+      void chartAll(info.id).then(list=>list.length?playSelection('chart:'+info.id,list[0].id,list):open(info)).catch(()=>open(info)).finally(()=>wait(false))
     }}/>}</View>
   </View>
-}
+})
 
-// Only this effect boundary subscribes to tab changes. Switching tabs does not
-// remount or reconcile the catalog's FlatList and its artwork.
+// Keep back navigation and refresh timers scoped to the visible route.
 function CatalogEvents({cacheKey,busy,failed,update,back}:{
   cacheKey:string,busy:boolean,failed:boolean,update:()=>void,back?:()=>void
 }){

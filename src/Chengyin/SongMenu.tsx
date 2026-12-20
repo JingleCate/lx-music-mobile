@@ -1,3 +1,4 @@
+import { qualityTags } from './logic'
 import { Page } from './Entrance'
 import { Sheet } from './ui'
 import { Button } from './gluestack'
@@ -27,14 +28,35 @@ export default function SongMenu({ song, origin }: Selection) {
   )
 }
 
-export function SongMenuHost({ children }: { children: ReactNode }) {
+function TrackDetails({song}:{song:Song}) {
+  const t=useTheme()
+  const supported=global.lx.qualityList[song.source]
+  const tags=qualityTags(song,supported)
+  return <View style={{paddingHorizontal:6,paddingTop:12,paddingBottom:8,gap:10}}>
+    <View style={[row,{justifyContent:'space-between'}]}>
+      <Label muted size={13}>时长</Label>
+      <Label numeric size={13}>{song.interval || '—'}</Label>
+    </View>
+    <View style={[row,{gap:12}]}>
+      <Label muted size={13}>{song.source==='local'?'格式':supported?'可选音质':'音质'}</Label>
+      <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false}
+        style={{flex:1}} contentContainerStyle={{flexGrow:1,alignItems:'center',justifyContent:'flex-end',gap:4}}>
+        {tags.length ? tags.map(tag=><View key={tag} style={{flexShrink:0,backgroundColor:t['c-primary-alpha-900'],paddingHorizontal:6,paddingVertical:4,borderRadius:6}}>
+          <Label size={12} active medium>{tag}</Label>
+        </View>) : <Label muted size={13}>{supported?'暂无可用音质':'暂无信息'}</Label>}
+      </ScrollView>
+    </View>
+  </View>
+}
+
+export function SongMenuHost({ children, queue=false }: { children: ReactNode, queue?:boolean }) {
   const toast = useNotice()
   const t = useTheme()
   const [target, select] = useState<Song>()
   const [liked, like] = useState(false)
   const [choose, browse] = useState(false)
   const [busy, wait] = useState(false)
-  const lists = useMyList()
+  const lists = useMyList().filter(l => l.id !== 'love' && l.id !== 'default')
   const position = useSettingValue('list.addMusicLocationType')
   const request = useRef(0)
   const close = () => { request.current++; select(undefined); browse(false) }
@@ -88,15 +110,16 @@ export function SongMenuHost({ children }: { children: ReactNode }) {
           </View>
           <View style={{marginHorizontal:6,height:0.7,backgroundColor:t.isDark?'#ffffff20':'#141b2814'}}/>
           <ScrollView key={String(choose)} contentContainerStyle={{paddingTop:6}}>
+            {queue && !choose && <TrackDetails song={target}/>}
             <Page inline initial depth={choose?1:0}>
-            {choose ? lists.filter(l => l.id !== 'love').map(l => entry('music',l.id === 'default' ? '默认歌单' : l.name,() => { void save(l.id) }, l.id)) : <>
+            {choose ? lists.map(l => entry('music',l.name,() => { void save(l.id) }, l.id)) : <>
               {entry('heart',liked ? '取消喜欢' : '喜欢',() => { void save('love') })}
               {entry('later','稍后播放',() => {
                 addTempPlayList([{listId:LIST_IDS.PLAY_LATER,musicInfo:target}])
                 close()
                 toast('已加入播放队列')
               })}
-              {entry('playlist','加入歌单',() => browse(true))}
+              {entry('playlist','加入歌单',() => lists.length ? browse(true) : toast('请先在聆听页新建歌单'))}
             </>}
             </Page>
           </ScrollView>

@@ -38,6 +38,17 @@ async function coverToneTest(){
   assert.equal(render(null,4),undefined)
   assert.equal(render('b',5),undefined)
   assert.equal(reads.length,3)
+  const originalTimer=global.setTimeout
+  try{
+    global.setTimeout=fn=>{timers.push(fn);return 0}
+    reads[2].resolve(null)
+    await Promise.resolve()
+    assert.equal(timers.length,1)
+    timers.shift()()
+    reads[3].resolve('#de7711')
+    await Promise.resolve()
+    assert.equal(render('b',6),'#de7711')
+  }finally{global.setTimeout=originalTimer}
   console.log('Mini and player share first cover sample across remounts')
 }
 async function updatesTest(){

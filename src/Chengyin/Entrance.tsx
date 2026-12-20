@@ -1,6 +1,6 @@
 import { transitions } from './motionSpec'
 import { type PropsWithChildren, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Animated } from 'react-native'
+import { Animated, View } from 'react-native'
 import { useLibraryValue } from './library'
 
 export default function Entrance({children}:PropsWithChildren) {
@@ -42,13 +42,23 @@ export function Page({children,depth,inline=false,initial=false}:PropsWithChildr
   </Animated.View>
 }
 
-// Keep each outgoing tree only through its fade. The library retains its scroll view.
+// Preserve the native viewport and its offset even when the child is shorter.
+export function RetainedPage({hidden,children}:PropsWithChildren<{hidden:boolean}>){
+  return <View pointerEvents={hidden?'none':'auto'} importantForAccessibility={hidden?'no-hide-descendants':'auto'}
+    style={hidden?{position:'absolute',top:0,bottom:0,left:0,right:0,opacity:0}:{flex:1}}>
+    {children}
+  </View>
+}
+
+// Retain visited tabs only. Unvisited tabs should not start queries or load chunks.
 export function TabScene({active,keep=false,children}:PropsWithChildren<{active:boolean,keep?:boolean}>){
   const motion=useLibraryValue('motion')
+  const visited=useRef(active)
   const [mounted,retain]=useState(active)
   const alpha=useRef(new Animated.Value(active?1:0)).current
   const last=useRef(active)
   useLayoutEffect(()=>{
+    if(active)visited.current=true
     const changed=last.current!==active
     last.current=active
     if(!motion || !changed){
@@ -62,7 +72,7 @@ export function TabScene({active,keep=false,children}:PropsWithChildren<{active:
     fade.start(({finished})=>{if(finished && !active)retain(false)})
     return ()=>fade.stop()
   },[alpha,active,motion])
-  if(!active && !keep && !(motion && mounted))return null
+  if(!active && !(keep && visited.current) && !(motion && mounted))return null
   return <Animated.View pointerEvents={active?'auto':'none'}
     importantForAccessibility={active?'auto':'no-hide-descendants'}
     style={{position:'absolute',left:0,right:0,top:0,bottom:0,opacity:alpha,zIndex:active?1:0}}>

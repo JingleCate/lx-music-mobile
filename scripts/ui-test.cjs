@@ -121,6 +121,38 @@ assert.equal(artworks,1002)
 render(null)
 console.log('1000 mounted song rows: 2 artwork renders on track change')
 
+{
+  let motion=true, loops=0
+  const labels=[]
+  const queueRows={}
+  const animated={
+    View:hidden,Value:class { interpolate(){return 1} setValue(){} },
+    timing:(_,options)=>{assert.equal(options.useNativeDriver,true);assert.equal(options.isInteraction,false)},
+    loop:()=>({start(){loops++},stop(){loops--}})
+  }
+  new Function('exports','require',code)(queueRows,id=>({
+    ...mocks,
+    './library':{useLibraryValue:()=>motion},
+    'react-native':{...native,Animated:animated,Easing:{linear:x=>x}},
+    './Controls':{row:{},Label:({children})=>{labels.push(children);return null},Art:hidden},
+  })[id])
+  const item={id:'1',source:'wy',name:'测试曲目',singer:'歌手',interval:'04:40',meta:{albumName:'专辑',qualitys:[{type:'320k'}]}}
+  const queueRow=(active,playing,compact)=>render(e(queueRows.default,{item,queue:true,active,playing,compact}))
+  queueRow(true,true,true)
+  assert.deepEqual(labels,['测试曲目','歌手'])
+  queueRow(true,true,false)
+  assert.equal(loops,1)
+  queueRow(true,false,true)
+  queueRow(false,true,false)
+  assert.equal(loops,0)
+  assert.deepEqual(labels.slice(-2),['测试曲目','歌手'])
+  motion=false
+  queueRow(true,true,false)
+  render(null)
+  assert.equal(loops,0)
+  console.log('Two-line queue rows, playback changes and reduced motion passed')
+}
+
 const bar = {}
 const barCode = ts.transpileModule(fs.readFileSync('src/Chengyin/SeekBar.tsx','utf8'), {
   fileName:'SeekBar.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
@@ -213,9 +245,53 @@ async function verifyRetainedLibrary() {
   }).outputText
   let motion=true
   new Function('exports','require',entrance)(scene,id=>({
-    react:React,'react/jsx-runtime':require('react/jsx-runtime'),'react-native':{Animated},
+    react:React,'react/jsx-runtime':require('react/jsx-runtime'),'react-native':{Animated,View:native.View},
     './library':{useLibraryValue:()=>motion},'./motionSpec':{transitions:{enter:{},exit:{}}}
   })[id])
+  {
+  const cover={}
+  const code=ts.transpileModule(fs.readFileSync('src/Chengyin/CoverTransition.tsx','utf8'),{
+    fileName:'CoverTransition.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
+  }).outputText
+  Animated.Value.prototype.interpolate=function(){return this.n}
+  new Function('exports','require',code)(cover,id=>({
+    react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+    'react-native':{Animated,useWindowDimensions:()=>({width:320,height:640})},
+    './Controls':{Art:hidden},'@/store/common/hook':{useStatusbarHeight:()=>22},
+    './library':{useLibraryValue:()=>motion},'./motionSpec':{transitions:{axis:{}}}
+  })[id])
+  let transfer,opens=0,late
+  function Route({detail,active=true}){
+    transfer=cover.useCoverTransition(detail,active)
+    return transfer.overlay??null
+  }
+  const route=(detail,active)=>render(e(Route,{detail,active}))
+  route(false)
+  transfer.capture({measureInWindow:cb=>{late=cb}},'cover',()=>opens++)
+  route(false,false)
+  late(20,120,128,128)
+  assert.equal(opens,0)
+  route(false)
+  const open=()=>transfer.capture({measureInWindow:cb=>cb(20,120,128,128)},'cover',()=>opens++)
+  open()
+  assert.equal(opens,1)
+  route(true)
+  assert.ok(transfer.overlay)
+  route(false)
+  assert.equal(pending.size,1)
+  for(const finish of [...pending])finish()
+  pending.clear()
+  assert.equal(transfer.overlay,undefined)
+  motion=false
+  open()
+  route(true)
+  assert.equal(opens,2)
+  assert.equal(pending.size,0)
+  assert.equal(transfer.overlay,undefined)
+  render(null)
+  motion=true
+  console.log('Cover measurement cancellation, reversal and reduced motion passed')
+  }
   let mounts=0
   function Probe(){
     React.useLayoutEffect(()=>{mounts++;return ()=>{mounts--}},[])
@@ -236,6 +312,24 @@ async function verifyRetainedLibrary() {
   switchScene(false)
   assert.equal(mounts,0)
   render(null)
+  let viewport
+  function ScrollProbe(){
+    viewport=React.useRef(0)
+    return null
+  }
+  const navigate=(active,nested)=>render(e(scene.TabScene,{active,keep:true},
+    e(scene.RetainedPage,{hidden:nested},e(ScrollProbe)),nested?e(Probe):null))
+  navigate(false,false)
+  assert.equal(viewport,undefined)
+  navigate(true,false)
+  viewport.current=812
+  navigate(true,true)
+  navigate(false,true)
+  navigate(true,true)
+  navigate(true,false)
+  assert.equal(viewport.current,812)
+  render(null)
+  console.log('Visited tabs and parent scroll instances survive nested navigation')
   console.log('Tab fade, interruption, cleanup and reduced motion passed')
   let go, renders=0, platform='wy'
   const values={recent:[]}
@@ -243,7 +337,7 @@ async function verifyRetainedLibrary() {
   const stubs={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{...native,BackHandler:{addEventListener:()=>({remove(){}})},FlatList:hidden},
-    './LibraryFocus':{LibraryFocus:Focus},'./Entrance':{Page:children,TabScene:scene.TabScene},
+    './LibraryFocus':{LibraryFocus:Focus},'./CoverTransition':{useCoverTransition:()=>({})},'./Entrance':{RetainedPage:children,Page:children,TabScene:scene.TabScene},
     './SongMenu':{SongMenuHost:children},'./design':{canvas:()=>'',space:{page:20}},
     './Controls':{ListStatus:hidden},'./notice':{useNotice:()=>hidden},
     './library':{useHistory:hidden,useLibraryValue:k=>k==='platform'?platform:values[k]},
@@ -269,15 +363,22 @@ async function verifyRetainedLibrary() {
   console.log('Library stays mounted across tabs and resets on platform change')
 }
 async function verifyLibraryDetail(){
+  let all, allMounts=0
   let home, detail, opens=0, mounts=0, pop, failOnce=true, homeReads=0
   const calls=[]
   const flush=async()=>{for(let i=0;i<4;i++)await new Promise(resolve=>setImmediate(resolve))}
   const children=({children})=>children
-  let back
-  const sub={addEventListener:(event,fn)=>{if(event==="hardwareBackPress")back=fn;return {remove(){}}}}
+  const handlers=new Set()
+  const back=()=>[...handlers].reverse().some(fn=>fn())
+  const sub={addEventListener:(event,fn)=>{
+    if(event==="hardwareBackPress")handlers.add(fn)
+    return {remove(){handlers.delete(fn)}}
+  }}
   const list=p=>{
     const chartHome=!!p.onViewableItemsChanged
-    React.useLayoutEffect(()=>{if(chartHome)mounts++},[])
+    const expanded=!chartHome && !p.data.length && !!p.ListHeaderComponent
+    React.useLayoutEffect(()=>{if(chartHome)mounts++;if(expanded)allMounts++},[])
+    if(expanded){all=p;return null}
     if(chartHome){
       home=p
       return p.data.length?p.renderItem({index:0,item:p.data[0]}):null
@@ -290,8 +391,8 @@ async function verifyLibraryDetail(){
     'react-native-svg':{default:hidden,LinearGradient:hidden,Stop:hidden,Rect:hidden,Defs:hidden},
     'react-native':{...native,ActivityIndicator:hidden,FlatList:list,useWindowDimensions:()=>({width:360,height:780,fontScale:1}),
       BackHandler:sub,AppState:sub,NativeModules:{}},
-    './LibraryFocus':{LibraryFocus:React.createContext(true)},
-    './Entrance':{Page:children},'./Motion':{Pulse:children},'./Surface':{Wash:hidden},
+    './coverTone':{useCoverTone:()=>undefined},'./LibraryFocus':{LibraryFocus:React.createContext(true)},
+    './CoverTransition':{useCoverTransition:()=>({})},'./Entrance':{RetainedPage:children,Page:children},'./Motion':{Pulse:children},'./Surface':{Wash:hidden},
     './gluestack':{Button:p=>{opens++;pop=p.onPress;return null}},
     './Controls':{...mocks['./Controls'],ArtworkRevision:React.createContext(0),Action:hidden,ListStatus:hidden},
     './design':{panel:()=>({}),space:{page:20},textSize:{title:28},dockOverlap:8},
@@ -299,7 +400,7 @@ async function verifyLibraryDetail(){
     './library':{useLibraryValue:k=>k==='platform'?'wy':undefined,platforms:[]},
     './notice':{useNotice:()=>hidden},'./usePlaying':{usePlaying:()=>false},
     '@/store/common/hook':{useStatusbarHeight:()=>24},'@/store/player/hook':{usePlayerMusicInfo:()=>({})},
-    '@/core/songlist':{getSortList:()=>[{id:1}],getList:async()=>({list:[]})},
+    '@/core/songlist':{getSortList:()=>[{id:1}],getList:async()=>({list:Array.from({length:8},(_,i)=>({name:'list',id:String(i)}))}),getListDetail:async()=>({total:1,list:[{id:'a',meta:{}}]})},
     '@/core/leaderboard':{getBoardsList:async()=>{homeReads++;return [{name:'Test',id:'wy__1'}]},
       getListDetail:async(id,page)=>{
         calls.push(page)
@@ -337,6 +438,20 @@ async function verifyLibraryDetail(){
     assert.deepEqual(calls,[1,2,2,3])
     assert.equal(mounts,1)
     assert.equal(homeReads,1)
+    const buttons=node=>React.Children.toArray(node).flatMap(child=>!React.isValidElement(child)?[]:
+      child.type===imports['./gluestack'].Button?[child.props]:buttons(child.props.children))
+    buttons(home.ListHeaderComponent)[0].onPress();await flush()
+    assert.ok(all)
+    buttons(all.ListHeaderComponent)[7].onPress();await flush()
+    assert.equal(back(),true);await flush()
+    assert.equal(allMounts,1)
+    buttons(all.ListHeaderComponent)[0].onPress();await flush()
+    assert.equal(back(),true);await flush()
+    assert.equal(back(),true);await flush()
+    assert.equal(back(),false)
+    assert.equal(mounts,1)
+    assert.equal(homeReads,1)
+    assert.equal(home.data.length,1)
     console.log('Library detail, pagination, failure recovery and end of list passed')
   } finally {render(null);await flush()}
 }

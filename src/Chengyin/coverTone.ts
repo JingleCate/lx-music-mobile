@@ -14,16 +14,27 @@ export function useCoverTone(url: string | null | undefined, ready: boolean, ref
   useEffect(() => {
     if (!url || tone || !ready || !NativeModules.ChengyinArtwork) return
     let live = true
-    const timer = setTimeout(() => {
-      const tag = findNodeHandle(ref.current)
-      if (!tag || tones.has(url)) return
-      void NativeModules.ChengyinArtwork.sample(tag).then((value: string | null) => {
-        if (!live || !value || tones.has(url)) return
-        if (tones.size >= 32) tones.delete(tones.keys().next().value!)
-        tones.set(url, value)
-        listeners.forEach(fn => fn())
-      }).catch(() => {})
-    }, 300)
+    let timer: ReturnType<typeof setTimeout>
+    const delays = [160, 280, 560]
+    const sample = async(attempt: number) => {
+      if (!live || tones.has(url)) return
+      try {
+        const tag = findNodeHandle(ref.current)
+        const value: string | null = tag ? await NativeModules.ChengyinArtwork.sample(tag) : null
+        if (!live || tones.has(url)) return
+        if (value && /^#[a-f0-9]{6}$/i.test(value)) {
+          if (tones.size >= 96) tones.delete(tones.keys().next().value!)
+          tones.set(url, value)
+          listeners.forEach(fn => fn())
+          return
+        }
+      } catch { /* The image may still be attaching to the native view. */ }
+      if (live && attempt + 1 < delays.length) schedule(attempt + 1)
+    }
+    function schedule(attempt: number) {
+      timer = setTimeout(() => { void sample(attempt) }, delays[attempt])
+    }
+    schedule(0)
     return () => { live = false; clearTimeout(timer) }
   }, [url, tone, ready, ref])
   return tone

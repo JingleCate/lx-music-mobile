@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { AppState, Text, processColor } from 'react-native'
 import { usePlayerMusicInfo } from '@/store/player/hook'
 import player from '@/store/player/state'
 import { useTheme } from '@/store/theme/hook'
 import { useLibraryValue } from './library'
 
-import { characterTimes, type Word } from './logic'
+import { lyricInk, characterTimes, type Word } from './logic'
+
+export const LyricBackdrop=createContext<string|undefined>(undefined)
 
 function wordColor(ms: number, start: number, end: number, muted: string, accent: string) {
   const from = processColor(muted)
@@ -59,16 +61,18 @@ const Highlight = ({ words, motion }: { words: Word[], motion: boolean }) => {
 
 export function WordPaint({words,motion,ms}:{words:Word[],motion:boolean,ms:number}) {
   const theme=useTheme()
-  const accent = theme['c-primary']
+  const primary=theme['c-primary']
+  const backdrop=useContext(LyricBackdrop)
+  const accent = useMemo(()=>lyricInk(primary,theme.isDark,backdrop),[primary,theme.isDark,backdrop])
   const ink = theme['c-font']
   const index=words.findIndex(w=>ms<w.end)
   const cursor=index<0?words.length:index
   const current=words[cursor]
   const active=current && ms>=current.at
   return <>
-    <Text style={{fontWeight:'800',color:accent}}>{words.slice(0,cursor).map(w=>w.text).join('')}</Text>
-    {active && <Text style={{fontWeight:'800',color:motion?wordColor(ms,current.at,current.end,ink,accent):accent}}>{current.text}</Text>}
-    <Text style={{fontWeight:'800',color:ink}}>{words.slice(cursor+(active?1:0)).map(w=>w.text).join('')}</Text>
+    <Text style={{fontWeight:'700',color:accent}}>{words.slice(0,cursor).map(w=>w.text).join('')}</Text>
+    {active && <Text style={{fontWeight:'700',color:motion?wordColor(ms,current.at,current.end,ink,accent):accent}}>{current.text}</Text>}
+    <Text style={{fontWeight:'700',color:ink}}>{words.slice(cursor+(active?1:0)).map(w=>w.text).join('')}</Text>
   </>
 }
 

@@ -1,4 +1,4 @@
 import { createContext } from 'react'
 
-// Standalone playlist views opened from Search or Listen are always foreground.
+// Only the visible route handles Android back and automatic catalog refresh.
 export const LibraryFocus = createContext(true)

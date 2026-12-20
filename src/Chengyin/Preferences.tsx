@@ -1,5 +1,5 @@
-import { secondary, settingCard, control } from './design'
-import { Page } from './Entrance'
+import { secondary, settingCard, control, space, dockOverlap } from './design'
+import { Page, RetainedPage } from './Entrance'
 import { Pulse } from './Motion'
 import About from './About'
 import { clearCache, getCacheSize } from '@/plugins/player/utils'
@@ -39,7 +39,7 @@ const settingIcons:Record<string,string>={
   同步与备份:'backup',关于澄音:'information-circle-outline',音源测试:'activity',移除音源:'trash-2',
 }
 
-export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
+export default function Preferences({active}:{active:boolean}) {
   const theme = useTheme()
   const [cacheSize, setCacheSize]=useState('')
   useEffect(()=>{void getCacheSize().then(bytes=>setCacheSize((bytes/1048576).toFixed(1)+' MB')).catch(()=>{})},[])
@@ -110,7 +110,6 @@ export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
   const status = useStatus()
   const [panel, open] = useState('')
   const nested=panel==='同步与备份'||panel==='关于澄音'
-  useEffect(()=>{scrollTop()},[nested])
   const [backup, summary]=useState<Awaited<ReturnType<typeof snapshotInfo>>>()
   const [backupBusy, locking]=useState(false)
   const [backupError, failed]=useState(false)
@@ -141,10 +140,10 @@ export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
     } catch { alert('音源测试', '初始化失败，请查看播放诊断') } finally { test(false) }
   }
   useEffect(() => {
-    if (!panel) return
+    if (!active || !panel) return
     const back = BackHandler.addEventListener('hardwareBackPress', () => { open(''); return true })
     return () => back.remove()
-  }, [panel])
+  }, [active,panel])
   const line = { ...row, justifyContent: 'space-between' as const, minHeight: control.row, gap:8 }
   const card = settingCard(theme.isDark)
   const option=(icon:string,title:string,value:string,press:()=>void)=><Button style={({pressed})=>[line,{opacity:pressed?0.58:1}]} onPress={press}>
@@ -153,7 +152,8 @@ export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
   </Button>
   const fold = (title:string)=>option(settingIcons[title],title,
     title==='关于澄音'?version:enabled?(sync.status?'已连接':'未连接'):'同步已关闭',()=>open(title))
-  if (nested) return <Page depth={1} inline>
+  const padding={padding:space.page,paddingBottom:space.page+dockOverlap}
+  const child=nested && <ScrollView contentContainerStyle={padding}>
     <View style={[row,{marginLeft:-12,marginBottom:16,gap:4}]}><Action icon="chevron-left" title="返回设置" press={() => open('')} /><Label bold size={22}>{panel}</Label></View>
     {panel === '关于澄音' ? <About/> : <>
       <View style={[card,{paddingVertical:16,gap:16}]}>
@@ -198,12 +198,9 @@ export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
         {option('share-outline','导出歌单',backupBusy?'处理中…':'另存为',()=>{void perform(handleExportList)})}
       </SettingRows></View>
     </>}
-    <ChoosePath ref={picker} onConfirm={path => {
-      if (mode.current === 'source') handleImportLocalFile(path)
-      else void perform(async()=>{await handleImportList(path)})
-    }} />
-  </Page>
-  return <Page depth={0} inline>
+  </ScrollView>
+  return <Page depth={nested?1:0}>
+    <RetainedPage hidden={nested}><ScrollView contentContainerStyle={padding}>
     <View style={[row, { justifyContent: 'space-between',minHeight:44 }]}>
       <Label size={textSize.title} bold>设置</Label>
     </View>
@@ -256,10 +253,6 @@ export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
         </ScrollView>
         <View style={[row,{marginTop:16}]}><DialogButton primary label="完成" press={()=>open('')}/></View>
     </Dialog>
-    <ChoosePath ref={picker} onConfirm={path => {
-      if (mode.current === 'source') handleImportLocalFile(path)
-      else void perform(async()=>{await handleImportList(path)})
-    }} />
     <Dialog visible={!!prompt} dismiss={()=>ask(undefined)} title={prompt?.title}
       danger={prompt?.actions.some(a=>a.style==='destructive'||a.text==='清空'||a.text==='清理')}
       icon={settingIcons[prompt?.title.replace(/？$/,'')??'']??'warning'}>
@@ -287,5 +280,11 @@ export default function Preferences({scrollTop}:{scrollTop:()=>void}) {
       <Debug />
       {fold('关于澄音')}
     </SettingRows></View>
+    </ScrollView></RetainedPage>
+    {child}
+    <ChoosePath ref={picker} onConfirm={path => {
+      if (mode.current === 'source') handleImportLocalFile(path)
+      else void perform(async()=>{await handleImportList(path)})
+    }} />
   </Page>
 }

@@ -1,18 +1,18 @@
+import { useCoverTransition } from './CoverTransition'
 import { LibraryFocus } from './LibraryFocus'
-import { dockOverlap } from './design'
-import { Page, TabScene } from './Entrance'
+import { Page, RetainedPage, TabScene } from './Entrance'
 import PromptHost from './PromptHost'
 import Collection from './Collection'
 import { useMyList } from '@/store/list/hook'
 import { SongMenuHost } from './SongMenu'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { type LayoutRectangle, View, FlatList, BackHandler } from 'react-native'
+import { type LayoutRectangle, View, BackHandler } from 'react-native'
 import StatusBar from '@/components/common/StatusBar'
 import { useTheme } from '@/store/theme/hook'
 import { useStatusbarHeight } from '@/store/common/hook'
 import settingState from '@/store/setting/state'
 import BottomBar from './BottomBar'
-import { space, canvas } from './design'
+import { canvas } from './design'
 import { playSelection, replay } from './playback'
 import { addTempPlayList } from '@/core/player/tempPlayList'
 import { getListMusics } from '@/core/list'
@@ -29,6 +29,7 @@ type Song = LX.Music.MusicInfo
 const Player = lazy(()=>import('./Player'))
 export default function Shell() {
   const [full, showPlayer]=useState(()=>settingState.setting['player.startupPushPlayDetailScreen'])
+  const flowClock=useRef({phase:0,generation:0}).current
   const [dock, measure]=useState<LayoutRectangle>()
   const openPlayer=()=>showPlayer(true)
   const dismiss=useMemo(()=>()=>showPlayer(false),[])
@@ -41,6 +42,7 @@ export default function Shell() {
   notify.current = toast
   const [tab, changeTab] = useState(0)
   const [list, select] = useState('')
+  const transfer=useCoverTransition(!!list,tab===0)
   const lists = useMyList()
   const [songs, setSongs] = useState<Song[]>([])
   const [query, type] = useState('')
@@ -51,7 +53,6 @@ export default function Shell() {
   const route=useRef({tab,list})
   route.current={tab,list}
   const [kind, classify] = useState<Category>('歌曲')
-  const ref = useRef<FlatList<Song | Entry>>(null)
   useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       const {tab,list}=route.current
@@ -63,7 +64,7 @@ export default function Shell() {
     return () => back.remove()
   }, [])
   useEffect(() => {
-    if (tab !== 0 || !list || list === 'recent') {
+    if (!list || list === 'recent') {
       setSongs(previous => previous.length ? [] : previous)
       return
     }
@@ -78,9 +79,8 @@ export default function Shell() {
     refresh()
     global.app_event.on('myListMusicUpdate', refresh)
     return () => { revision++; global.app_event.off('myListMusicUpdate', refresh) }
-  }, [tab, list])
+  }, [list])
   const go = (i: number) => {
-    if(i===3 && tab===3)ref.current?.scrollToOffset({ offset: 0, animated: false })
     if (i===0 && tab===0) select('')
     changeTab(i)
   }
@@ -125,22 +125,25 @@ export default function Shell() {
     <TabScene active={tab===2} keep={visited===source}>
       <LibraryFocus.Provider value={tab===2}>{library}</LibraryFocus.Provider>
     </TabScene>
-    <TabScene active={tab===1}>
-      <Search query={query} type={type} source={source} kind={kind} classify={classify}/>
+    <TabScene active={tab===1} keep>
+      <LibraryFocus.Provider value={tab===1}>
+      <Search key={source} query={query} type={type} source={source} kind={kind} classify={classify}/>
+      </LibraryFocus.Provider>
     </TabScene>
-    <TabScene active={tab===3}>
-      <FlatList ref={ref} data={[]} renderItem={()=>null} contentContainerStyle={{padding:space.page,paddingBottom:space.page+dockOverlap}} ListHeaderComponent={<Preferences scrollTop={()=>ref.current?.scrollToOffset({offset:0,animated:false})}/>}/>
+    <TabScene active={tab===3} keep>
+      <Preferences active={tab===3}/>
     </TabScene>
-    <TabScene active={tab===0}>
+    <TabScene active={tab===0} keep>
       <Page depth={list?1:0}>
-        <View style={{flex:1,display:list?'none':'flex'}}><Listen recent={historySongs.length} select={id=>{setSongs([]);select(id)}}/></View>
+        <RetainedPage hidden={!!list}><LibraryFocus.Provider value={tab===0 && !list}><Listen capture={transfer.capture} recent={historySongs.length} select={id=>{setSongs([]);select(id)}}/></LibraryFocus.Provider></RetainedPage>
         {!!list && <Collection<Song|Entry> key={list} listId={list} info={{id:list,name:title}} tracks={data} play={(item,batch)=>{void play(item,batch)}} back={()=>select('')} empty={()=>go(1)}/>}
       </Page>
+      {transfer.overlay}
     </TabScene>
     </View>
     </Suspense>
     </SongMenuHost>
     <BottomBar tab={tab} go={go} openPlayer={openPlayer} measure={measure}/>
-    {full && <Suspense fallback={null}><Player componentId="" dock={dock} dismiss={dismiss}/></Suspense>}
+    {full && <Suspense fallback={null}><Player clock={flowClock} componentId="" dock={dock} dismiss={dismiss}/></Suspense>}
   </View>
 }

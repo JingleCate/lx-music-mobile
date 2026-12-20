@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { validateLists } from '../src/Chengyin/backup.ts'
-import { reorder, bookmarkMatches, queueRowHeight, queueLayout, progressAt, lyricIndex, accentColor, rank, sleepLabel, characterTimes, timedWords } from '../src/Chengyin/logic.ts'
+import { qualityTags, lyricInk, palette, reorder, bookmarkMatches, queueRowHeight, queueLayout, progressAt, lyricIndex, accentColor, rank, sleepLabel, characterTimes, timedWords } from '../src/Chengyin/logic.ts'
 const timeline = Array.from({length:1000}, (_, i) => ({time:Math.floor(i/2)*100}))
 for (let ms = -1; ms <= 50100; ms += 17) {
   assert.equal(lyricIndex(timeline,ms), timeline.findLastIndex(line=>line.time<=ms))
@@ -48,7 +48,7 @@ for (const later of [0,1,17,1000]) {
     assert.equal(layout.offset,offset)
     offset+=layout.length
   }
-  assert.equal(offset,later*74+64000+(later?90:0))
+  assert.equal(offset,(later+1000)*56+(later?90:0))
 }
 const bookmark={source:'wy',id:'1'}
 assert.equal(bookmarkMatches(bookmark,{...bookmark,chart:false}),true)
@@ -92,7 +92,7 @@ console.log('Per-character timing, rests and line-only estimates passed')
 
 for (const scale of [0.85,1,1.15,1.3,1.6,2]) {
   const height=queueRowHeight(scale)
-  assert.ok(height>=64 && height>=scale*60)
+  assert.ok(height>=56 && height>=scale*42+12)
   for (const later of [0,1,12]) {
     let y=later?46:0
     for(let index=0;index<1000;index++){
@@ -100,7 +100,24 @@ for (const scale of [0.85,1,1.15,1.3,1.6,2]) {
       assert.equal(row.offset,y)
       y+=row.length
     }
-    assert.equal(y,1000*height+later*10+(later?90:0))
+    assert.equal(y,1000*height+(later?90:0))
   }
 }
 console.log('Queue offsets across six font scales passed')
+
+for (const [,light,dark] of palette) {
+  for (const night of [false,true]) {
+    const ink=lyricInk(night?dark:light,night)
+    const [r,g,b]=ink.slice(1).match(/../g).map(c=>parseInt(c,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+    const luminance=.2126*r+.7152*g+.0722*b
+    assert.ok(night?luminance>=.47:luminance<=.117)
+  }
+}
+
+assert.notEqual(lyricInk('#ff8200',false,'#ffffff'),lyricInk('#ff8200',false,'#000000'))
+
+const tagged={source:'wy',meta:{qualitys:[{type:'320k'},{type:'128k'}],_qualitys:{'320k':{},flac:{},flac24bit:{}}}}
+assert.deepEqual(qualityTags(tagged),['128K','320K','FLAC','FLAC 24bit'])
+assert.deepEqual(qualityTags(tagged,['128k','flac']),['128K','FLAC'])
+assert.deepEqual(qualityTags(tagged,[]),[])
+assert.deepEqual(qualityTags({source:'local',meta:{ext:'wav'}}),['WAV'])
