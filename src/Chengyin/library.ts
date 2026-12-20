@@ -40,7 +40,8 @@ let writes = Promise.resolve()
 const ready = AsyncStorage.getItem(key).then(raw => {
   if (!raw) return
   const data = JSON.parse(raw) as Model
-  if ([data.recent, data.pinned, data.order].every(Array.isArray)) model = { ...defaults, ...data }
+  if (![data.recent, data.pinned, data.order].every(Array.isArray))throw Error('偏好记录损坏')
+  model = { ...defaults, ...data }
   model.recent=model.recent.filter(item=>item.list!=='default')
   persisted=model
 }).catch(() => { readable=false;notifyFailure() }).then(() => { listeners.forEach(notify => notify()) })

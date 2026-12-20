@@ -240,7 +240,9 @@ console.log('Settings separators: empty, single, conditional and grouped rows pa
     './SeekBar':{default:p=>{position=p.position;return null}},
     './design':{control:{hit:44,cover:42,inset:16,ring:50}},
     './BottomBar':{miniHeight:64},'./logic':{lyricIndex:()=>-1},
-    './useDismiss':{useDismiss:()=>({offset:new Value()})},
+    './useDismiss':{useDismiss:()=>({gestures:{}})},
+    'react-native-gesture-handler':{GestureDetector:native.View},
+    'react-native-reanimated':{default:Animated},
     './coverTone':{useCoverTone:hidden},'./usePlaying':{usePlaying:()=>false},
     './library':{useLibraryValue:()=>false},'./notice':{useNotice:()=>text=>{notice=text}},
     '@/store/common/hook':{useStatusbarHeight:()=>24},
@@ -252,6 +254,12 @@ console.log('Settings separators: empty, single, conditional and grouped rows pa
       useProgress:()=>{const [now,set]=React.useState(0);tick=set;return {nowPlayTime:now,maxPlayTime:180}}},
     'react-native-pager-view':{default:native.View},
   }
+  const timeline={}
+  const compiledTimeline=ts.transpileModule(fs.readFileSync('src/Chengyin/Timeline.tsx','utf8'),{
+    fileName:'Timeline.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
+  }).outputText
+  new Function('exports','require',compiledTimeline)(timeline,id=>imports[id]??{default:hidden})
+  imports['./Timeline']=timeline
   const script=ts.transpileModule(fs.readFileSync('src/Chengyin/Player.tsx','utf8'),{
     fileName:'Player.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
   }).outputText

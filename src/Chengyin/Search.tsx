@@ -101,7 +101,7 @@ export default function Search({query, type, source, kind, classify}: Props) {
   const suggestions=Array.from(new Set(candidates)).filter((h):h is string=>
     !!h && h.toLowerCase()!==term && h.toLowerCase().includes(term)
   ).slice(0,4)
-  const header = (group?:Group) => <>
+  const header = () => <>
     <View style={[row, { ...panel(theme.isDark),width:'100%',borderRadius:16,borderWidth:1.5,borderColor:focused?theme['c-primary']:panel(theme.isDark).borderColor,paddingHorizontal:12 }]}>
       <Glyph name="search" size={20} color={secondary(theme.isDark)} />
       <FieldInput accessibilityLabel={'搜索' + kind} onFocus={() => focus(true)} onBlur={() => focus(false)} value={query} onSubmitEditing={save} onChangeText={type} placeholder={'搜索' + platforms.find(([id])=>id===source)?.[1] + kind} placeholderTextColor={secondary(theme.isDark)} returnKeyType="search" style={{ flex: 1, height: 48, color: theme['c-font'], paddingHorizontal: 12 }} />
@@ -137,9 +137,8 @@ export default function Search({query, type, source, kind, classify}: Props) {
         <View style={{marginTop:32,alignItems:'center'}}><Label muted size={14}>输入关键词，搜索歌曲、歌手、专辑或歌单</Label></View>}
     </>}
 
-    {group && <View style={row}><Action title="返回分组" icon="chevron-left" press={() => expand(undefined)} /><Label bold>{group.title}</Label></View>}
   </>
-  const list = (group?:Group) => <FlatList<Item> data={group?.tracks ?? data} ListHeaderComponent={header(group)} contentContainerStyle={{padding:space.page,paddingBottom:space.page+dockOverlap}}
+  const list = () => <FlatList<Item> data={data} ListHeaderComponent={header()} contentContainerStyle={{padding:space.page,paddingBottom:space.page+dockOverlap}}
     keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" keyExtractor={(item,i) => ('title' in item ? item.title : item.id) + ':' + i}
     ListEmptyComponent={!query.trim() ? null : loading ? <View accessible accessibilityLabel="正在搜索" accessibilityLiveRegion="polite">
         {[0,1,2,3].map(i=><View key={i} style={[row,{height:64,gap:12,opacity:1-i*0.16}]}>
@@ -155,7 +154,7 @@ export default function Search({query, type, source, kind, classify}: Props) {
     renderItem={({item}) => {
       if ('meta' in item) return <SongRow query={query} item={item} active={music.id === item.id} playing={playing} onPlay={() => {
         save()
-        void playSelection('search:' + query, item.id, group?.tracks ?? results)
+        void playSelection('search:' + query, item.id, results)
       }} />
       const grouped = 'tracks' in item
       return <Button style={({pressed}) => [row,{gap:12,minHeight:66,opacity:pressed?0.55:1}]} onPress={() => {

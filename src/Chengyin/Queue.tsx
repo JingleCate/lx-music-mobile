@@ -1,33 +1,23 @@
+import { useQueue } from './useQueue'
 import { cyclePlayMode, playModes } from './playMode'
 import settingState from '@/store/setting/state'
 import { transitions } from './motionSpec'
 import { useLibraryValue } from './library'
 import Glyph from './Glyph'
-import { queueLayout, queueRowHeight, queueShift, reorder } from './logic'
+import { queueLayout, queueRowHeight, queueShift } from './logic'
 import { Dialog, DialogButton } from './ui'
-import { stop } from '@/core/player/player'
-import { setPlayListId, setPlayMusicInfo, updatePlayIndex } from '@/core/player/playInfo'
-import { clearPlayedList } from '@/core/player/playedList'
-import { overwriteListMusics } from '@/core/list'
-import { LIST_IDS } from '@/config/constant'
-import playerActions from '@/store/player/action'
 import { useNotice } from './notice'
 import { Action, Label, row as inline } from './Controls'
 import type { CellRendererProps } from '@react-native/virtualized-lists'
-import { clearTempPlayeList } from '@/core/player/tempPlayList'
 import { updateSetting } from '@/core/common'
 import { useSettingValue } from '@/store/setting/hook'
 import { usePlaying } from './usePlaying'
 import SongRow from './SongRow'
-import { usePlayInfo, usePlayerMusicInfo } from '@/store/player/hook'
-import { getList } from '@/core/player/playInfo'
-import { editQueue, playSelection } from './playback'
+import { playSelection } from './playback'
 import { createContext, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, StyleSheet, useWindowDimensions, FlatList, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
-import player from '@/store/player/state'
-import { moveTempToFront, removeTempPlayList } from '@/core/player/tempPlayList'
 
 // Stack the actual FlatList cells. Raising only the nested card lets the
 // following cell paint over it when dragging down.
@@ -47,64 +37,8 @@ export default function Queue({close}:{close:()=>void}) {
   const theme = useTheme()
   const toast = useNotice()
   const [confirm, ask] = useState(false)
-  const editing = useRef(false)
-  const clear = async()=>{
-    ask(false)
-    try {
-      await editQueue(async()=>{
-      await stop()
-      clearTempPlayeList()
-      clearPlayedList()
-      setPlayListId(null)
-      setPlayMusicInfo(null,null)
-      setSongs([])
-      close()
-      })
-    } catch {toast('停止播放失败')}
-  }
-  // Detach the playing sequence before editing it. Never remove from the source playlist.
-  const revise = async(id:string, to?:number)=>{
-    if (editing.current || !playerListId || (to===undefined && id===current.id)) return
-    editing.current=true
-    const original=player.playMusicInfo.musicInfo
-    try {
-      const source=songs.filter((s):s is LX.Music.MusicInfo=>!('progress' in s))
-      const from=source.findIndex(s=>s.id===id)
-      if (source.length!==songs.length || from<0 || from===to) return
-      const remaining=to===undefined ? source.filter(s=>s.id!==id) : reorder(source,from,to)
-      await editQueue(async()=>{
-      const latest=getList(playerListId)
-      if(player.playInfo.playerListId!==playerListId || player.playMusicInfo.musicInfo!==original ||
-        latest.length!==songs.length || latest.some((it,i)=>it.id!==songs[i].id))return
-      await overwriteListMusics(LIST_IDS.TEMP,remaining)
-      if (player.playInfo.playerListId!==playerListId || player.playMusicInfo.musicInfo!==original) return
-      setPlayListId(LIST_IDS.TEMP)
-      if (!player.playMusicInfo.isTempPlay && original) playerActions.setPlayMusicInfo(LIST_IDS.TEMP, original, false)
-      clearPlayedList()
-      updatePlayIndex()
-      setSongs(remaining)
-      })
-    } catch {toast('无法更新播放队列')} finally {editing.current=false}
-  }
-  const { playerListId } = usePlayInfo()
-  const current = usePlayerMusicInfo()
-  const [songs, setSongs] = useState<Array<LX.Music.MusicInfo | LX.Download.ListItem>>(() => getList(playerListId))
-  useEffect(() => {
-    const refresh = (ids?: string[]) => {
-      if (ids && playerListId && !ids.includes(playerListId)) return
-      setSongs(getList(playerListId).slice())
-    }
-    refresh()
-    global.app_event.on('myListMusicUpdate', refresh)
-    return () => { global.app_event.off('myListMusicUpdate', refresh) }
-  }, [playerListId])
-  const [items, setItems] = useState(() => [...player.tempPlayList])
-  useEffect(() => {
-    const update = () => { setItems([...player.tempPlayList]) }
-    update()
-    global.state_event.on('playTempPlayListChanged', update)
-    return () => { global.state_event.off('playTempPlayListChanged', update) }
-  }, [])
+  const {current,playerListId,items,songs,editing,clear,revise,reorderLater,removeLater,
+    moveTempToFront,clearTempPlayeList}=useQueue(close,ask)
   const rows = useMemo(() => [
     ...items.map(item => ({ kind: 'later' as const, item })),
     ...songs.map(item => ({ kind: 'song' as const, item })),
@@ -207,10 +141,7 @@ export default function Queue({close}:{close:()=>void}) {
       try{
         if(d.from===to)return
         if(later){
-          if(items.length!==player.tempPlayList.length || items.some((it,i)=>it!==player.tempPlayList[i]))return
-          const sorted=reorder(items,d.from,to)
-          player.tempPlayList.splice(0,items.length,...sorted)
-          global.state_event.playTempPlayListChanged({...player.tempPlayList})
+          reorderLater(d.from,to)
         }else await revise(songs[d.from-first].id,to-first)
       }finally{if(drag.current===d)cancel()}
     }
@@ -283,8 +214,7 @@ export default function Queue({close}:{close:()=>void}) {
               moveTempToFront(item)
             }) : null}
             {button('移除', () => {
-              const current = player.tempPlayList.indexOf(item)
-              if (current >= 0) removeTempPlayList(current)
+              removeLater(item)
             })}
             {handle(index)}
           </Animated.View>

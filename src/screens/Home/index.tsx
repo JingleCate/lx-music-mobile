@@ -1,3 +1,4 @@
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Navigation } from 'react-native-navigation'
 import { useTheme } from '@/store/theme/hook'
 import { canvas } from '@/Chengyin/design'
@@ -26,7 +27,7 @@ export default ({ componentId }: Props) => {
 
   return (
     <PageContent>
-      <ToastProvider><Shell /></ToastProvider>
+      <GestureHandlerRootView style={{flex:1}}><ToastProvider><Shell /></ToastProvider></GestureHandlerRootView>
     </PageContent>
   )
 }

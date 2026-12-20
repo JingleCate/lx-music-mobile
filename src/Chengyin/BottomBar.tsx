@@ -1,3 +1,5 @@
+import Reanimated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Light from './Light'
 import { useCoverTone } from './coverTone'
 import { transitions } from './motionSpec'
@@ -7,8 +9,8 @@ import Accent from './Accent'
 import { useLrcPlay } from '@/plugins/lyric'
 import { Button } from './gluestack'
 import { usePlaying } from './usePlaying'
-import { type LayoutRectangle, View, PanResponder, Animated, Pressable } from 'react-native'
-import { useRef, useEffect, useId, useState } from 'react'
+import { type LayoutRectangle, View, Animated, Pressable } from 'react-native'
+import { useMemo, useRef, useEffect, useId, useState } from 'react'
 import { useLibraryValue } from './library'
 import { useProgress, usePlayerMusicInfo, useStatusText } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
@@ -87,7 +89,8 @@ export default function BottomBar({ tab, go, openPlayer, measure }: {
   const music = usePlayerMusicInfo()
   const motion=useLibraryValue('motion')
   const hasMini=tab!==3 && !!music.id
-  const offset=useRef(new Animated.Value(0)).current
+  const offset=useSharedValue(0)
+  const drag=useAnimatedStyle(()=>({transform:[{translateX:offset.value}]}))
   const opacity=useRef(new Animated.Value(1)).current
   useEffect(()=>{
     if(!motion) { opacity.setValue(1);return }
@@ -96,18 +99,20 @@ export default function BottomBar({ tab, go, openPlayer, measure }: {
     fade.start()
     return ()=>fade.stop()
   },[music.id,motion,opacity])
-  const reset=()=>Animated.timing(offset,{toValue:0,...transitions.release,useNativeDriver:true}).start()
-  const gestures=PanResponder.create({
-    onMoveShouldSetPanResponderCapture:(_,g)=>Math.abs(g.dx)>12||g.dy< -12,
-    onPanResponderMove:(_,g)=>{if(motion) offset.setValue(Math.min(38,Math.max(-38,g.dx/3)))},
-    onPanResponderRelease:(_,g)=>{
-      reset()
-      if(-g.dy>40 && -g.dy>Math.abs(g.dx)) openPlayer()
-      else if(g.dx>54) void playPrev()
-      else if(g.dx< -54) void playNext()
-    },
-    onPanResponderTerminate:()=>{reset()},
-  })
+  const gesture=useMemo(()=>Gesture.Pan().maxPointers(1).minDistance(12)
+    .onUpdate(event=>{
+      if(motion)offset.value=Math.min(38,Math.max(-38,event.translationX/3))
+    })
+    .onEnd(({translationX:x,translationY:y},success)=>{
+      if(!success)return
+      if(-y>40 && -y>Math.abs(x))runOnJS(openPlayer)()
+      else if(Math.abs(x)>54 && Math.abs(x)>Math.abs(y)){
+        if(x>0)runOnJS(playPrev)()
+        else runOnJS(playNext)()
+      }
+    })
+    .onFinalize(()=>{offset.value=withTiming(0,{duration:motion?150:0})}),
+  [motion,offset,openPlayer])
   return <>
     {!keyboardShown && <View onLayout={e=>measure(e.nativeEvent.layout)} style={{
       backgroundColor:hasMini?"transparent":canvas(theme.isDark),marginTop:hasMini?-dockOverlap:0,
@@ -126,9 +131,9 @@ export default function BottomBar({ tab, go, openPlayer, measure }: {
           <Rect width="100%" height="100%" fill={'url(#'+dockId+')'}/>
         </Svg>
       </View>}
-      {hasMini && <Animated.View {...gestures.panHandlers} style={[row, { transform:[{translateX:offset}],opacity,marginHorizontal:control.inset,height:miniHeight,paddingVertical:7 }]}>
+      {hasMini && <GestureDetector gesture={gesture}><Reanimated.View collapsable={false} style={drag}><Animated.View style={[row, { opacity,marginHorizontal:control.inset,height:miniHeight,paddingVertical:7 }]}>
         <MiniContent openPlayer={openPlayer}/>
-      </Animated.View>}
+      </Animated.View></Reanimated.View></GestureDetector>}
       <View style={row}>{tabs.map(([icon,name],i)=><Tab key={name} icon={icon} name={name} selected={i===tab} motion={motion} press={()=>go(i)}/>)}</View>
     </View>}
   </>

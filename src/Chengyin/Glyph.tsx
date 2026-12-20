@@ -1,3 +1,4 @@
+import { iconTile } from './design'
 import { useTheme } from '@/store/theme/hook'
 import { View, StyleSheet } from 'react-native'
 import { symbols } from './symbols'
@@ -15,8 +16,8 @@ export default function Glyph({ name, size, color, filled = false }: {
 export function IconTile({icon,danger=false}:{icon:string,danger?:boolean}){
   const t=useTheme()
   const ink=danger?(t.isDark?'#ff9895':'#c63f42'):t['c-primary-font-active']
-  return <View style={{width:32,height:32,borderRadius:8,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
-    <View style={[StyleSheet.absoluteFill,{backgroundColor:ink,opacity:t.isDark?0.19:0.125}]}/>
-    <Glyph name={icon} color={ink} size={18}/>
+  return <View style={{width:iconTile.size,height:iconTile.size,borderRadius:iconTile.radius,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
+    <View style={[StyleSheet.absoluteFill,{backgroundColor:ink,opacity:iconTile.backgroundOpacity(t.isDark)}]}/>
+    <Glyph name={icon} color={ink} size={iconTile.glyph}/>
   </View>
 }

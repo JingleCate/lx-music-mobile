@@ -32,3 +32,8 @@ export const dockOverlap = 8
 export const settingCard=(dark:boolean)=>({
   ...panel(dark),paddingHorizontal:space.lg,marginTop:space.md,marginBottom:space.xl,
 })
+
+export const iconTile = {
+  size:32, radius:radius.thumb, glyph:18,
+  backgroundOpacity:(dark:boolean)=>dark?0.19:0.125,
+} as const

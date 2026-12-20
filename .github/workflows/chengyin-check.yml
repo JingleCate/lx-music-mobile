@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      PUBLISH_BUILD: ${{ github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.5' }}
+      PUBLISH_BUILD: ${{ github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.4.0' }}
       CERT_SHA256: ${{ vars.CHENGYIN_CERT_SHA256 }}
     steps:
       - name: Require persistent signing for publication
@@ -48,6 +48,8 @@ jobs:
           node scripts/track-lyrics.cjs
       - name: Verify playlist recovery and source activation
         run: |
+          node node_modules/typescript/lib/tsc.js --noEmit --pretty false
+          node scripts/gesture-test.cjs
           node scripts/backup-test.cjs
           node scripts/source-test.cjs
           node scripts/player-test.cjs
@@ -104,22 +106,22 @@ jobs:
           grep -F "package: name='app.chengyin.mobile'" "$RUNNER_TEMP/badging.txt"
           grep -F "application-label:'澄音'" "$RUNNER_TEMP/badging.txt"
           grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
-          grep -F "versionName='0.3.5'" "$RUNNER_TEMP/badging.txt"
+          grep -F "versionName='0.4.0'" "$RUNNER_TEMP/badging.txt"
           mkdir -p dist-chengyin
-          cp "${files[0]}" dist-chengyin/Chengyin-v0.3.5-arm64-v8a.apk
+          cp "${files[0]}" dist-chengyin/Chengyin-v0.4.0-arm64-v8a.apk
           cp LICENSE dist-chengyin/LICENSE.txt
           cp "$RUNNER_TEMP/signing.txt" dist-chengyin/signing.txt
           cd dist-chengyin
           sha256sum *.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.3.5'
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.4.0'
         with:
           name: chengyin-arm64-check
           path: dist-chengyin/
           retention-days: 7
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.5'
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.4.0'
         with:
           name: verified-chengyin
           path: dist-chengyin/
@@ -127,7 +129,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: android
-    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.3.5'
+    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.4.0'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -142,18 +144,17 @@ jobs:
           set -euo pipefail
           sha256sum -c SHA256SUMS
           cat > notes.md <<'NOTES'
-          澄音 v0.3.5 · Android ARM64 正式版
+          澄音 v0.4.0 · Android ARM64 正式版
 
-          - 升级后清空旧版收藏，保留喜欢的歌和自建歌单。需要保留的歌曲请先移入自建歌单。
-          - 支持按范围恢复歌单、在线收藏、最近播放和界面偏好。备份不含音频、音源脚本和连接信息。
-          - 长歌单点播后后台补全队列，支持拖动至边缘滚动。优化转场与逐字歌词渲染。
-          - 统一榜单卡片，增强图标底色，新增歌单分类、自动分页及基于搜索匹配的歌手和专辑详情。
-          - 更新缓存用量、锁屏歌词提交状态和 JS 帧采样诊断。
+          - 全屏播放器与迷你播放器接入原生手势和 UI 线程动画，下拉可中途松手回弹，横滑切歌与上滑展开分开判断。
+          - 分离播放时间轴和队列状态，统一常用图标底色、触控尺寸和卡片按压反馈。
+          - 新增播放手势回归检查及 Android 原生组件集成测试。
+          - 从 v0.3.4 或更早版本升级时会清空旧版收藏，保留喜欢的歌和自建歌单。
 
-          下载 Chengyin-v0.3.5-arm64-v8a.apk 安装，或在 v0.3.2 及以上版本的「设置 → 关于澄音 → 检查更新」升级。建议升级前导出歌单。
+          下载 Chengyin-v0.4.0-arm64-v8a.apk 安装，或在 v0.3.2 及以上版本的「设置 → 关于澄音 → 检查更新」升级。建议升级前导出歌单。
 
           澄音是基于 lyswhut/lx-music-mobile 的独立社区分支，沿用 Apache-2.0 许可，仅供非商业学习交流。安装包不含音乐或自定义音源。
           NOTES
-          gh release create v0.3.5 Chengyin-v0.3.5-arm64-v8a.apk SHA256SUMS LICENSE.txt \
+          gh release create v0.4.0 Chengyin-v0.4.0-arm64-v8a.apk SHA256SUMS LICENSE.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title '澄音 v0.3.5 · Android ARM64' --notes-file notes.md
+            --title '澄音 v0.4.0 · Android ARM64' --notes-file notes.md

@@ -4,7 +4,7 @@ import { LIST_IDS } from '@/config/constant'
 import { toast } from '@/utils/tools'
 import type { Entry } from './library'
 
-export { togglePlay, playNext, playPrev, collectMusic, uncollectMusic } from '@/core/player/player'
+export { stop, togglePlay, playNext, playPrev, collectMusic, uncollectMusic } from '@/core/player/player'
 export { seekTo } from '@/core/player/seek'
 
 // The search, discovery and history views share one persistent temporary list.

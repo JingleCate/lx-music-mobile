@@ -98,9 +98,9 @@ def getNpmPackageJson() {
     return packageJson
 }
 def npmPackageJson = getNpmPackageJson()
-def verCode = 96
+def verCode = 97
 // Chengyin uses its own version without changing the upstream data migration version.
-def verName = "0.3.5"
+def verName = "0.4.0"
 def applicationName = npmPackageJson["name"]
 
 android {
@@ -112,6 +112,7 @@ android {
     namespace "cn.toside.music.mobile"
     defaultConfig {
         applicationId "app.chengyin.mobile"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode verCode
@@ -189,6 +190,8 @@ android {
 }
 
 dependencies {
+    androidTestImplementation "androidx.test:runner:1.5.2"
+    androidTestImplementation "androidx.test.ext:junit:1.1.5"
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
     implementation("com.facebook.react:flipper-integration")

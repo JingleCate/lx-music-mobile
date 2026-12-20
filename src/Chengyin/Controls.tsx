@@ -40,7 +40,7 @@ export function Sleep({ compact = false }: { compact?: boolean }) {
   const time = useTimeInfo()
   const theme = useTheme()
   return <>
-    <Button accessibilityRole="button" accessibilityLabel={time.active ? "定时停止，已开启" : "定时停止"} style={[row, { gap: 9, minHeight: 44, minWidth: 44, justifyContent: 'center' }]} onPress={() => ref.current?.show()}>
+    <Button accessibilityRole="button" accessibilityLabel={time.active ? "定时停止，已开启" : "定时停止"} style={[row, { gap: 9, minHeight: control.hit, minWidth: control.hit, justifyContent: 'center' }]} onPress={() => ref.current?.show()}>
       <Glyph name="clock" size={21} color={theme['c-font']} />
       {compact && time.active && <View style={{position:'absolute',bottom:4,width:4,height:4,borderRadius:2,backgroundColor:theme['c-font']}}/>}
       {!compact && <Label size={15} active={time.active}>{time.active ? '定时中' : '定时停止'}</Label>}
@@ -59,7 +59,7 @@ export function ListStatus({ icon, message, action, onPress, busy }: {
     </View>}
     <Text style={{ fontSize: 14, textAlign: 'center', color: secondary(t.isDark) }}>{message}</Text>
     {action && onPress && <Button accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({
-      minHeight: 44, justifyContent: 'center', paddingHorizontal: 20, borderRadius: 22,
+      minHeight: control.hit, justifyContent: 'center', paddingHorizontal: 20, borderRadius: 22,
       backgroundColor: t['c-primary-alpha-800'], opacity: pressed ? 0.6 : 1,
     })}><Label active bold size={14}>{action}</Label></Button>}
   </View>

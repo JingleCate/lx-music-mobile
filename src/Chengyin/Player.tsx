@@ -1,3 +1,5 @@
+import Reanimated from 'react-native-reanimated'
+import { GestureDetector } from 'react-native-gesture-handler'
 import { cyclePlayMode, playModes } from './playMode'
 import settingState from '@/store/setting/state'
 import { LyricBackdrop } from './Words'
@@ -8,23 +10,21 @@ import Entrance from './Entrance'
 import Tonearm from './Tonearm'
 import { type FlowClock, Flow, GraphiteDeck, Reflection, NavigationFade } from './Surface'
 import { miniHeight } from './BottomBar'
-import { lyricIndex } from './logic'
 import { usePlaying } from './usePlaying'
 import Debug from './Debug'
 import { useSettingValue } from '@/store/setting/hook'
 import { updateSetting } from '@/core/common'
-import { useCallback, useLayoutEffect, useEffect, useRef, useMemo, useState } from 'react'
+import { useCallback, useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { type LayoutRectangle, requireNativeComponent, type ViewProps, Animated, Easing, AppState, View, Pressable, useWindowDimensions } from 'react-native'
 import Glyph from './Glyph'
 import PagerView from 'react-native-pager-view'
-import SeekBar from './SeekBar'
+import Timeline from './Timeline'
 import { useDismiss } from './useDismiss'
 import { useTheme } from '@/store/theme/hook'
 import { useStatusbarHeight } from '@/store/common/hook'
-import { useProgress, usePlayerMusicInfo, useStatusText } from '@/store/player/hook'
+import { usePlayerMusicInfo } from '@/store/player/hook'
 import { togglePlay, playPrev, playNext, collectMusic, uncollectMusic } from './playback'
 import { getListMusics } from '@/core/list'
-import { seekTo } from './playback'
 import { Art, Label, Action, row, Sleep } from './Controls'
 import QueueButton from './QueueButton'
 import { useLibraryValue } from './library'
@@ -79,9 +79,6 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
   const fullWidth=frame?.width ?? width
   const destination=dock && dock.height>90 && song.id ? dock.y + control.top : fullHeight
   const [pagerHeight,setPagerHeight]=useState(0)
-  const [scrollY]=useState(()=>new Animated.Value(0))
-  const scroll=useMemo(()=>Animated.event([{nativeEvent:{contentOffset:{y:scrollY}}}],{useNativeDriver:true}),[scrollY])
-  const { offset, close, handlers } = useDismiss(componentId, Math.max(1,destination), motion, dismiss, !!frame && pagerHeight>0)
   const small = height - top < 690
   const inset = width < 360 ? 18 : 28
   const size = landscape ? Math.max(120, Math.min(width * 0.44, height - top - 84)) : Math.max(128, Math.min(width - inset * 2, height - top - (small ? 310 : 350), 420))
@@ -129,40 +126,17 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
   const transfer=motion && !page && !landscape && destination<fullHeight && pagerHeight>0 && !!song.pic
   const centerY=top+control.hit+pagerHeight/2+size*0.0275
   const diameter=size*0.49
-  // The sheet already travels by destination. Only interpolate local coordinates here.
-  const flight=useMemo(()=>{
-    const dx=control.inset+control.ring/2-fullWidth/2
-    const targetScale=control.cover/diameter
-    const curve=(inputRange:number[],outputRange:number[])=>offset.interpolate({inputRange,outputRange,extrapolate:'clamp'})
-    return {
-      slide:curve([0,1],[0,destination]),
-      fade:curve([0,0.94,1],[1,1,0]),
-      shade:curve([0,0.78,1],[1,1,0]),
-      shift:curve([0,1],[0,(miniHeight-fullHeight)/2]),
-      squash:curve([0,1],[1,miniHeight/Math.max(1,fullHeight)]),
-      stage:curve([0,0.14,0.66,1],[1,1,0,0]),
-      zoom:curve([0,1],[1,0.68]),
-      x:curve([0,0.18,0.55,0.88,1],[0,dx*0.05,dx*0.44,dx*0.93,dx]),
-      y:Animated.subtract(curve([0,1],[0,miniHeight/2-centerY]),Animated.multiply(scrollY,curve([0,1],[1,0]))),
-      scale:curve([0,0.32,0.88,1],[1,0.87,targetScale+0.06,targetScale]),
-      rotation:spin.interpolate({inputRange:[0,1],outputRange:['0deg','360deg']}),
-      visible:curve([0,0.025,0.89,1],[0,1,1,0]),
-      embedded:curve([0,0.025],[1,0]),
-    }
-  },[offset,scrollY,fullWidth,fullHeight,destination,centerY,diameter,spin])
+  const flight=useDismiss(componentId,motion,dismiss,!!frame && pagerHeight>0,{
+    width:fullWidth,height:fullHeight,destination,centerY,diameter,miniHeight,
+  })
+  const rotation=spin.interpolate({inputRange:[0,1],outputRange:['0deg','360deg']})
   const between = { ...row, justifyContent: 'space-between' as const }
   return <View accessibilityViewIsModal onLayout={e=>layout(e.nativeEvent.layout)} style={{position:'absolute',top:0,bottom:0,left:0,right:0,zIndex:100,elevation:12}}>
-    <Animated.View style={{position:'absolute',left:0,right:0,top:0,height:fullHeight,
-      transform:[{translateY:flight.slide}],
-      opacity:flight.fade}}>
-    <Animated.View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height:fullHeight,
-      backgroundColor:t['c-content-background'],opacity:flight.shade,transform:[
-        {translateY:flight.shift},
-        {scaleY:flight.squash},
-      ]}}/>
-    <Animated.View style={{width:fullWidth,height:fullHeight,opacity:flight.stage,
-      transform:[{translateY:flight.shift},{scale:flight.zoom}]}}>
-    <Animated.ScrollView onScroll={scroll} scrollEventThrottle={16} contentContainerStyle={{ flexGrow: 1, paddingTop: top, paddingBottom: small ? 6 : 16, backgroundColor: t['c-content-background'] }}>
+    <Reanimated.View style={[{position:'absolute',left:0,right:0,top:0,height:fullHeight},flight.sheet]}>
+    <Reanimated.View pointerEvents="none" style={[{position:'absolute',left:0,right:0,top:0,height:fullHeight,
+      backgroundColor:t['c-content-background']},flight.backdrop]}/>
+    <Reanimated.View style={[{width:fullWidth,height:fullHeight},flight.stage]}>
+    <Reanimated.ScrollView onScroll={flight.scroll} scrollEventThrottle={16} contentContainerStyle={{ flexGrow: 1, paddingTop: top, paddingBottom: small ? 6 : 16, backgroundColor: t['c-content-background'] }}>
     <View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,left:0,right:0}}>
       <View style={{position:'absolute',top:0,left:0,right:0,bottom:0,opacity:t.isDark?0.10:0.08}}>
         {previous && <View style={{position:'absolute',top:0,left:0,right:0,bottom:0,backgroundColor:previous}}/>}
@@ -176,26 +150,26 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
     {tint && !sampled && !!song.pic && <View pointerEvents="none" style={{position:'absolute',opacity:0,left:0,top:top}}>
       <View key={song.pic ?? song.id} ref={artwork} collapsable={false}><Art size={48} url={song.pic} onReady={onArtworkReady}/></View>
     </View>}
-    <View {...handlers} style={[between, { paddingHorizontal: 12 }]}>
-      <View style={{width:88,alignItems:'flex-start'}}><Action icon="chevron-down" title="返回" press={close} /></View>
+    <GestureDetector gesture={flight.gestures.header}><View collapsable={false} style={[between, { paddingHorizontal: 12 }]}>
+      <View style={{width:88,alignItems:'flex-start'}}><Action icon="chevron-down" title="返回" press={flight.close} /></View>
       <View accessible accessibilityLabel={page ? '歌词' : '封面'} style={[row,{gap:6}]}>
         {[0,1].map(i=><Animated.View key={i} style={{height:4,borderRadius:3,backgroundColor:t['c-font'],
           width:motion?swipe.interpolate({inputRange:[0,1],outputRange:i?[6,18]:[18,6]}):page===i?18:6,
           opacity:page===i?0.78:0.24}}/>)}
       </View><View style={row}><Sleep compact /><Debug compact /></View>
-    </View>
+    </View></GestureDetector>
     <View style={{ flex: 1, flexDirection: landscape ? 'row' : 'column', alignItems: 'stretch' }}>
     <PagerView onLayout={e=>setPagerHeight(e.nativeEvent.layout.height)} onPageScroll={e => {const x=e.nativeEvent.position+e.nativeEvent.offset;swipe.setValue(x);if(x>0 && !lyricsMounted)mountLyrics(true)}} onPageSelected={e => setPage(e.nativeEvent.position)} style={{ flex: 1, minHeight: size + 26 }}>
-      <View {...handlers} key="cover" collapsable={false} style={{ paddingTop:size*0.055,justifyContent: 'center', alignItems: 'center' }}><View style={{ width: size, height: size * 0.94, borderRadius: size * 0.1, backgroundColor: t.isDark ? '#202126' : '#fafafa', alignItems: 'center', justifyContent: 'center', borderWidth:1,borderColor:t.isDark?'#ffffff2a':'#ffffffbd',shadowColor:'#191a20',elevation:6 }}>
+      <View key="cover" collapsable={false} style={{ paddingTop:size*0.055,justifyContent: 'center', alignItems: 'center' }}><GestureDetector gesture={flight.gestures.deck}><View collapsable={false} style={{ width: size, height: size * 0.94, borderRadius: size * 0.1, backgroundColor: t.isDark ? '#202126' : '#fafafa', alignItems: 'center', justifyContent: 'center', borderWidth:1,borderColor:t.isDark?'#ffffff2a':'#ffffffbd',shadowColor:'#191a20',elevation:6 }}>
           {t.isDark && <GraphiteDeck radius={size*0.1-1}/>}
           <View style={{ width: size * 0.81, height: size * 0.81, borderRadius: size, backgroundColor: color, overflow:'hidden',borderWidth:t.isDark?2:size*0.012,borderColor:t.isDark?'#101115':'#ededee', alignItems: 'center', justifyContent: 'center' }}>
             <View style={{position:'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius:size, backgroundColor: t.isDark ? '#111218f5' : '#77767a99', borderColor:t.isDark?'#ffffff24':'#ffffff55', borderWidth:t.isDark?1:3}} />
             <Grooves pointerEvents="none" style={{opacity:t.isDark?0.52:1,position:'absolute',width:'100%',height:'100%'}}/>
             {!t.isDark && <Reflection/>}
-            <Animated.View style={{ opacity:transfer?flight.embedded:1, transform: [{rotate:flight.rotation}] }}><View style={{ borderRadius:size,overflow:'hidden',borderColor:t.isDark?'#ffffff40':'#ffffff99',borderWidth:t.isDark?0.8:1.2 }}><Art size={size * 0.49} url={song.pic} /></View></Animated.View>
+            <Reanimated.View style={transfer?flight.embedded:undefined}><Animated.View style={{transform:[{rotate:rotation}]}}><View style={{ borderRadius:size,overflow:'hidden',borderColor:t.isDark?'#ffffff40':'#ffffff99',borderWidth:t.isDark?0.8:1.2 }}><Art size={size * 0.49} url={song.pic} /></View></Animated.View></Reanimated.View>
           </View>
           <Tonearm dark={t.isDark} size={size} arm={arm}/>
-        </View></View>
+        </View></GestureDetector></View>
       <View key="lyrics" collapsable={false} style={{ flex: 1, paddingHorizontal: 14 }}>
         {song.lrc || song.lxlrc ? <LyricBackdrop.Provider value={color}>{(lyricsMounted || page===1) && <Lyrics visible={page===1} />}</LyricBackdrop.Provider> : <View style={{flex:1,alignItems:'center',justifyContent:'center'}}><Label muted>暂无歌词</Label></View>}
       </View>
@@ -215,41 +189,14 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
       </View>
     </View>
     </View>
-    </Animated.ScrollView>
-    </Animated.View>
-    {/* The cover moves inside the translating player, so both coordinates are local. */}
-    {transfer && <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants"
-      style={{position:'absolute',top:centerY-diameter/2,left:(fullWidth-diameter)/2,width:diameter,height:diameter,
-        borderRadius:diameter/2,overflow:'hidden',
-        opacity:flight.visible,
-        transform:[{translateX:flight.x},{translateY:flight.y},{scale:flight.scale},{rotate:flight.rotation}]}}>
-      <Art size={diameter} url={song.pic}/>
-    </Animated.View>}
-    </Animated.View>
+    </Reanimated.ScrollView>
+    </Reanimated.View>
+    {transfer && <Reanimated.View pointerEvents="none" importantForAccessibility="no-hide-descendants"
+      style={[{position:'absolute',top:centerY-diameter/2,left:(fullWidth-diameter)/2,width:diameter,height:diameter,
+        borderRadius:diameter/2,overflow:'hidden'},flight.artwork]}>
+      <Animated.View style={{transform:[{rotate:rotation}]}}><Art size={diameter} url={song.pic}/></Animated.View>
+    </Reanimated.View>}
+    </Reanimated.View>
   </View>
 }
 
-function Timeline({page,playing}:{page:number,playing:boolean}) {
-  const song=usePlayerMusicInfo()
-  const status=useStatusText()
-  const toast=useNotice()
-  const p=useProgress()
-  const [seek,preview]=useState<number|null>(null)
-  const between={...row,justifyContent:'space-between' as const}
-  const lines = useMemo(() => (song.lrc || '').split(/\r?\n/).flatMap(line => {
-    const text = line.replace(/\[[^\]]+\]/g, '').trim()
-    return text ? Array.from(line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g), m => ({ time: Math.round((Number(m[1]) * 60 + Number(m[2])) * 1000), text })) : []
-  }).sort((a, b) => a.time - b.time), [song.lrc])
-  const index = lyricIndex(lines, (seek ?? p.nowPlayTime) * 1000)
-  return <>
-      {!page && <View style={{ minHeight: 32, justifyContent: 'center' }}>
-        <Label muted size={14}>{seek === null && !playing && status ? status : lines[index]?.text}</Label>
-      </View>}
-      <SeekBar key={song.id} duration={p.maxPlayTime} position={seek ?? p.nowPlayTime} dragging={seek !== null}
-        preview={preview} commit={value => {
-          void seekTo(value).catch(() => toast('无法跳转'))
-          preview(null)
-        }} />
-      <View style={between}><Label muted active={seek !== null} numeric size={12}>{seek === null ? p.nowPlayTimeStr : Math.floor(seek / 60) + ':' + String(Math.floor(seek % 60)).padStart(2, '0')}</Label><Label muted numeric size={12}>{p.maxPlayTimeStr}</Label></View>
-  </>
-}

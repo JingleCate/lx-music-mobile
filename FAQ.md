@@ -25,5 +25,5 @@
 从同一发行页下载 APK 和 SHA256SUMS。在 Windows 下载目录执行以下命令，将结果与清单中对应文件的摘要核对。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\Chengyin-v0.3.5-arm64-v8a.apk
+Get-FileHash -Algorithm SHA256 .\Chengyin-v0.4.0-arm64-v8a.apk
 ```

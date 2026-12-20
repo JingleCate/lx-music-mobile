@@ -1,5 +1,12 @@
 # 澄音更新记录
 
+## [0.4.0](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.4.0) · Android ARM64
+
+- 全屏播放器与迷你播放器接入原生手势和 UI 线程动画，下拉可中途松手回弹，横滑切歌与上滑展开分开判断。
+- 分离播放时间轴和队列状态，统一常用图标底色、触控尺寸和卡片按压反馈。
+- 新增播放手势回归检查及 Android 原生组件集成测试。
+- 从 v0.3.4 或更早版本升级时会清空旧版收藏，保留喜欢的歌和自建歌单。
+
 ## [0.3.5](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.3.5) · Android ARM64
 
 - 升级后清空旧版收藏，保留喜欢的歌和自建歌单。需要保留的歌曲请先移入自建歌单。

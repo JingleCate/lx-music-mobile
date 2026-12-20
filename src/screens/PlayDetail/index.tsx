@@ -1,3 +1,4 @@
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { ToastProvider } from '@/Chengyin/notice'
 import { useEffect } from 'react'
 // import { View, StyleSheet } from 'react-native'
@@ -18,7 +19,7 @@ export default ({ componentId }: { componentId: string }) => {
   return (
     <PageContent>
       <StatusBar />
-      <ToastProvider><Player componentId={componentId} /></ToastProvider>
+      <GestureHandlerRootView style={{flex:1}}><ToastProvider><Player componentId={componentId} /></ToastProvider></GestureHandlerRootView>
     </PageContent>
   )
 }
