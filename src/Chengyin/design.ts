@@ -24,7 +24,7 @@ export const glass = (dark:boolean) => ({
   // All transmitted light comes from the blurred snapshot. A translucent
   // base would also let a second, perfectly sharp copy of the page through.
   backgroundColor: dark ? '#191a1f' : '#f8f9fb',
-  borderColor: dark ? '#ffffff24' : '#ffffffb8', borderWidth:0.8,
+  borderColor: dark ? '#ffffff38' : '#ffffffe0', borderWidth:1,
   shadowColor:dark?'#000':'#283247',
 })
 export const dockOverlap = 8

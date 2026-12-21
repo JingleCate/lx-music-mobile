@@ -494,7 +494,7 @@ async function verifyLibraryDetail(){
     './notice':{useNotice:()=>hidden},'./usePlaying':{usePlaying:()=>false},
     '@/store/common/hook':{useStatusbarHeight:()=>24},'@/store/player/hook':{usePlayerMusicInfo:()=>({})},
     '@/core/songlist':{getSortList:()=>[{id:1}],getList:async()=>({list:Array.from({length:8},(_,i)=>({name:'list',id:String(i)}))}),getListDetail:async()=>({total:1,list:[{id:'a',meta:{}}]})},
-    '@/core/leaderboard':{getBoardsList:async()=>{homeReads++;return [{name:'Test',id:'wy__1'}]},
+    '@/core/leaderboard':{getBoardsList:async()=>{homeReads++;return Array.from({length:14},(_,i)=>({name:'Test',id:'wy__'+(i+1)}))},
       getListDetail:async(id,page)=>{
         calls.push(page)
         if(page===2 && failOnce){failOnce=false;throw Error('offline')}
@@ -515,7 +515,7 @@ async function verifyLibraryDetail(){
   const Discover=component('Discover').default
   try{
     render(e(Discover));await flush()
-    assert.equal(home.data.length,1)
+    assert.equal(home.data.length,10)
     assert.ok(opens)
     pop();await flush()
     assert.equal(detail.data.length,2)
@@ -546,7 +546,23 @@ async function verifyLibraryDetail(){
     assert.equal(back(),false)
     assert.equal(mounts,1)
     assert.equal(homeReads,1)
-    assert.equal(home.data.length,1)
+    assert.equal(home.data.length,10)
+    assert.equal(home.initialNumToRender,10)
+    assert.equal(home.removeClippedSubviews,false)
+    assert.equal(home.data[9].id,'wy__10')
+    const initialHome=home
+    const expose=i=>home.onViewableItemsChanged({viewableItems:[{item:home.data[i]}]})
+    const readsBefore=calls.length
+    expose(0)
+    await flush()
+    expose(9)
+    await new Promise(resolve=>setTimeout(resolve,200))
+    assert.equal(calls.length,readsBefore+1)
+    for(let i=0;i<10;i++){expose(0);expose(9)}
+    await new Promise(resolve=>setTimeout(resolve,200))
+    assert.equal(calls.length,readsBefore+1)
+    assert.equal(home,initialHome)
+    console.log('Ten retained boards, uninterrupted first read and stable header on repeated scrolling passed')
     console.log('Library detail, pagination, failure recovery and end of list passed')
   } finally {render(null);await flush()}
 }

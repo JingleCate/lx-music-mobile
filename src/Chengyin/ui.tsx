@@ -40,7 +40,7 @@ export function Dialog({ visible, dismiss, children, tall, title, icon = 'inform
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{opacity:enter,backgroundColor:t.isDark?'rgba(0,0,0,0.46)':'rgba(15,20,28,0.21)'}]}/>
       <Button accessibilityLabel="关闭弹窗" style={StyleSheet.absoluteFill} onPress={hide} />
       <Animated.View accessibilityViewIsModal style={[styles.body,glass(t.isDark), { opacity:enter,transform:[{translateY:enter.interpolate({inputRange:[0,1],outputRange:[8,0]})},{scale:enter.interpolate({inputRange:[0,1],outputRange:[0.96,1]})}] }, tall && styles.tall]}>
-        <Light radius={radius.modal}/>
+        <Light modal radius={radius.modal}/>
         {!!title && <View style={{flexDirection:'row',alignItems:'center',gap:space.md,marginBottom:space.lg}}>
           <IconTile icon={icon} danger={danger}/>
           <Text accessibilityRole="header" numberOfLines={2} style={{includeFontPadding:false,flex:1,lineHeight:26,fontSize:19,fontWeight:'600',color:t['c-font']}}>{title}</Text>
@@ -156,7 +156,7 @@ export function Sheet({children, close, back, queue, cover, ready=true}:PropsWit
       <Button accessibilityLabel="关闭面板" onPress={finish} style={StyleSheet.absoluteFill}/>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{opacity:offset.interpolate({inputRange:[0,1],outputRange:[1,0]}),backgroundColor:t.isDark?'rgba(0,0,0,0.30)':queue?'rgba(0,0,0,0.20)':'rgba(0,0,0,0.16)'}]}/>
       <Animated.View onLayout={e=>{measure(Math.max(1,e.nativeEvent.layout.height))}} style={{height:queue?'70%':undefined,maxHeight:'82%',paddingBottom:space.section,...glass(t.isDark),elevation:4,borderTopLeftRadius:radius.modal,borderTopRightRadius:radius.modal,transform:[{translateY:motion?offset.interpolate({inputRange:[0,1],outputRange:[0,panelHeight || height]}):0}]}}>
-        <Light cover={cover} topOnly radius={radius.modal}/>
+        <Light modal cover={cover} topOnly radius={radius.modal}/>
         <View {...pan.panHandlers} style={{height:28,alignItems:'center',justifyContent:'center'}}><View style={{width:38,height:4,borderRadius:2,backgroundColor:t.isDark?'#ffffff27':'#15182422'}}/></View>
         {children}
       </Animated.View>

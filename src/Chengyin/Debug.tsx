@@ -1,5 +1,4 @@
 import { sessionStatus } from './lockLyrics'
-import { neutral } from './design'
 import Glyph from './Glyph'
 import { Button } from './gluestack'
 import { Dialog, DialogButton } from './ui'
@@ -108,7 +107,7 @@ export default function Debug({ compact = false }) {
     {compact ? <Action icon="activity" title="播放诊断" press={start} /> : <Button style={[row,{ minHeight: 56, justifyContent: 'space-between' }]} onPress={start}><SettingTitle title="播放诊断" icon="activity"/><Glyph name="chevron-right" size={18} color={t['c-font-label']}/></Button>}
     <Dialog title="播放诊断" icon="activity" visible={open} tall dismiss={() => { sequence.current++; show(false) }}>
           <ScrollView style={{flex:1}} contentContainerStyle={{gap:16}} showsVerticalScrollIndicator={false}>
-            <View style={{padding:16,borderRadius:16,backgroundColor:neutral(t.isDark),gap:8}}>
+            <View style={{padding:16,borderRadius:16,backgroundColor:t.isDark?'#ffffff0e':'#ffffff73',borderWidth:1,borderColor:t.isDark?'#ffffff1c':'#ffffffba',gap:8}}>
               <View style={[row,{justifyContent:'space-between'}]}>
                 <Label bold active size={19}>{labels[phase]}</Label>
                 <Label numeric size={13}>{p.nowPlayTimeStr} / {p.maxPlayTimeStr}</Label>
@@ -134,7 +133,7 @@ export default function Debug({ compact = false }) {
             <Button accessibilityState={{expanded:details}} onPress={()=>expand(!details)} style={[row,{minHeight:44,justifyContent:'space-between'}]}>
               <SettingTitle icon="clock" title="最近事件"/><Label active size={13}>{details?'收起':'展开'}</Label>
             </Button>
-            {details&&<Text selectable style={{color:t['c-font'],fontSize:12,lineHeight:21,padding:12,borderRadius:12,backgroundColor:t['c-content-background']}}>{log||'暂无记录'}</Text>}
+            {details&&<Text selectable style={{color:t['c-font'],fontSize:12,lineHeight:21,padding:12,borderRadius:12,backgroundColor:t.isDark?'#00000029':'#ffffff73'}}>{log||'暂无记录'}</Text>}
           </ScrollView>
           <View style={[row,{gap:8,marginTop:16}]}>
             <DialogButton icon="copy" label="复制日志" press={()=>{Clipboard.setString(report);toast('已复制诊断信息')}}/>

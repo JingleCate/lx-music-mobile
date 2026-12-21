@@ -14,13 +14,37 @@ import { platforms } from './library'
 import { Button } from './gluestack'
 import Collection, { type Cover as Tile } from './Collection'
 import { useLibraryValue, change } from './library'
-import { memo, useCallback, useContext, useEffect, useState, useRef } from 'react'
+import { memo, useCallback, useContext, useEffect, useState, useRef, useSyncExternalStore } from 'react'
 import { ActivityIndicator, BackHandler, View, FlatList } from 'react-native'
 import { getListDetailAll, getTags, getList, getSortList, getListDetail } from '@/core/songlist'
 import { getListDetailAll as chartAll, getBoardsList, getListDetail as chart } from '@/core/leaderboard'
 import { useTheme } from '@/store/theme/hook'
 import { ArtworkRevision, ListStatus, Art, Label, Action, row } from './Controls'
 import { playSelection } from './playback'
+
+const BOARD_LIMIT=10
+
+// Each card subscribes to its first exposure. Scrolling back through known
+// cards must not rebuild the recommendation header or interrupt pending reads.
+function boardExposure(){
+  const visited=new Set<string>()
+  const listeners=new Set<()=>void>()
+  return {
+    has:(id:string)=>visited.has(id),
+    subscribe:(fn:()=>void)=>{
+      listeners.add(fn)
+      return ()=>{listeners.delete(fn)}
+    },
+    onChange:({viewableItems}:{viewableItems:{item:Tile}[]})=>{
+      const before=visited.size
+      for(const {item} of viewableItems)visited.add(item.id)
+      if(visited.size!==before)listeners.forEach(fn=>fn())
+    },
+    prune:(boards:Tile[])=>{
+      for(const id of visited)if(!boards.some(board=>board.id===id))visited.delete(id)
+    },
+  }
+}
 
 export default function Discover({ initial, back }: { initial?: Tile & { source: LX.OnlineSource }, back?: () => void }) {
   const focused=useContext(LibraryFocus)
@@ -58,8 +82,7 @@ function CatalogPage({selected,back,capture,trackScroll,open=()=>{}}:{capture?:C
   const [expanded, expand] = useState(false)
   const preferred = useLibraryValue('platform')
 
-  const [visible, setVisible] = useState<string[]>([])
-  const visibility = useRef(({viewableItems}:{viewableItems:{item:Tile}[]})=>setVisible(viewableItems.map(v=>v.item.id))).current
+  const [exposure]=useState(boardExposure)
   const platform = selected?.source ?? preferred
   const sort=()=>{const sorts=getSortList(platform);return (sorts.find(it=>it.tid==='recommend')??sorts[0]).id}
   const pages=(data:{maxPage:number,total:number,limit:number})=>data.maxPage || (data.limit>0?Math.ceil(data.total/data.limit):1)
@@ -135,7 +158,11 @@ function CatalogPage({selected,back,capture,trackScroll,open=()=>{}}:{capture?:C
         return results
       })
       if (!live) return
-      if (boardsResult.status==='fulfilled') rank(boardsResult.value.map(item=>({...item,chart:true})))
+      if (boardsResult.status==='fulfilled'){
+        const nextBoards=boardsResult.value.slice(0,BOARD_LIMIT).map(item=>({...item,chart:true}))
+        exposure.prune(nextBoards)
+        rank(nextBoards)
+      }
       if (listsResult.status==='fulfilled'){
         set(listsResult.value.list)
         if(!tag && cursor===1){append([]);limit(pages(listsResult.value))}
@@ -198,10 +225,10 @@ function CatalogPage({selected,back,capture,trackScroll,open=()=>{}}:{capture?:C
   return <Page depth={expanded?1:0}><ArtworkRevision.Provider value={revision}>{events}
     <RetainedPage hidden={expanded}>
     <FlatList onRefresh={update} refreshing={busy && !!tiles.length} data={boards}
-      keyExtractor={item=>item.id} onViewableItemsChanged={visibility} initialNumToRender={5}
+      keyExtractor={item=>item.id} onViewableItemsChanged={exposure.onChange} initialNumToRender={BOARD_LIMIT} removeClippedSubviews={false}
       windowSize={5} showsVerticalScrollIndicator={false} contentContainerStyle={content}
       ListHeaderComponent={grid(false)}
-    renderItem={({item,index})=><ChartPreview refresh={refresh} info={item} visible={!expanded && visible.includes(item.id)} index={index} open={openBoard}/>}
+    renderItem={({item,index})=><ChartPreview refresh={refresh} info={item} exposure={exposure} expanded={expanded} index={index} open={openBoard}/>}
     />
     </RetainedPage>
     {expanded && <FlatList data={[]} renderItem={()=>null} ListHeaderComponent={grid(true)}
@@ -211,10 +238,10 @@ function CatalogPage({selected,back,capture,trackScroll,open=()=>{}}:{capture?:C
   </ArtworkRevision.Provider></Page>
 }
 
-// Bounded cache also covers cards recycled by the native list.
-
-const ChartPreview=memo(function ChartPreview({info,index,visible,open,refresh}:{refresh:number,info:Tile,index:number,visible:boolean,open:(info:Tile,view?:View|null,url?:string)=>void}) {
+const ChartPreview=memo(function ChartPreview({info,index,exposure,expanded,open,refresh}:{refresh:number,info:Tile,index:number,exposure:ReturnType<typeof boardExposure>,expanded:boolean,open:(info:Tile,view?:View|null,url?:string)=>void}) {
   const {width,fontScale}=useWindowDimensions()
+  const visited=useSyncExternalStore(exposure.subscribe,()=>exposure.has(info.id))
+  const visible=visited && !expanded
   const narrow=width<360 || fontScale>1.15
   const side=Math.round(Math.max(72,Math.min(108,(width-64)*0.32/Math.max(1,fontScale))))
   const seen=useRef<number>()
