@@ -79,7 +79,10 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
   const fullHeight=frame?.height ?? height
   const fullWidth=frame?.width ?? width
   const destination=dock && dock.height>90 && song.id ? dock.y + control.top : fullHeight
-  const [pagerHeight,setPagerHeight]=useState(0)
+  // These are layout coordinates in scroll content, unaffected by the animated
+  // stage transform. The header height can change with system font scaling.
+  const [bodyY,setBodyY]=useState<number>()
+  const [deckY,setDeckY]=useState<number>()
   const small = height - top < 690
   const inset = width < 360 ? 18 : 28
   const size = landscape ? Math.max(120, Math.min(width * 0.44, height - top - 84)) : Math.max(128, Math.min(width - inset * 2, height - top - (small ? 310 : 350), 420))
@@ -132,10 +135,11 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
     global.app_event.on('myListMusicUpdate', refresh)
     return () => { live = false; global.app_event.off('myListMusicUpdate', refresh) }
   }, [song.id])
-  const transfer=motion && !page && !landscape && destination<fullHeight && pagerHeight>0 && !!song.pic
-  const centerY=top+control.hit+pagerHeight/2+size*0.0275
+  const measured=bodyY!=null && deckY!=null
+  const transfer=motion && !page && !landscape && destination<fullHeight && measured && !!song.pic
+  const centerY=(bodyY??0)+(deckY??0)
   const diameter=size*0.49
-  const flight=useDismiss(componentId,motion,dismiss,!!frame && pagerHeight>0,{
+  const flight=useDismiss(componentId,motion,dismiss,!!frame && (landscape || measured),{
     width:fullWidth,height:fullHeight,destination,centerY,diameter,miniHeight,transfer,
   })
   const rotation=spin.interpolate({inputRange:[0,1],outputRange:['0deg','360deg']})
@@ -168,10 +172,10 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
           opacity:motion?swipe.interpolate({inputRange:[0,1],outputRange:i?[0.24,0.78]:[0.78,0.24],extrapolate:'clamp'}):page===i?0.78:0.24}}/>)}
       </View><View style={row}><Sleep compact /><Debug compact /></View>
     </View></GestureDetector>
-    <View style={{ flex: 1, flexDirection: landscape ? 'row' : 'column', alignItems: 'stretch' }}>
-    <NativePager onLayout={e=>setPagerHeight(e.nativeEvent.layout.height)} onPageScroll={pager.scroll}
+    <View onLayout={e=>setBodyY(e.nativeEvent.layout.y)} style={{ flex: 1, flexDirection: landscape ? 'row' : 'column', alignItems: 'stretch' }}>
+    <NativePager onPageScroll={pager.scroll}
       onPageScrollStateChanged={e=>{if(!lyricsMounted && e.nativeEvent.pageScrollState==='dragging')mountLyrics(true)}} onPageSelected={e => setPage(e.nativeEvent.position)} style={{ flex: 1, minHeight: size + 26 }}>
-      <View key="cover" collapsable={false} style={{ paddingTop:size*0.055,justifyContent: 'center', alignItems: 'center' }}><GestureDetector gesture={flight.gestures.deck}><View collapsable={false} style={{ width: size, height: size * 0.94, borderRadius: size * 0.1, backgroundColor: t.isDark ? '#202126' : '#fafafa', alignItems: 'center', justifyContent: 'center', borderWidth:1,borderColor:t.isDark?'#ffffff2a':'#ffffffbd',shadowColor:'#191a20',elevation:6 }}>
+      <View key="cover" collapsable={false} style={{ paddingTop:size*0.055,justifyContent: 'center', alignItems: 'center' }}><GestureDetector gesture={flight.gestures.deck}><View collapsable={false} onLayout={e=>{const {y,height}=e.nativeEvent.layout;setDeckY(y+height/2)}} style={{ width: size, height: size * 0.94, borderRadius: size * 0.1, backgroundColor: t.isDark ? '#202126' : '#fafafa', alignItems: 'center', justifyContent: 'center', borderWidth:1,borderColor:t.isDark?'#ffffff2a':'#ffffffbd',shadowColor:'#191a20',elevation:6 }}>
           {t.isDark && <GraphiteDeck radius={size*0.1-1}/>}
           <View style={{ width: size * 0.81, height: size * 0.81, borderRadius: size, backgroundColor: color, overflow:'hidden',borderWidth:t.isDark?2:size*0.012,borderColor:t.isDark?'#101115':'#ededee', alignItems: 'center', justifyContent: 'center' }}>
             <View style={{position:'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius:size, backgroundColor: t.isDark ? '#111218f5' : '#77767a99', borderColor:t.isDark?'#ffffff24':'#ffffff55', borderWidth:t.isDark?1:3}} />

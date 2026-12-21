@@ -48,6 +48,9 @@ for(const motion of [true,false]){
       assert.equal(x.translateX,cx.translateX)
       assert.equal(z.scale,cz.scale)
       assert.ok(Math.abs(400+(300-47-400)*z.scale+y.translateY-(300+cy.translateY))<1e-6)
+      const screenY=f.sheet().transform[0].translateY+300+cy.translateY
+      if(i===96)assert.ok(Math.abs(screenY-682)<2.1)
+      if(i===100)assert.equal(screenY,682)
       if(!i)assert.equal(f.sheet().transform[0].translateY,0)
     }
     g.onEndValue({translationY:666,velocityY:-900},true)

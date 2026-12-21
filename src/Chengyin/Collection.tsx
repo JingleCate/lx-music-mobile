@@ -5,7 +5,7 @@ import { useStatusbarHeight } from '@/store/common/hook'
 import Accent from './Accent'
 import Glyph from './Glyph'
 import { useEffect, useMemo, useId, useRef, useState } from 'react'
-import { FlatList, View, useWindowDimensions } from 'react-native'
+import { Animated, FlatList, View, useWindowDimensions } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { usePlayerMusicInfo } from '@/store/player/hook'
 import { addTempPlayList } from '@/core/player/tempPlayList'
@@ -23,6 +23,7 @@ export type Bookmark = Cover & { source:LX.OnlineSource }
 export const picture = (item?:Track) => item && ('list' in item ? item.song : item)?.meta.picUrl
 
 interface Props<T extends Track> {
+  heroOpacity?:Animated.AnimatedInterpolation<number>
   trackScroll?:(y:number)=>void
   info: Cover
   tracks: T[]
@@ -40,7 +41,7 @@ interface Props<T extends Track> {
   empty?: () => void
   listId?: string
 }
-export default function Collection<T extends Track>({info, trackScroll, tracks, total, back, play, all, favorite, toggle, busy, appending, refresh, retry, more, empty, listId}:Props<T>) {
+export default function Collection<T extends Track>({info, trackScroll, heroOpacity, tracks, total, back, play, all, favorite, toggle, busy, appending, refresh, retry, more, empty, listId}:Props<T>) {
   const t = useTheme()
   const shade='back'+useId().replace(/[^a-z0-9]/gi,'')
   const toast = useNotice()
@@ -129,10 +130,10 @@ export default function Collection<T extends Track>({info, trackScroll, tracks, 
       }} scrollEventThrottle={32}
       contentContainerStyle={{paddingHorizontal:20,paddingBottom:24+dockOverlap}}
       ListHeaderComponent={<View style={{gap:12}}>
-        <View style={{marginHorizontal:-20,overflow:'hidden'}}>
+        <Animated.View style={{marginHorizontal:-20,overflow:'hidden',opacity:heroOpacity??1}}>
           <Art wide size={coverHeight} url={info.img || picture(tracks[0])}/>
           <Accent pointerEvents="none" ink={bg} style={{position:'absolute',top:0,bottom:0,left:0,right:0}}/>
-        </View>
+        </Animated.View>
         <View style={{marginTop:-72,gap:8}}>
           <View style={[row,{gap:4,minHeight:48}]}>
             <View style={{flex:1}}><Label size={titleSize} bold lines={2}>{info.name}</Label></View>

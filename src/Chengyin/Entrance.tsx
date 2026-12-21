@@ -1,6 +1,6 @@
 import { transitions } from './motionSpec'
 import { type PropsWithChildren, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Animated, View } from 'react-native'
+import { Animated } from 'react-native'
 import { useLibraryValue } from './library'
 
 export default function Entrance({children}:PropsWithChildren) {
@@ -17,8 +17,8 @@ export default function Entrance({children}:PropsWithChildren) {
 }
 
 // Animate the new content in place, keeping list refs and the dock mounted.
-export function Page({children,depth,shared=false,reveal,inline=false,initial=false}:PropsWithChildren<{
-  depth:number,shared?:boolean,reveal?:Animated.AnimatedInterpolation<number>,inline?:boolean,initial?:boolean
+export function Page({children,depth,shared=false,inline=false,initial=false}:PropsWithChildren<{
+  depth:number,shared?:boolean,inline?:boolean,initial?:boolean
 }>){
   const motion=useLibraryValue('motion')
   const previous=useRef(initial ? depth-1 : depth)
@@ -36,18 +36,18 @@ export function Page({children,depth,shared=false,reveal,inline=false,initial=fa
     return ()=>animation.stop()
   },[motion,depth,shift,shared])
   const map=(outputRange:number[])=>shift.interpolate({inputRange:[-1,0,1],outputRange})
-  return <Animated.View style={{flex:inline?undefined:1,opacity:reveal??map([0.35,1,0.35]),
+  return <Animated.View style={{flex:inline?undefined:1,opacity:map([0.35,1,0.35]),
     transform:[{translateX:shared?0:map([-24,0,24])}]}}>
     {children}
   </Animated.View>
 }
 
 // Preserve the native viewport and its offset even when the child is shorter.
-export function RetainedPage({hidden,children}:PropsWithChildren<{hidden:boolean}>){
-  return <View pointerEvents={hidden?'none':'auto'} importantForAccessibility={hidden?'no-hide-descendants':'auto'}
-    style={hidden?{position:'absolute',top:0,bottom:0,left:0,right:0,opacity:0}:{flex:1}}>
+export function RetainedPage({hidden,children,opacity}:PropsWithChildren<{hidden:boolean,opacity?:Animated.AnimatedInterpolation<number>}>){
+  return <Animated.View pointerEvents={hidden?'none':'auto'} importantForAccessibility={hidden?'no-hide-descendants':'auto'}
+    style={hidden?{position:'absolute',top:0,bottom:0,left:0,right:0,opacity:opacity??0}:{flex:1,opacity:opacity??1}}>
     {children}
-  </View>
+  </Animated.View>
 }
 
 // Retain visited tabs only. Unvisited tabs should not start queries or load chunks.

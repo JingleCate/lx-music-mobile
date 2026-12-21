@@ -87,7 +87,10 @@ export function useDismiss(componentId:string, motion:boolean, dismiss:(()=>void
     const t=p*p*(3-2*p)
     const y=centerY-scrollY.value
     const scale=1-t+t*target
-    return {x:dx*t,y,scale,dy:(miniHeight/2-y)*p}
+    // Ease the last stretch into the ring before the crossfade. Compensate
+    // for the parent sheet translation (which follows the finger linearly).
+    const dy=(destination+miniHeight/2-y)*t-destination*p
+    return {x:dx*t,y,scale,dy}
   }
   const stage=useAnimatedStyle(()=>{
     const p=progress.value

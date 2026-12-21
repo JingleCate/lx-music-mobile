@@ -322,11 +322,21 @@ async function verifyRetainedLibrary() {
   const code=ts.transpileModule(fs.readFileSync('src/Chengyin/CoverTransition.tsx','utf8'),{
     fileName:'CoverTransition.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
   }).outputText
-  Animated.Value.prototype.interpolate=function(){return this.n}
+  function interpolate({inputRange:xs,outputRange:ys}){
+    return {get n(){
+      const x=Math.max(xs[0],Math.min(xs.at(-1),this.input.n))
+      const k=Math.max(1,xs.findIndex(v=>v>=x))
+      return ys[k-1]+(ys[k]-ys[k-1])*(x-xs[k-1])/(xs[k]-xs[k-1])
+    },input:this}
+  }
+  Animated.Value.prototype.interpolate=interpolate
+  Animated.add=(a,b)=>({get n(){return a.n+b.n},interpolate})
+  Animated.multiply=(a,b)=>({get n(){return a.n*b.n}})
+  let artworkReady
   new Function('exports','require',code)(cover,id=>({
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
-    'react-native':{Animated,useWindowDimensions:()=>({width:320,height:640})},
-    './Controls':{Art:hidden},'@/store/common/hook':{useStatusbarHeight:()=>22},
+    'react-native':{Animated,View:native.View,useWindowDimensions:()=>({width:320,height:640})},
+    './Controls':{Art:p=>{artworkReady=p.onReady;return null}},'@/store/common/hook':{useStatusbarHeight:()=>22},
     './library':{useLibraryValue:()=>motion},'./motionSpec':{transitions:{axis:{}}}
   })[id])
   let transfer,opens=0,late,routeRenders=0
@@ -337,6 +347,9 @@ async function verifyRetainedLibrary() {
   }
   const route=(detail,active)=>render(e(Route,{detail,active}))
   route(false)
+  // Window insets are shared by the overlay and the thumbnail, including in
+  // split screen. Their difference is the only valid overlay-local origin.
+  transfer.host.current={measureInWindow:cb=>cb(8,-22,320,560)}
   transfer.capture({measureInWindow:cb=>{late=cb}},'cover',()=>opens++)
   route(false,false)
   late(20,120,128,128)
@@ -353,9 +366,25 @@ async function verifyRetainedLibrary() {
   route(true)
   assert.equal(pending.size,1)
   assert.equal(transfer.thumbnail,'cover')
+  assert.equal(transfer.overlay.props.frame.x,12)
+  assert.equal(transfer.overlay.props.frame.y,142)
+  assert.equal(transfer.overlay.props.frame.y-22,120)
+  const clock=transfer.overlay.props.progress
+  for(let i=0;i<=100;i++){
+    clock.setValue(i/100)
+    assert.ok(Math.max(transfer.home.n,transfer.reveal.n)>0.60)
+    assert.equal(transfer.hero.n,1)
+  }
+  clock.setValue(0.5)
+  artworkReady()
+  assert.equal(transfer.hero.n,0)
+  clock.setValue(1)
+  assert.equal(transfer.hero.n,1)
+  assert.equal(transfer.reveal.n,1)
   route(false)
   route(false)
   assert.equal(transfer.shared,true)
+  assert.ok(transfer.home.n>=0.6)
   const previousRenders=routeRenders
   assert.equal(pending.size,1)
   for(const finish of [...pending])finish()
@@ -363,8 +392,12 @@ async function verifyRetainedLibrary() {
   assert.equal(routeRenders,previousRenders)
   route(false)
   assert.equal(transfer.shared,false)
+  transfer.host.current={measureInWindow:cb=>cb(0,0,320,560)}
   open()
   route(true)
+  assert.notEqual(transfer.overlay.props.progress,clock)
+  assert.equal(transfer.overlay.props.progress.n,0)
+  assert.equal(transfer.overlay.props.frame.y,120)
   transfer.trackScroll(190)
   route(false)
   assert.equal(transfer.shared,false)
@@ -482,7 +515,7 @@ async function verifyLibraryDetail(){
   const imports={
     ...mocks,
     'react-native-svg':{default:hidden,LinearGradient:hidden,Stop:hidden,Rect:hidden,Defs:hidden},
-    'react-native':{...native,ActivityIndicator:hidden,FlatList:list,useWindowDimensions:()=>({width:360,height:780,fontScale:1}),
+    'react-native':{...native,Animated:{View:native.View},ActivityIndicator:hidden,FlatList:list,useWindowDimensions:()=>({width:360,height:780,fontScale:1}),
       BackHandler:sub,AppState:sub,NativeModules:{}},
     './coverTone':{useCoverTone:()=>undefined},'./LibraryFocus':{LibraryFocus:React.createContext(true)},
     './CoverTransition':{useCoverTransition:()=>({})},'./Entrance':{RetainedPage:children,Page:children},'./Motion':{Pulse:children},'./Surface':{Wash:hidden},
