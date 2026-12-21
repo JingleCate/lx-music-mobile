@@ -4,7 +4,7 @@ import settingState from '@/store/setting/state'
 import { transitions } from './motionSpec'
 import { useLibraryValue } from './library'
 import Glyph from './Glyph'
-import { queueLayout, queueRowHeight, queueShift } from './logic'
+import { queueStart, queueLayout, queueRowHeight, queueShift } from './logic'
 import { Dialog, DialogButton } from './ui'
 import { useNotice } from './notice'
 import { Action, Label, row as inline } from './Controls'
@@ -33,7 +33,7 @@ function QueueCell({index,style,onLayout,onFocusCapture,children}:CellRendererPr
   return <View onLayout={onLayout} {...{onFocusCapture}} style={[style,{zIndex:raised?2:0}]}>{children}</View>
 }
 
-export default function Queue({close}:{close:()=>void}) {
+export default function Queue({close,onReady}:{close:()=>void,onReady?:(ready:boolean)=>void}) {
   const theme = useTheme()
   const toast = useNotice()
   const [confirm, ask] = useState(false)
@@ -49,15 +49,29 @@ export default function Queue({close}:{close:()=>void}) {
   const mode = playModes[useSettingValue('player.togglePlayMethod')]
   const cycle = () => cyclePlayMode(settingState,updateSetting,toast)
   const index = rows.findIndex(r=>r.kind==='song' && ('progress' in r.item?r.item.metadata.musicInfo.id:r.item.id)===current.id)
-  const {width,fontScale}=useWindowDimensions()
+  const {width,height:screenHeight,fontScale}=useWindowDimensions()
   const compact=width/fontScale<420
   const rowHeight=queueRowHeight(fontScale)
   const [height, measure] = useState(0)
   const motion=useLibraryValue('motion')
   const scrollY=useRef(0)
+  const [initial]=useState(()=>({index,start:queueStart(index,screenHeight*0.7,rowHeight)}))
+  const located=useRef(false)
+  useLayoutEffect(()=>{
+    if(!height || !onReady)return
+    const frame=requestAnimationFrame(()=>onReady(true))
+    return ()=>cancelAnimationFrame(frame)
+  },[height,onReady])
   const [flash]=useState(()=>new Animated.Value(0))
   useEffect(()=>{
-    if (manual || index<0 || !height) return
+    if (!height) return
+    if(!located.current){
+      located.current=true
+      // initialScrollIndex already positions this viewport. Never race it with
+      // a second scroll or a highlight pulse during the sheet entrance.
+      if(initial.index===index)return
+    }
+    if (manual || index<0) return
     const layout=queueLayout(index,items.length,rowHeight)
     const end=queueLayout(rows.length-1,items.length,rowHeight)
     const offset=Math.max(0,Math.min(end.offset+end.length-height,layout.offset+layout.length-rowHeight-height/3))
@@ -200,7 +214,7 @@ export default function Queue({close}:{close:()=>void}) {
       <View style={[inline,{gap:12}]}><DialogButton label="取消" press={()=>ask(false)}/><DialogButton label="清空" icon="trash-2" danger press={()=>{void clear()}}/></View>
     </Dialog>
     <DraggedRow.Provider value={raised}>
-    <FlatList CellRendererComponent={QueueCell} removeClippedSubviews={false} scrollEnabled={dragging<0} extraData={raised} ref={ref} getItemLayout={(_,i)=>queueLayout(i,items.length,rowHeight)} onLayout={e=>measure(e.nativeEvent.layout.height)} onScroll={e=>{if(!drag.current)scrollY.current=e.nativeEvent.contentOffset.y}} scrollEventThrottle={16} onScrollBeginDrag={()=>browse(true)} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft:18,paddingRight:14 }} data={rows} initialNumToRender={10} maxToRenderPerBatch={8} windowSize={7}
+    <FlatList initialScrollIndex={initial.start} CellRendererComponent={QueueCell} removeClippedSubviews={false} scrollEnabled={dragging<0} extraData={raised} ref={ref} getItemLayout={(_,i)=>queueLayout(i,items.length,rowHeight)} onLayout={e=>measure(e.nativeEvent.layout.height)} onScroll={e=>{if(!drag.current)scrollY.current=e.nativeEvent.contentOffset.y}} scrollEventThrottle={16} onScrollBeginDrag={()=>browse(true)} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft:18,paddingRight:14 }} data={rows} initialNumToRender={10} maxToRenderPerBatch={8} windowSize={7}
       keyExtractor={row=>row.kind==='song'?'song-'+row.item.id:laterKey(row.item)}
       ListHeaderComponent={<View>
         {!!items.length && <View style={[inline,{height:46,justifyContent:'space-between'}]}><Label muted>稍后播放 · {items.length}</Label>{button('清空稍后播放',clearTempPlayeList)}</View>}

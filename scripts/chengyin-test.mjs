@@ -1,7 +1,11 @@
 import { lockLyrics } from '../src/Chengyin/lockLyrics.ts'
 import assert from 'node:assert/strict'
 import { validateLists } from '../src/Chengyin/backup.ts'
-import { qualityTags, lyricInk, palette, reorder, bookmarkMatches, queueRowHeight, queueShift, queueLayout, progressAt, lyricIndex, accentColor, rank, sleepLabel, characterTimes, timedWords } from '../src/Chengyin/logic.ts'
+import { qualityTags, lyricInk, palette, reorder, bookmarkMatches, queueStart, queueRowHeight, queueShift, queueLayout, progressAt, lyricIndex, accentColor, rank, sleepLabel, characterTimes, timedWords } from '../src/Chengyin/logic.ts'
+assert.equal(queueStart(-1,560,62),0)
+assert.equal(queueStart(1,560,62),0)
+assert.equal(queueStart(180,560,62),178)
+assert.equal(queueStart(180,210,86),180)
 const timeline = Array.from({length:1000}, (_, i) => ({time:Math.floor(i/2)*100}))
 for (let ms = -1; ms <= 50100; ms += 17) {
   assert.equal(lyricIndex(timeline,ms), timeline.findLastIndex(line=>line.time<=ms))

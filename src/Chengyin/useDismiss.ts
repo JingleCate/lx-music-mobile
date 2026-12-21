@@ -75,7 +75,8 @@ export function useDismiss(componentId:string, motion:boolean, dismiss:(()=>void
     opacity:interpolate(progress.value,[0,0.96,1],[1,1,0]),
   }))
   const backdrop=useAnimatedStyle(()=>({
-    opacity:interpolate(progress.value,[0,0.94,1],[1,1,0]),
+    // Avoid a solid empty panel behind the travelling artwork.
+    opacity:interpolate(progress.value,[0,0.18,0.72,0.94,1],[1,1,0.32,0.32,0]),
     transform:[{translateY:progress.value*shift},{scaleY:1+progress.value*(miniHeight/Math.max(1,height)-1)}],
   }))
   // Scale around the visible label centre, not the centre of the window.

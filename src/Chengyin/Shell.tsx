@@ -153,9 +153,9 @@ export default function Shell() {
       <Preferences active={tab===3}/>
     </TabScene>
     <TabScene active={tab===0} keep>
-      <Page shared={transfer.shared} depth={list?1:0}>
+      <Page shared={transfer.shared} reveal={transfer.reveal} depth={list?1:0}>
         <RetainedPage hidden={!!list}><LibraryFocus.Provider value={tab===0 && !list}><Listen capture={transfer.capture} recent={historySongs.length} recentPic={historySongs[0]?.song?.meta.picUrl} select={select}/></LibraryFocus.Provider></RetainedPage>
-        {!!list && <Collection<Song|Entry> trackScroll={transfer.trackScroll} key={list} listId={list} info={{id:list,name:title}} tracks={data} play={(item,batch)=>{void play(item,batch)}} back={()=>select('')} empty={()=>go(1)}/>}
+        {!!list && <Collection<Song|Entry> trackScroll={transfer.trackScroll} key={list} listId={list} info={{id:list,name:title,img:transfer.thumbnail || undefined}} tracks={data} play={(item,batch)=>{void play(item,batch)}} back={()=>select('')} empty={()=>go(1)}/>}
       </Page>
       {transfer.overlay}
     </TabScene>

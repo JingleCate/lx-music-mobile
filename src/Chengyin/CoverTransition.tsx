@@ -18,7 +18,9 @@ export function useCoverTransition(detail:boolean,active:boolean){
   const from=useRef<Frame>()
   const scrolled=useRef(false)
   const trackScroll=useCallback((y:number)=>{scrolled.current=Math.abs(y)>2},[])
+  const [progress]=useState(()=>new Animated.Value(0))
   const previous=useRef(detail)
+  const returning=useRef<Frame>()
   const token=useRef(0)
   const pending=useRef<ReturnType<typeof setTimeout>>()
   const measured=useRef<{view:View,frame:Frame,time:number}>()
@@ -53,58 +55,68 @@ export function useCoverTransition(detail:boolean,active:boolean){
     })
   },[motion,active,width,height,top])
   const valid=motion && active && from.current?.width===width && from.current.height===height
-  const frame=valid && (detail || (previous.current && !scrolled.current)) ? from.current : undefined
+  const origin=valid && (detail || (previous.current && !scrolled.current)) ? from.current : undefined
+  const frame=origin ?? (!detail && motion && active && returning.current?.width===width &&
+    returning.current.height===height ? returning.current : undefined)
   useLayoutEffect(()=>{
     if(!valid || (!detail && previous.current))from.current=undefined
+    returning.current=detail?undefined:frame
     previous.current=detail
     return ()=>{
       token.current++
       measured.current=undefined
       clearTimeout(pending.current)
     }
-  },[detail,active,width,height,motion,valid,top])
-  return {capture,trackScroll,shared:!!frame,overlay:<CoverLayer frame={frame} detail={detail} top={top} active={motion && active} width={width} height={height}/>}
+  },[detail,active,width,height,motion,valid,top,frame])
+  const complete=useCallback((item:Frame)=>{
+    if(returning.current===item)returning.current=undefined
+  },[])
+  // Keep the destination hidden until the moving image reaches its bounds.
+  const reveal=frame && progress.interpolate(detail
+    ? {inputRange:[0,0.90,1],outputRange:[0,0,1]}
+    : {inputRange:[0,0.10,1],outputRange:[1,0,0]})
+  return {capture,trackScroll,shared:!!frame,reveal,thumbnail:detail?frame?.url:undefined,
+    overlay:<CoverLayer complete={complete} progress={progress} frame={frame} detail={detail} top={top} active={motion && active} width={width} height={height}/>}
 }
 
 // Keep animation bookkeeping local: completion must not reconcile the whole catalog.
-function CoverLayer({frame:source,detail,top,active,width,height}:{
+function CoverLayer({complete,progress,frame,detail,top,active,width,height}:{
+  complete:(item:Frame)=>void
+  progress:Animated.Value
   frame?:Frame,detail:boolean,top:number,active:boolean,width:number,height:number
 }){
-  const [progress]=useState(()=>new Animated.Value(0))
   const [finished,finish]=useState<boolean>()
-  const closing=useRef<Frame>()
-  const frame=source ?? (!detail?closing.current:undefined)
   const valid=active && frame?.width===width && frame.height===height
   useLayoutEffect(()=>{
     if(!valid){
-      closing.current=undefined
       progress.setValue(0)
       finish(undefined)
       return
     }
-    closing.current=detail?undefined:frame
     finish(undefined)
     const animation=Animated.timing(progress,{toValue:detail?1:0,...transitions.axis,useNativeDriver:true,isInteraction:true})
     animation.start(result=>{
       if(!result.finished)return
-      if(!detail)closing.current=undefined
+      if(!detail && frame)complete(frame)
       finish(detail)
     })
     return ()=>animation.stop()
-  },[valid,frame,detail,progress])
+  },[valid,frame,detail,progress,complete])
   if(!valid || !frame || finished===detail)return null
   const hero=heroHeight(width,height)
+  const bounds=(a:number,b:number)=>progress.interpolate({
+    inputRange:[0,0.10,0.90,1],outputRange:[a,a,b,b],
+  })
   // Clip the square symmetrically to the actual hero bounds. Compensate
   // inside the viewport so the artwork keeps its aspect ratio.
   const steps=Array.from({length:17},(_,i)=>i/16)
-  const restore=progress.interpolate({inputRange:steps,outputRange:steps.map(p=>1/(1-p+p*hero/width))})
-  const map=(a:number,b:number)=>progress.interpolate({inputRange:[0,1],outputRange:[a,b]})
+  const restore=progress.interpolate({inputRange:steps.map(p=>0.10+p*0.80),outputRange:steps.map(p=>1/(1-p+p*hero/width)),extrapolate:"clamp"})
   return <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants"
     style={{position:'absolute',top:-top,left:0,width,height:width,overflow:'hidden',zIndex:8,
-      opacity:progress.interpolate({inputRange:[0,0.12,0.65,1],outputRange:[1,1,0.88,0]}),
-      transform:[{translateX:map(frame.x+(frame.size-width)/2,0)},
-        {translateY:map(frame.y+(frame.size-width)/2,(hero-width)/2)},
-        {scale:map(frame.size/width,1)},{scaleY:map(1,hero/width)}]}}>
+      opacity:progress.interpolate({inputRange:[0,0.10,0.90,1],outputRange:[detail?1:0,1,1,detail?0:1]}),
+      transform:[{translateX:bounds(frame.x+(frame.size-width)/2,0)},
+        {translateY:bounds(frame.y+(frame.size-width)/2,(hero-width)/2)},
+        {scale:bounds(frame.size/width,1)},{scaleY:bounds(1,hero/width)}]}}>
     <Animated.View renderToHardwareTextureAndroid style={{transform:[{scaleY:restore}]}}>
       <Art wide size={width} url={frame.url}/>
     </Animated.View>

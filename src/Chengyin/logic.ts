@@ -93,6 +93,12 @@ export function queueShift(delta:number, height:number) {
   }
 }
 
+// Mount the first viewport near the track before the sheet is revealed.
+export function queueStart(index:number, panelHeight:number, rowHeight:number) {
+  const preceding=Math.max(0,Math.floor((panelHeight-116)/rowHeight/3))
+  return Math.max(0,index-preceding)
+}
+
 export function queueLayout(index: number, later: number, rowHeight=56) {
   const header = later ? 46 : 0
   const section = later && index >= later ? 44 : 0

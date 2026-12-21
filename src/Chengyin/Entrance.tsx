@@ -17,8 +17,8 @@ export default function Entrance({children}:PropsWithChildren) {
 }
 
 // Animate the new content in place, keeping list refs and the dock mounted.
-export function Page({children,depth,shared=false,inline=false,initial=false}:PropsWithChildren<{
-  depth:number,shared?:boolean,inline?:boolean,initial?:boolean
+export function Page({children,depth,shared=false,reveal,inline=false,initial=false}:PropsWithChildren<{
+  depth:number,shared?:boolean,reveal?:Animated.AnimatedInterpolation<number>,inline?:boolean,initial?:boolean
 }>){
   const motion=useLibraryValue('motion')
   const previous=useRef(initial ? depth-1 : depth)
@@ -26,7 +26,7 @@ export function Page({children,depth,shared=false,inline=false,initial=false}:Pr
   useLayoutEffect(()=>{
     const direction=Math.sign(depth-previous.current)
     previous.current=depth
-    if(!motion || !direction){shift.setValue(0);return}
+    if(shared || !motion || !direction){shift.setValue(0);return}
     shift.setValue(direction)
     const animation=Animated.timing(shift,{
       toValue:0,...transitions.axis,
@@ -34,9 +34,9 @@ export function Page({children,depth,shared=false,inline=false,initial=false}:Pr
     })
     animation.start()
     return ()=>animation.stop()
-  },[motion,depth,shift])
+  },[motion,depth,shift,shared])
   const map=(outputRange:number[])=>shift.interpolate({inputRange:[-1,0,1],outputRange})
-  return <Animated.View style={{flex:inline?undefined:1,opacity:map([0.35,1,0.35]),
+  return <Animated.View style={{flex:inline?undefined:1,opacity:reveal??map([0.35,1,0.35]),
     transform:[{translateX:shared?0:map([-24,0,24])}]}}>
     {children}
   </Animated.View>

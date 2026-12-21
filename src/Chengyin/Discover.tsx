@@ -27,7 +27,7 @@ export default function Discover({ initial, back }: { initial?: Tile & { source:
   const [detail,select]=useState<Tile>()
   const transfer=useCoverTransition(!!detail,focused)
   if(initial)return <CatalogPage key={initial.source+initial.id} selected={initial} back={back}/>
-  return <><Page shared={transfer.shared} depth={detail?1:0}>
+  return <><Page shared={transfer.shared} reveal={transfer.reveal} depth={detail?1:0}>
     <View pointerEvents={detail?'none':'auto'} importantForAccessibility={detail?'no-hide-descendants':'auto'}
       style={detail?{position:'absolute',top:0,bottom:0,left:0,right:0,opacity:0}:{flex:1}}>
       <LibraryFocus.Provider value={focused && !detail}>

@@ -12,7 +12,8 @@ import Queue from './Queue'
 export default function QueueButton({ card, compact, count }: { count?:number, card?: boolean, compact?: boolean }) {
   const [visible, setVisible] = useState(false)
   const theme = useTheme()
-  const close = () => { setVisible(false) }
+  const [ready,setReady]=useState(false)
+  const close = () => { setVisible(false);setReady(false) }
   return (
     <>
       <Button accessibilityRole="button" accessibilityLabel="播放队列" onPress={() => { setVisible(true) }}
@@ -23,8 +24,8 @@ export default function QueueButton({ card, compact, count }: { count?:number, c
         {!compact && <Label bold size={14}>{card?'播放队列':'队列'}</Label>}
         {card && <Label muted size={12}>{count} 首</Label>}
       </Button>
-      {visible ? <Sheet close={close} queue>
-            <ToastProvider><SongMenuHost queue><Queue close={close} /></SongMenuHost></ToastProvider>
+      {visible ? <Sheet close={close} queue ready={ready}>
+            <ToastProvider><SongMenuHost queue><Queue close={close} onReady={setReady} /></SongMenuHost></ToastProvider>
       </Sheet> : null}
     </>
   )
