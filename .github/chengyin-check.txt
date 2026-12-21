@@ -1,1 +1,1 @@
-Chengyin v0.4.0 motion alignment and gesture regression check
+Chengyin v0.4.0 motion alignment, hero sizing and gesture regression check

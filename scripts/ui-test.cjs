@@ -504,6 +504,8 @@ async function verifyLibraryDetail(){
     new Function('exports','require',code)(mod,id=>imports[id]??{default:hidden})
     return mod
   }
+  imports['./CoverTransition'].heroHeight=component('CoverTransition').heroHeight
+  assert.equal(imports['./CoverTransition'].heroHeight(360,780),317)
   imports['./Collection']=component('Collection')
   const Discover=component('Discover').default
   try{
