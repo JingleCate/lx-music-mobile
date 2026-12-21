@@ -227,7 +227,7 @@ console.log('Settings separators: empty, single, conditional and grouped rows pa
   let tick,deck=0,position=-1,mode='listLoop',control,notice
   const player={}
   const Value=class {interpolate(){return 0} setValue(){}}
-  const Animated={Value,View:native.View,ScrollView:native.View,event:()=>hidden,
+  const Animated={Value,createAnimatedComponent:v=>v,add:()=>new Value(),View:native.View,ScrollView:native.View,event:()=>hidden,
     subtract:hidden,multiply:hidden,timing:()=>({start(){},stop(){}})}
   const imports={
     ...mocks,
@@ -358,10 +358,16 @@ async function verifyRetainedLibrary() {
   for(const finish of [...pending])finish()
   pending.clear()
   assert.equal(routeRenders,previousRenders)
+  open()
+  route(true)
+  transfer.trackScroll(190)
+  route(false)
+  assert.equal(transfer.shared,false)
+  assert.equal(pending.size,0)
   motion=false
   open()
   route(true)
-  assert.equal(opens,2)
+  assert.equal(opens,3)
   assert.equal(pending.size,0)
   assert.equal(transfer.overlay.props.frame,undefined)
   render(null)

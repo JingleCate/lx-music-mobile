@@ -17,8 +17,8 @@ export default function Entrance({children}:PropsWithChildren) {
 }
 
 // Animate the new content in place, keeping list refs and the dock mounted.
-export function Page({children,depth,inline=false,initial=false}:PropsWithChildren<{
-  depth:number,inline?:boolean,initial?:boolean
+export function Page({children,depth,shared=false,inline=false,initial=false}:PropsWithChildren<{
+  depth:number,shared?:boolean,inline?:boolean,initial?:boolean
 }>){
   const motion=useLibraryValue('motion')
   const previous=useRef(initial ? depth-1 : depth)
@@ -37,7 +37,7 @@ export function Page({children,depth,inline=false,initial=false}:PropsWithChildr
   },[motion,depth,shift])
   const map=(outputRange:number[])=>shift.interpolate({inputRange:[-1,0,1],outputRange})
   return <Animated.View style={{flex:inline?undefined:1,opacity:map([0.35,1,0.35]),
-    transform:[{translateX:map([-24,0,24])}]}}>
+    transform:[{translateX:shared?0:map([-24,0,24])}]}}>
     {children}
   </Animated.View>
 }

@@ -59,7 +59,8 @@ export default function Queue({close}:{close:()=>void}) {
   useEffect(()=>{
     if (manual || index<0 || !height) return
     const layout=queueLayout(index,items.length,rowHeight)
-    const offset=Math.max(0,layout.offset+layout.length-rowHeight-height/3)
+    const end=queueLayout(rows.length-1,items.length,rowHeight)
+    const offset=Math.max(0,Math.min(end.offset+end.length-height,layout.offset+layout.length-rowHeight-height/3))
     const distance=offset-scrollY.current
     if(!motion){
       ref.current?.scrollToOffset({offset,animated:false})
@@ -80,11 +81,13 @@ export default function Queue({close}:{close:()=>void}) {
       pulse.start()
     })
     return ()=>{cancelAnimationFrame(frame);pulse.stop();flash.setValue(0)}
-  },[index,height,manual,items.length,rowHeight,motion,flash])
+  },[index,height,manual,items.length,rows.length,rowHeight,motion,flash])
   const edgeFrame=useRef<number>()
+  const edgeTime=useRef<number>()
   const stopEdge=()=>{
     if(edgeFrame.current!==undefined)cancelAnimationFrame(edgeFrame.current)
     edgeFrame.current=undefined
+    edgeTime.current=undefined
   }
   const drag = useRef<{origin:number,y:number,start:number,from:number,source:typeof rows,settling:boolean}>()
   const [dragOffset]=useState(()=>new Animated.Value(0))
@@ -101,6 +104,8 @@ export default function Queue({close}:{close:()=>void}) {
   useEffect(()=>()=>{stopEdge();drag.current=undefined;dragOffset.stopAnimation()},[dragOffset])
   const began = (from:number,start:number)=>{
     if(editing.current || drag.current || (!playerListId && from>=items.length))return
+    // Stop any in-flight native locate animation before sampling the origin.
+    ref.current?.scrollToOffset({offset:scrollY.current,animated:false})
     drag.current={origin:scrollY.current,y:start,start,from,source:rows,settling:false}
     dragOffset.setValue(0)
     browse(true)
@@ -119,13 +124,22 @@ export default function Queue({close}:{close:()=>void}) {
       dragOffset.setValue(displacement)
       const layout=queueLayout(d.from,items.length,rowHeight)
       const center=layout.offset+layout.length-rowHeight/2+displacement-scrollY.current
-      const speed=center<rowHeight?-6:center>height-rowHeight?6:0
-      const bottom=queueLayout(last,items.length,rowHeight)
-      const target=Math.max(0,Math.min(bottom.offset+bottom.length-height,scrollY.current+speed))
-      if(speed && height>2*rowHeight && edgeFrame.current===undefined && (target-scrollY.current)*speed>0){
-        edgeFrame.current=requestAnimationFrame(()=>{
+      if((center>=rowHeight && center<=height-rowHeight) || height<=2*rowHeight){stopEdge();return}
+      if(edgeFrame.current===undefined){
+        edgeFrame.current=requestAnimationFrame(now=>{
           edgeFrame.current=undefined
           if(drag.current!==d || d.settling)return
+          const dt=edgeTime.current===undefined?16:Math.max(0,Math.min(32,now-edgeTime.current))
+          edgeTime.current=now
+          // Re-evaluate against the latest finger position. Keep speed in dp/s
+          // so a 120 Hz screen does not scroll twice as fast as a 60 Hz screen.
+          const pos=layout.offset+layout.length-rowHeight/2+d.y-d.start-d.origin
+          const amount=pos<rowHeight?Math.max(-1,Math.min(0,(pos-rowHeight)/rowHeight)):
+            Math.min(1,Math.max(0,(pos-height+rowHeight)/rowHeight))
+          const bottom=queueLayout(last,items.length,rowHeight)
+          const target=Math.max(0,Math.min(bottom.offset+bottom.length-height,
+            scrollY.current+amount*dt*0.45))
+          if((target-scrollY.current)*amount<=0){stopEdge();return}
           ref.current?.scrollToOffset({offset:target,animated:false})
           scrollY.current=target
           move(d.y)
@@ -186,7 +200,7 @@ export default function Queue({close}:{close:()=>void}) {
       <View style={[inline,{gap:12}]}><DialogButton label="取消" press={()=>ask(false)}/><DialogButton label="清空" icon="trash-2" danger press={()=>{void clear()}}/></View>
     </Dialog>
     <DraggedRow.Provider value={raised}>
-    <FlatList CellRendererComponent={QueueCell} removeClippedSubviews={false} scrollEnabled={dragging<0} extraData={raised} ref={ref} getItemLayout={(_,i)=>queueLayout(i,items.length,rowHeight)} onLayout={e=>measure(e.nativeEvent.layout.height)} onScroll={e=>{scrollY.current=e.nativeEvent.contentOffset.y}} scrollEventThrottle={16} onScrollBeginDrag={()=>browse(true)} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft:18,paddingRight:14 }} data={rows} initialNumToRender={10} maxToRenderPerBatch={8} windowSize={7}
+    <FlatList CellRendererComponent={QueueCell} removeClippedSubviews={false} scrollEnabled={dragging<0} extraData={raised} ref={ref} getItemLayout={(_,i)=>queueLayout(i,items.length,rowHeight)} onLayout={e=>measure(e.nativeEvent.layout.height)} onScroll={e=>{if(!drag.current)scrollY.current=e.nativeEvent.contentOffset.y}} scrollEventThrottle={16} onScrollBeginDrag={()=>browse(true)} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft:18,paddingRight:14 }} data={rows} initialNumToRender={10} maxToRenderPerBatch={8} windowSize={7}
       keyExtractor={row=>row.kind==='song'?'song-'+row.item.id:laterKey(row.item)}
       ListHeaderComponent={<View>
         {!!items.length && <View style={[inline,{height:46,justifyContent:'space-between'}]}><Label muted>稍后播放 · {items.length}</Label>{button('清空稍后播放',clearTempPlayeList)}</View>}

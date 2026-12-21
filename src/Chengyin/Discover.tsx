@@ -27,18 +27,18 @@ export default function Discover({ initial, back }: { initial?: Tile & { source:
   const [detail,select]=useState<Tile>()
   const transfer=useCoverTransition(!!detail,focused)
   if(initial)return <CatalogPage key={initial.source+initial.id} selected={initial} back={back}/>
-  return <><Page depth={detail?1:0}>
+  return <><Page shared={transfer.shared} depth={detail?1:0}>
     <View pointerEvents={detail?'none':'auto'} importantForAccessibility={detail?'no-hide-descendants':'auto'}
       style={detail?{position:'absolute',top:0,bottom:0,left:0,right:0,opacity:0}:{flex:1}}>
       <LibraryFocus.Provider value={focused && !detail}>
         <CatalogPage capture={transfer.capture} open={select}/>
       </LibraryFocus.Provider>
     </View>
-    {detail && <CatalogPage key={detail.id} selected={detail} back={()=>select(undefined)}/>}
+    {detail && <CatalogPage trackScroll={transfer.trackScroll} key={detail.id} selected={detail} back={()=>select(undefined)}/>}
   </Page>{transfer.overlay}</>
 }
 
-function CatalogPage({selected,back,capture,open=()=>{}}:{capture?:Capture,
+function CatalogPage({selected,back,capture,trackScroll,open=()=>{}}:{capture?:Capture,trackScroll?:(y:number)=>void,
   selected?:Tile & {source?:LX.OnlineSource},back?:()=>void,open?:(item:Tile)=>void
 }){
   const t = useTheme()
@@ -167,7 +167,7 @@ function CatalogPage({selected,back,capture,open=()=>{}}:{capture?:Capture,
     const matches = (s:Tile & {source:LX.OnlineSource})=>bookmarkMatches(s,info)
     const favorite = saved.some(matches)
     const fetchAll = async()=>more || total>songs.length ? (selected.chart ? chartAll(selected.id) : getListDetailAll(platform,selected.id)) : songs
-    return <Page depth={2}><ArtworkRevision.Provider value={revision}>{events}<Collection info={info} tracks={songs} total={total} back={back??(()=>{})} busy={busy}
+    return <Page depth={2}><ArtworkRevision.Provider value={revision}>{events}<Collection trackScroll={trackScroll} info={info} tracks={songs} total={total} back={back??(()=>{})} busy={busy}
       favorite={favorite} toggle={()=>change(s=>({saved:s.saved?.some(matches)?s.saved.filter(v=>!matches(v)):[info,...(s.saved??[])]}))}
       all={fetchAll} play={(song,batch)=>{void playSelection('library:'+platform+':'+selected.id,song.id,batch??songs,!batch && (more || total>songs.length)?fetchAll:undefined)}}
       refresh={update} appending={page>1} retry={failure?()=>{wait(true);reload(n=>n+1)}:undefined} more={more?next:undefined}/></ArtworkRevision.Provider></Page>

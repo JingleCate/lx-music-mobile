@@ -6,12 +6,13 @@ import { pop } from '@/navigation'
 import { control } from './design'
 import { transitions } from './motionSpec'
 
-type Dimensions={ width:number,height:number,destination:number,centerY:number,diameter:number,miniHeight:number }
+type Dimensions={ width:number,height:number,destination:number,centerY:number,diameter:number,miniHeight:number,transfer?:boolean }
 
 export function useDismiss(componentId:string, motion:boolean, dismiss:(()=>void)|undefined, ready:boolean,
-  {width,height,destination,centerY,diameter,miniHeight}:Dimensions){
+  {width,height,destination,centerY,diameter,miniHeight,transfer=true}:Dimensions){
   const progress=useSharedValue(motion && dismiss?1:0)
   const closing=useSharedValue(false)
+  const origin=useSharedValue(0)
   const start=useSharedValue(0)
   const scrollY=useSharedValue(0)
   const scroll=useAnimatedScrollHandler(event=>{scrollY.value=event.contentOffset.y})
@@ -25,7 +26,7 @@ export function useDismiss(componentId:string, motion:boolean, dismiss:(()=>void
     if(closing.value)return
     closing.value=true
     if(!motion || !dismiss)return finish()
-    progress.value=withTiming(1,{duration,easing:Easing.bezier(0.32,0,0.22,1)},done=>{
+    progress.value=withTiming(1,{duration:Math.max(100,duration*(1-progress.value)),easing:Easing.bezier(0.32,0,0.22,1)},done=>{
       if(done)runOnJS(finish)()
     })
   },[motion,dismiss,progress,closing,duration,finish])
@@ -41,17 +42,19 @@ export function useDismiss(componentId:string, motion:boolean, dismiss:(()=>void
   },[dismiss,close])
   const gestures=useMemo(()=>{
     const pan=()=>Gesture.Pan().maxPointers(1).activeOffsetY(12).failOffsetX([-14,14])
-      .onStart(()=>{
+      .onStart(e=>{
+        origin.value=e.translationY
         if(closing.value)return
         cancelAnimation(progress)
         start.value=progress.value
       })
       .onUpdate(e=>{
-        if(motion && !closing.value)progress.value=Math.min(1,Math.max(0,start.value+e.translationY/travel))
+        if(motion && !closing.value)progress.value=Math.min(1,Math.max(0,start.value+(e.translationY-origin.value)/travel))
       })
       .onEnd((e,success)=>{
         if(closing.value)return
-        if(!success || !(e.translationY>Math.min(130,travel*0.18) || (e.translationY>34 && e.velocityY>900))){
+        const distance=e.translationY-origin.value
+        if(!success || e.velocityY < -550 || !(distance>Math.min(130,travel*0.18) || (distance>24 && e.velocityY>900))){
           progress.value=withTiming(0,{duration:motion?200:0})
           return
         }
@@ -63,30 +66,41 @@ export function useDismiss(componentId:string, motion:boolean, dismiss:(()=>void
         })
       })
     return {header:pan(),deck:pan()}
-  },[motion,travel,progress,closing,start,finish,duration])
+  },[motion,travel,progress,closing,start,origin,finish,duration])
   const shift=(miniHeight-height)/2
   const dx=control.inset+control.ring/2-width/2
   const target=control.cover/diameter
   const sheet=useAnimatedStyle(()=>({
     transform:[{translateY:progress.value*destination}],
-    opacity:interpolate(progress.value,[0,0.94,1],[1,1,0]),
+    opacity:interpolate(progress.value,[0,0.96,1],[1,1,0]),
   }))
   const backdrop=useAnimatedStyle(()=>({
-    opacity:interpolate(progress.value,[0,0.78,1],[1,1,0]),
+    opacity:interpolate(progress.value,[0,0.94,1],[1,1,0]),
     transform:[{translateY:progress.value*shift},{scaleY:1+progress.value*(miniHeight/Math.max(1,height)-1)}],
   }))
-  const stage=useAnimatedStyle(()=>({
-    opacity:interpolate(progress.value,[0,0.14,0.66,1],[1,1,0,0]),
-    transform:[{translateY:progress.value*shift},{scale:1-progress.value*0.32}],
-  }))
-  const embedded=useAnimatedStyle(()=>({opacity:Math.max(0,1-progress.value*40)}))
-  const artwork=useAnimatedStyle(()=>{
+  // Scale around the visible label centre, not the centre of the window.
+  // Both layers must have identical screen coordinates throughout the handoff.
+  const pose=()=>{
+    'worklet'
     const p=progress.value
-    return {opacity:interpolate(p,[0,0.025,0.89,1],[0,1,1,0]),transform:[
-      {translateX:interpolate(p,[0,0.18,0.55,0.88,1],[0,dx*0.05,dx*0.44,dx*0.93,dx])},
-      {translateY:p*(miniHeight/2-centerY)-scrollY.value*(1-p)},
-      {scale:interpolate(p,[0,0.32,0.88,1],[1,0.87,target+0.06,target])},
+    const t=p*p*(3-2*p)
+    const y=centerY-scrollY.value
+    const scale=1-t+t*target
+    return {x:dx*t,y,scale,dy:(miniHeight/2-y)*p}
+  }
+  const stage=useAnimatedStyle(()=>{
+    const p=progress.value
+    const opacity=interpolate(p,[0,0.16,0.64,1],[1,1,0,0])
+    if(!transfer)return {opacity,transform:[{translateX:0},{translateY:p*shift},{scale:1-p*0.32}]}
+    const a=pose()
+    return {opacity,transform:[{translateX:a.x},
+      {translateY:a.dy+(a.y-height/2)*(1-a.scale)},{scale:a.scale}]}
+  })
+  const artwork=useAnimatedStyle(()=>{
+    const a=pose()
+    return {opacity:interpolate(progress.value,[0,0.06,0.16,0.96,1],[0,0,1,1,0]),transform:[
+      {translateX:a.x},{translateY:a.dy-scrollY.value},{scale:a.scale},
     ]}
   })
-  return {gestures,close,scroll,sheet,backdrop,stage,embedded,artwork}
+  return {gestures,close,scroll,sheet,backdrop,stage,artwork}
 }

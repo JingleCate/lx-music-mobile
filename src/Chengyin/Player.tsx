@@ -31,6 +31,7 @@ import { useLibraryValue } from './library'
 import Lyrics from '@/screens/PlayDetail/Vertical/Lyric'
 import { useNotice } from './notice'
 
+const NativePager = Animated.createAnimatedComponent(PagerView)
 const Grooves = requireNativeComponent<ViewProps>('ChengyinGrooves')
 
 export default function Player({ componentId, dock, dismiss, clock }: {clock?:FlowClock, componentId:string, dock?:LayoutRectangle, dismiss?:()=>void }) {
@@ -93,7 +94,15 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
   }, [])
   const [arm] = useState(()=>new Animated.Value(playing ? 1 : 0))
   const trackId = useRef(song.id)
-  const [swipe] = useState(()=>new Animated.Value(0))
+  const [pager] = useState(()=>{
+    const position=new Animated.Value(0)
+    const offset=new Animated.Value(0)
+    return {
+      swipe:Animated.add(position,offset),
+      scroll:Animated.event([{nativeEvent:{position,offset}}],{useNativeDriver:true}),
+    }
+  })
+  const swipe=pager.swipe
   useEffect(() => {
     const move = (toValue:number,duration:number)=>Animated.timing(arm,{toValue,duration:motion?duration:0,easing:Easing.inOut(Easing.cubic),useNativeDriver:true})
     const changed=trackId.current!==song.id
@@ -127,7 +136,7 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
   const centerY=top+control.hit+pagerHeight/2+size*0.0275
   const diameter=size*0.49
   const flight=useDismiss(componentId,motion,dismiss,!!frame && pagerHeight>0,{
-    width:fullWidth,height:fullHeight,destination,centerY,diameter,miniHeight,
+    width:fullWidth,height:fullHeight,destination,centerY,diameter,miniHeight,transfer,
   })
   const rotation=spin.interpolate({inputRange:[0,1],outputRange:['0deg','360deg']})
   const between = { ...row, justifyContent: 'space-between' as const }
@@ -152,28 +161,30 @@ export default function Player({ componentId, dock, dismiss, clock }: {clock?:Fl
     </View>}
     <GestureDetector gesture={flight.gestures.header}><View collapsable={false} style={[between, { paddingHorizontal: 12 }]}>
       <View style={{width:88,alignItems:'flex-start'}}><Action icon="chevron-down" title="返回" press={flight.close} /></View>
-      <View accessible accessibilityLabel={page ? '歌词' : '封面'} style={[row,{gap:6}]}>
-        {[0,1].map(i=><Animated.View key={i} style={{height:4,borderRadius:3,backgroundColor:t['c-font'],
-          width:motion?swipe.interpolate({inputRange:[0,1],outputRange:i?[6,18]:[18,6]}):page===i?18:6,
-          opacity:page===i?0.78:0.24}}/>)}
+      <View accessible accessibilityLabel={page ? '歌词' : '封面'} style={[row,{gap:0}]}>
+        {[0,1].map(i=><Animated.View key={i} style={{height:4,width:18,borderRadius:3,backgroundColor:t['c-font'],
+          transform:[{translateX:motion?swipe.interpolate({inputRange:[0,1],outputRange:[3,-3],extrapolate:'clamp'}):page?-3:3},
+            {scaleX:motion?swipe.interpolate({inputRange:[0,1],outputRange:i?[1/3,1]:[1,1/3],extrapolate:'clamp'}):page===i?1:1/3}],
+          opacity:motion?swipe.interpolate({inputRange:[0,1],outputRange:i?[0.24,0.78]:[0.78,0.24],extrapolate:'clamp'}):page===i?0.78:0.24}}/>)}
       </View><View style={row}><Sleep compact /><Debug compact /></View>
     </View></GestureDetector>
     <View style={{ flex: 1, flexDirection: landscape ? 'row' : 'column', alignItems: 'stretch' }}>
-    <PagerView onLayout={e=>setPagerHeight(e.nativeEvent.layout.height)} onPageScroll={e => {const x=e.nativeEvent.position+e.nativeEvent.offset;swipe.setValue(x);if(x>0 && !lyricsMounted)mountLyrics(true)}} onPageSelected={e => setPage(e.nativeEvent.position)} style={{ flex: 1, minHeight: size + 26 }}>
+    <NativePager onLayout={e=>setPagerHeight(e.nativeEvent.layout.height)} onPageScroll={pager.scroll}
+      onPageScrollStateChanged={e=>{if(!lyricsMounted && e.nativeEvent.pageScrollState==='dragging')mountLyrics(true)}} onPageSelected={e => setPage(e.nativeEvent.position)} style={{ flex: 1, minHeight: size + 26 }}>
       <View key="cover" collapsable={false} style={{ paddingTop:size*0.055,justifyContent: 'center', alignItems: 'center' }}><GestureDetector gesture={flight.gestures.deck}><View collapsable={false} style={{ width: size, height: size * 0.94, borderRadius: size * 0.1, backgroundColor: t.isDark ? '#202126' : '#fafafa', alignItems: 'center', justifyContent: 'center', borderWidth:1,borderColor:t.isDark?'#ffffff2a':'#ffffffbd',shadowColor:'#191a20',elevation:6 }}>
           {t.isDark && <GraphiteDeck radius={size*0.1-1}/>}
           <View style={{ width: size * 0.81, height: size * 0.81, borderRadius: size, backgroundColor: color, overflow:'hidden',borderWidth:t.isDark?2:size*0.012,borderColor:t.isDark?'#101115':'#ededee', alignItems: 'center', justifyContent: 'center' }}>
             <View style={{position:'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius:size, backgroundColor: t.isDark ? '#111218f5' : '#77767a99', borderColor:t.isDark?'#ffffff24':'#ffffff55', borderWidth:t.isDark?1:3}} />
             <Grooves pointerEvents="none" style={{opacity:t.isDark?0.52:1,position:'absolute',width:'100%',height:'100%'}}/>
             {!t.isDark && <Reflection/>}
-            <Reanimated.View style={transfer?flight.embedded:undefined}><Animated.View style={{transform:[{rotate:rotation}]}}><View style={{ borderRadius:size,overflow:'hidden',borderColor:t.isDark?'#ffffff40':'#ffffff99',borderWidth:t.isDark?0.8:1.2 }}><Art size={size * 0.49} url={song.pic} /></View></Animated.View></Reanimated.View>
+            <Animated.View style={{transform:[{rotate:rotation}]}}><View style={{ borderRadius:size,overflow:'hidden',borderColor:t.isDark?'#ffffff40':'#ffffff99',borderWidth:t.isDark?0.8:1.2 }}><Art size={size * 0.49} url={song.pic} /></View></Animated.View>
           </View>
           <Tonearm dark={t.isDark} size={size} arm={arm}/>
         </View></GestureDetector></View>
       <View key="lyrics" collapsable={false} style={{ flex: 1, paddingHorizontal: 14 }}>
         {song.lrc || song.lxlrc ? <LyricBackdrop.Provider value={color}>{(lyricsMounted || page===1) && <Lyrics visible={page===1} />}</LyricBackdrop.Provider> : <View style={{flex:1,alignItems:'center',justifyContent:'center'}}><Label muted>暂无歌词</Label></View>}
       </View>
-    </PagerView>
+    </NativePager>
     <View style={{ flex: landscape ? 1 : undefined, justifyContent: 'center', paddingHorizontal: inset, gap: small ? 2 : 4 }}>
       <View style={between}><Entrance key={song.id}><View style={{ gap: 4 }}>
         <Label size={small ? 22 : 28} bold>{song.name}</Label>

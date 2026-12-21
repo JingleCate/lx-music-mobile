@@ -1,3 +1,4 @@
+import { heroHeight } from './CoverTransition'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { dockOverlap, textSize } from './design'
 import { useStatusbarHeight } from '@/store/common/hook'
@@ -22,6 +23,7 @@ export type Bookmark = Cover & { source:LX.OnlineSource }
 export const picture = (item?:Track) => item && ('list' in item ? item.song : item)?.meta.picUrl
 
 interface Props<T extends Track> {
+  trackScroll?:(y:number)=>void
   info: Cover
   tracks: T[]
   total?: number
@@ -38,7 +40,7 @@ interface Props<T extends Track> {
   empty?: () => void
   listId?: string
 }
-export default function Collection<T extends Track>({info, tracks, total, back, play, all, favorite, toggle, busy, appending, refresh, retry, more, empty, listId}:Props<T>) {
+export default function Collection<T extends Track>({info, trackScroll, tracks, total, back, play, all, favorite, toggle, busy, appending, refresh, retry, more, empty, listId}:Props<T>) {
   const t = useTheme()
   const shade='back'+useId().replace(/[^a-z0-9]/gi,'')
   const toast = useNotice()
@@ -78,7 +80,7 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
   }
   const meta = [info.author, info.time, info.play_count && info.play_count+' 次播放'].filter(Boolean).join(' · ')
   const {width,height}=useWindowDimensions()
-  const coverHeight=Math.round(Math.min(396,width*0.88,height*0.46))
+  const coverHeight=heroHeight(width,height)
   const titleSize=width<360 || info.name.length>18 ? 22 : textSize.hero
   const bg = t['c-content-background']
   const actions = <View style={row}>
@@ -121,6 +123,7 @@ export default function Collection<T extends Track>({info, tracks, total, back, 
     <FlatList<T | null> onRefresh={refresh} refreshing={!!busy && !appending && !!tracks.length}
       onEndReachedThreshold={0.55} onEndReached={busy || retry ? undefined : more} progressViewOffset={top+44} data={data} initialNumToRender={Math.max(4,Math.ceil((height-coverHeight)/64)+1)} windowSize={7} maxToRenderPerBatch={4} keyboardShouldPersistTaps="handled"
       onScroll={e=>{
+        trackScroll?.(e.nativeEvent.contentOffset.y)
         const next=e.nativeEvent.contentOffset.y>coverHeight-top-(pinned.current?116:108)
         if(next!==pinned.current){pinned.current=next;collapse(next)}
       }} scrollEventThrottle={32}

@@ -32,10 +32,27 @@ for(const motion of [true,false]){
   const f=hooks.useDismiss('',motion,()=>closed++,true,{width:360,height:800,destination:650,centerY:300,diameter:150,miniHeight:64})
   const drag=(translationY,velocityY,success=true)=>{
     const g=f.gestures.deck
-    g.onStartValue()
-    g.onUpdateValue({translationY})
+    g.onStartValue({translationY:14})
+    g.onUpdateValue({translationY:translationY+14})
     assert.equal(f.sheet().transform[0].translateY,motion?translationY:0)
-    g.onEndValue({translationY,velocityY},success)
+    g.onEndValue({translationY:translationY+14,velocityY},success)
+  }
+  if(motion){
+    f.scroll({contentOffset:{y:47}})
+    const g=f.gestures.deck
+    g.onStartValue({translationY:16})
+    for(let i=0;i<=100;i++){
+      g.onUpdateValue({translationY:16+6.5*i})
+      const [x,y,z]=f.stage().transform
+      const [cx,cy,cz]=f.artwork().transform
+      assert.equal(x.translateX,cx.translateX)
+      assert.equal(z.scale,cz.scale)
+      assert.ok(Math.abs(400+(300-47-400)*z.scale+y.translateY-(300+cy.translateY))<1e-6)
+      if(!i)assert.equal(f.sheet().transform[0].translateY,0)
+    }
+    g.onEndValue({translationY:666,velocityY:-900},true)
+    assert.equal(closed,0)
+    f.scroll({contentOffset:{y:0}})
   }
   drag(65,0)
   assert.equal(f.sheet().transform[0].translateY,0)

@@ -101,7 +101,7 @@ export default function BottomBar({ tab, go, openPlayer, measure }: {
   },[music.id,motion,opacity])
   const gesture=useMemo(()=>Gesture.Pan().maxPointers(1).minDistance(12)
     .onUpdate(event=>{
-      if(motion)offset.value=Math.min(38,Math.max(-38,event.translationX/3))
+      if(motion)offset.value=Math.abs(event.translationX)>Math.abs(event.translationY)?Math.min(38,Math.max(-38,event.translationX/3)):0
     })
     .onEnd(({translationX:x,translationY:y},success)=>{
       if(!success)return
