@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      PUBLISH_BUILD: ${{ github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.4.1' }}
+      PUBLISH_BUILD: ${{ github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.4.2' }}
       CERT_SHA256: ${{ vars.CHENGYIN_CERT_SHA256 }}
     steps:
       - name: Require persistent signing for publication
@@ -106,22 +106,22 @@ jobs:
           grep -F "package: name='app.chengyin.mobile'" "$RUNNER_TEMP/badging.txt"
           grep -F "application-label:'澄音'" "$RUNNER_TEMP/badging.txt"
           grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
-          grep -F "versionName='0.4.1'" "$RUNNER_TEMP/badging.txt"
+          grep -F "versionName='0.4.2'" "$RUNNER_TEMP/badging.txt"
           mkdir -p dist-chengyin
-          cp "${files[0]}" dist-chengyin/Chengyin-v0.4.1-arm64-v8a.apk
+          cp "${files[0]}" dist-chengyin/Chengyin-v0.4.2-arm64-v8a.apk
           cp LICENSE dist-chengyin/LICENSE.txt
           cp "$RUNNER_TEMP/signing.txt" dist-chengyin/signing.txt
           cd dist-chengyin
           sha256sum *.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.4.1'
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event.head_commit.message != 'Release Chengyin v0.4.2'
         with:
           name: chengyin-arm64-check
           path: dist-chengyin/
           retention-days: 7
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.4.1'
+        if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.4.2'
         with:
           name: verified-chengyin
           path: dist-chengyin/
@@ -129,7 +129,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: android
-    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.4.1'
+    if: github.repository == 'JingleCate/lx-music-mobile' && github.ref == 'refs/heads/chengyin' && github.event_name == 'push' && github.event.head_commit.message == 'Release Chengyin v0.4.2'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -144,18 +144,17 @@ jobs:
           set -euo pipefail
           sha256sum -c SHA256SUMS
           cat > notes.md <<'NOTES'
-          澄音 v0.4.1 · Android ARM64 正式版
+          澄音 v0.4.2 · Android ARM64 正式版
 
-          - 音乐库按平台显示前 10 个排行榜，来回滚动时保留已加载的歌曲预览和封面。
-          - 修复歌单打开和返回时的封面重影，改善迷你播放器展开、收起时的封面对齐和歌词页滑动效果。
-          - 播放队列打开时直接定位到当前歌曲附近，改善拖动排序时的边缘滚动。
-          - 统一播放诊断、管理歌单等弹窗和底部抽屉的毛玻璃效果。
+          - 修正部分设备上歌单缩略图在转场时偏上的问题。
+          - 打开歌单时保留原列表，返回时复用已加载的封面，减少图片加载和快速切换时的空白与闪烁。
+          - 按唱片实际位置调整全屏播放器与迷你播放器之间的封面动画。
           - 从 v0.3.4 或更早版本升级时会清空旧版收藏，保留喜欢的歌和自建歌单。
 
-          下载 Chengyin-v0.4.1-arm64-v8a.apk 安装，或在 v0.3.2 及以上版本的「设置 → 关于澄音 → 检查更新」升级。建议升级前导出歌单。
+          下载 Chengyin-v0.4.2-arm64-v8a.apk 安装，或在 v0.3.2 及以上版本的「设置 → 关于澄音 → 检查更新」升级。建议升级前导出歌单。
 
           澄音是基于 lyswhut/lx-music-mobile 的独立社区分支，沿用 Apache-2.0 许可，仅供非商业学习交流。安装包不含音乐或自定义音源。
           NOTES
-          gh release create v0.4.1 Chengyin-v0.4.1-arm64-v8a.apk SHA256SUMS LICENSE.txt \
+          gh release create v0.4.2 Chengyin-v0.4.2-arm64-v8a.apk SHA256SUMS LICENSE.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title '澄音 v0.4.1 · Android ARM64' --notes-file notes.md
+            --title '澄音 v0.4.2 · Android ARM64' --notes-file notes.md
