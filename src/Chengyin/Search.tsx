@@ -8,7 +8,7 @@ import { useContext, useEffect, useMemo, useState } from 'react'
 import { View, FlatList, BackHandler } from 'react-native'
 import { getSearchHistory, addHistoryWord, removeHistoryWord, clearHistoryList } from '@/core/search/search'
 import { useSettingValue } from '@/store/setting/hook'
-import { usePlayerMusicInfo } from '@/store/player/hook'
+import { usePlayerTrackId } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
 import { type ListInfoItem } from '@/store/search/songlist/state'
 import { useSearchResults } from './useSearchResults'
@@ -39,7 +39,7 @@ export default function Search({query, type, source, kind, classify}: Props) {
   const theme = useTheme()
   const surface = surfaceColor(theme.isDark)
   const between = { ...row, justifyContent: 'space-between' as const }
-  const music = usePlayerMusicInfo()
+  const currentId = usePlayerTrackId()
   const playing = usePlaying()
   const [history, remember] = useState<string[]>([])
   const showHot=useLibraryValue('hotSearch') ?? true
@@ -152,7 +152,7 @@ export default function Search({query, type, source, kind, classify}: Props) {
       <Label active>{loading ? '加载中…' : '重新加载'}</Label>
     </Button> : null}
     renderItem={({item}) => {
-      if ('meta' in item) return <SongRow query={query} item={item} active={music.id === item.id} playing={playing} onPlay={() => {
+      if ('meta' in item) return <SongRow query={query} item={item} active={currentId === item.id} playing={playing} onPlay={() => {
         save()
         void playSelection('search:' + query, item.id, results)
       }} />

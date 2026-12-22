@@ -1,8 +1,8 @@
 import { qualityTags } from './logic'
 import { Page } from './Entrance'
-import { Sheet } from './ui'
+import { Sheet, SheetDismiss, Dialog, DialogButton } from './ui'
 import { Button } from './gluestack'
-import { useState, useCallback, useRef, createContext, useContext, type ReactNode } from 'react'
+import { memo, useEffect, useState, useCallback, useRef, createContext, useContext, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { useMyList } from '@/store/list/hook'
@@ -15,17 +15,25 @@ import { Art, Label, row } from './Controls'
 import Glyph from './Glyph'
 
 type Song = LX.Music.MusicInfo
-type Selection = { song?: Song, origin?: { list: string, id: string } }
+type Selection = { listId?: string, song?: Song, origin?: { list: string, id: string } }
 const MenuContext = createContext<(item: Selection) => void>(() => {})
-export default function SongMenu({ song, origin }: Selection) {
+function SongMenu({ song, origin, listId }: Selection) {
   const t = useTheme()
   const open = useContext(MenuContext)
   return (
     <Button accessibilityLabel="歌曲更多操作" accessibilityRole="button" style={({pressed}) => ({ width: 44, height: 48, alignItems:'center', justifyContent:'center', opacity:pressed ? 0.65 : 1 })}
-      onPress={e => { e.stopPropagation(); void open({ song, origin }) }}>
+      onPress={e => { e.stopPropagation(); void open({ song, origin, listId }) }}>
       <Glyph name="more" size={20} color={t['c-font-label']} />
     </Button>
   )
+}
+
+export default memo(SongMenu)
+
+function CloseMenu(){
+  const close=useContext(SheetDismiss)
+  const t=useTheme()
+  return <Button accessibilityLabel="关闭" style={{width:36,height:36,alignItems:'center',justifyContent:'center'}} hitSlop={6} onPress={()=>close?.()}><Glyph name="x" size={20} color={t['c-font-label']}/></Button>
 }
 
 function TrackDetails({song}:{song:Song}) {
@@ -49,18 +57,49 @@ function TrackDetails({song}:{song:Song}) {
   </View>
 }
 
+function PlaylistChoice({ id, name, songId, busy, save }: {
+  id:string, name:string, songId:string, busy:boolean, save:(id:string)=>Promise<void>
+}) {
+  const t=useTheme()
+  const [member,setMember]=useState<boolean>()
+  useEffect(()=>{
+    let revision=0
+    const check=(ids?:string[])=>{
+      if(ids && !ids.includes(id))return
+      const token=++revision
+      void getListMusics(id).then(songs=>{
+        if(token===revision)setMember(songs.some(song=>song.id===songId))
+      }).catch(()=>{if(token===revision)setMember(false)})
+    }
+    check()
+    global.app_event.on('myListMusicUpdate',check)
+    return ()=>{revision++;global.app_event.off('myListMusicUpdate',check)}
+  },[id,songId])
+  const disabled=busy || member!==false
+  return <Button accessibilityRole="button" accessibilityState={{selected:!!member,disabled}} disabled={disabled}
+    onPress={()=>{void save(id)}} style={({pressed})=>[row,{gap:12,minHeight:54,paddingHorizontal:10,borderRadius:14,
+      backgroundColor:member||pressed?t['c-primary-alpha-900']:'transparent'}]}>
+    <Glyph name={member?'check':'music'} color={t[member?'c-primary-font-active':'c-font-label']} size={19}/>
+    <View style={{flex:1}}><Label active={member}>{name}</Label></View>
+    {member && <Label active size={13}>已加入</Label>}
+  </Button>
+}
+
 export function SongMenuHost({ children, queue=false }: { children: ReactNode, queue?:boolean }) {
   const toast = useNotice()
   const t = useTheme()
   const [target, select] = useState<Song>()
+  const [source,setSource]=useState<string>()
+  const [confirm,ask]=useState(false)
   const [liked, like] = useState(false)
   const [choose, browse] = useState(false)
   const [busy, wait] = useState(false)
   const lists = useMyList().filter(l => l.id !== 'love' && l.id !== 'default')
+  const playlist=lists.find(list=>list.id===source)
   const position = useSettingValue('list.addMusicLocationType')
   const request = useRef(0)
-  const close = () => { request.current++; select(undefined); browse(false) }
-  const open = useCallback(async({ song, origin }: Selection) => {
+  const close = () => { request.current++; ask(false); select(undefined); browse(false) }
+  const open = useCallback(async({ song, origin, listId }: Selection) => {
     const token = ++request.current
     try {
       const track = song ?? (origin && (await getListMusics(origin.list)).find(s => s.id === origin.id))
@@ -68,17 +107,18 @@ export function SongMenuHost({ children, queue=false }: { children: ReactNode, q
       if (!track) return toast('原歌单中已找不到这首歌')
       const favorite = (await getListMusics('love')).some(s => s.id === track.id)
       if (token !== request.current) return
+      setSource(listId)
       like(favorite)
       select(track)
     } catch { if (token === request.current) toast('无法读取歌曲') }
   }, [toast])
-  const save = async(id: string) => {
+  const save = async(id: string, remove=false) => {
     if (!target || busy) return
     wait(true)
     try {
-      if (id === 'love' && liked) {
+      if (remove || (id === 'love' && liked)) {
         await removeListMusics(id, [target.id])
-        toast('已取消喜欢')
+        toast(remove?'已从歌单移除':'已取消喜欢')
       } else if ((await getListMusics(id)).some(s => s.id === target.id)) toast('歌曲已在歌单中')
       else {
         await addListMusics(id, [target], position)
@@ -106,13 +146,13 @@ export function SongMenuHost({ children, queue=false }: { children: ReactNode, q
               <Label bold size={17}>{choose?'加入歌单':target.name}</Label>
               <Label muted size={13}>{choose?target.name:[target.singer,target.meta.albumName].filter(Boolean).join(' · ')}</Label>
             </View>
-            <Button accessibilityLabel="关闭" style={{width:36,height:36,alignItems:'center',justifyContent:'center'}} hitSlop={6} onPress={close}><Glyph name="x" size={20} color={t['c-font-label']}/></Button>
+            <CloseMenu/>
           </View>
           <View style={{marginHorizontal:6,height:0.7,backgroundColor:t.isDark?'#ffffff20':'#141b2814'}}/>
           <ScrollView key={String(choose)} contentContainerStyle={{paddingTop:6}}>
             {queue && !choose && <TrackDetails song={target}/>}
             <Page inline initial depth={choose?1:0}>
-            {choose ? lists.map(l => entry('music',l.name,() => { void save(l.id) }, l.id)) : <>
+            {choose ? lists.map(l => <PlaylistChoice key={l.id} id={l.id} name={l.name} songId={target.id} busy={busy} save={save}/>) : <>
               {entry('heart',liked ? '取消喜欢' : '喜欢',() => { void save('love') })}
               {entry('later','稍后播放',() => {
                 addTempPlayList([{listId:LIST_IDS.PLAY_LATER,musicInfo:target}])
@@ -120,10 +160,18 @@ export function SongMenuHost({ children, queue=false }: { children: ReactNode, q
                 toast('已加入播放队列')
               })}
               {entry('playlist','加入歌单',() => lists.length ? browse(true) : toast('请先在聆听页新建歌单'))}
+              {playlist && entry('remove-circle-outline','从此歌单移除',()=>ask(true))}
             </>}
             </Page>
           </ScrollView>
         </View>
+        {playlist && confirm && <Dialog visible danger icon="remove-circle-outline" title="从歌单移除？" dismiss={()=>ask(false)}>
+          <Label lines={3}>将「{target.name}」从「{playlist.name}」移除，其他歌单不受影响。</Label>
+          <View style={[row,{gap:12}]}>
+            <DialogButton label="取消" press={()=>ask(false)}/>
+            <DialogButton danger label="移除" press={()=>{ask(false);void save(playlist.id,true)}}/>
+          </View>
+        </Dialog>}
     </Sheet>}
   </MenuContext.Provider>
 }

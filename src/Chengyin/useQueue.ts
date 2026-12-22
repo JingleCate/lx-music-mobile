@@ -5,14 +5,18 @@ import { overwriteListMusics } from '@/core/list'
 import { LIST_IDS } from '@/config/constant'
 import playerActions from '@/store/player/action'
 import { clearTempPlayeList } from '@/core/player/tempPlayList'
-import { usePlayInfo, usePlayerMusicInfo } from '@/store/player/hook'
 import { getList } from '@/core/player/playInfo'
 import player from '@/store/player/state'
 import { moveTempToFront, removeTempPlayList } from '@/core/player/tempPlayList'
+import { usePlayerListId, usePlayerTrackId } from '@/store/player/hook'
 import { useRef, useEffect, useState } from 'react'
 import { editQueue } from './playback'
 import { reorder } from './logic'
 import { useNotice } from './notice'
+
+function snapshot<T>(previous:T[],next:readonly T[]){
+  return previous.length===next.length && previous.every((item,i)=>item===next[i]) ? previous : [...next]
+}
 
 export function useQueue(close:()=>void,ask:(value:boolean)=>void){
   const toast=useNotice()
@@ -33,7 +37,7 @@ export function useQueue(close:()=>void,ask:(value:boolean)=>void){
   }
   // Detach the playing sequence before editing it. Never remove from the source playlist.
   const revise = async(id:string, to?:number)=>{
-    if (editing.current || !playerListId || (to===undefined && id===current.id)) return
+    if (editing.current || !playerListId || (to===undefined && id===currentId)) return
     editing.current=true
     const original=player.playMusicInfo.musicInfo
     try {
@@ -55,13 +59,13 @@ export function useQueue(close:()=>void,ask:(value:boolean)=>void){
       })
     } catch {toast('无法更新播放队列')} finally {editing.current=false}
   }
-  const { playerListId } = usePlayInfo()
-  const current = usePlayerMusicInfo()
-  const [songs, setSongs] = useState<Array<LX.Music.MusicInfo | LX.Download.ListItem>>(() => getList(playerListId))
+  const playerListId = usePlayerListId()
+  const currentId = usePlayerTrackId()
+  const [songs, setSongs] = useState<Array<LX.Music.MusicInfo | LX.Download.ListItem>>(() => [...getList(playerListId)])
   useEffect(() => {
     const refresh = (ids?: string[]) => {
       if (ids && playerListId && !ids.includes(playerListId)) return
-      setSongs(getList(playerListId).slice())
+      setSongs(previous=>snapshot(previous,getList(playerListId)))
     }
     refresh()
     global.app_event.on('myListMusicUpdate', refresh)
@@ -69,7 +73,7 @@ export function useQueue(close:()=>void,ask:(value:boolean)=>void){
   }, [playerListId])
   const [items, setItems] = useState(() => [...player.tempPlayList])
   useEffect(() => {
-    const update = () => { setItems([...player.tempPlayList]) }
+    const update = () => { setItems(previous=>snapshot(previous,player.tempPlayList)) }
     update()
     global.state_event.on('playTempPlayListChanged', update)
     return () => { global.state_event.off('playTempPlayListChanged', update) }
@@ -85,6 +89,6 @@ export function useQueue(close:()=>void,ask:(value:boolean)=>void){
     const index=player.tempPlayList.indexOf(item)
     if(index>=0)removeTempPlayList(index)
   }
-  return {current,playerListId,items,songs,editing,clear,revise,reorderLater,removeLater,
+  return {currentId,playerListId,items,songs,editing,clear,revise,reorderLater,removeLater,
     moveTempToFront,clearTempPlayeList}
 }

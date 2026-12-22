@@ -43,6 +43,7 @@ function PlayingWave() {
 }
 
 interface Props {
+  listId?:string
   query?:string
   item: LX.Music.MusicInfo | Entry
   active?: boolean
@@ -52,14 +53,14 @@ interface Props {
   onPlay?: () => void
 }
 
-export default function SongRow({ item, active, playing, queue, compact, query, onPlay }: Props) {
+export default function SongRow({ listId, item, active, playing, queue, compact, query, onPlay }: Props) {
   const song = 'list' in item ? item.song : item
   return <View style={[row,{ minHeight: queue?56:64, flex: 1 }]}>
     <Pressable disabled={!onPlay} accessibilityRole={onPlay ? 'button' : undefined} accessibilityState={{selected:active}}
       onPress={onPlay} style={({pressed}) => [row,{ minHeight: queue?56:64, flex: 1, gap: queue ? space.sm : 12, opacity: pressed ? 0.55 : 1 }]}>
       <SongContent query={query} item={item} active={active} queue={queue} compact={compact} playing={!!active && playing} />
     </Pressable>
-    <SongMenu song={song} origin={'list' in item ? item : undefined} />
+    <SongMenu listId={listId} song={song} origin={'list' in item ? item : undefined} />
   </View>
 }
 

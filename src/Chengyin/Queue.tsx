@@ -5,7 +5,7 @@ import { transitions } from './motionSpec'
 import { useLibraryValue } from './library'
 import Glyph from './Glyph'
 import { queueStart, queueLayout, queueRowHeight, queueShift } from './logic'
-import { Dialog, DialogButton } from './ui'
+import { SheetDismiss, Dialog, DialogButton } from './ui'
 import { useNotice } from './notice'
 import { Action, Label, row as inline } from './Controls'
 import type { CellRendererProps } from '@react-native/virtualized-lists'
@@ -14,7 +14,7 @@ import { useSettingValue } from '@/store/setting/hook'
 import { usePlaying } from './usePlaying'
 import SongRow from './SongRow'
 import { playSelection } from './playback'
-import { createContext, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, type MutableRefObject, createContext, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, StyleSheet, useWindowDimensions, FlatList, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
@@ -28,17 +28,68 @@ function laterKey(item:object){
   return keys.get(item)!
 }
 const DraggedRow=createContext(-1)
+const SlotHeight=createContext(0)
+type Commands={
+  play:(id:string)=>void
+  remove:(id:string)=>void
+  began:(index:number,y:number)=>void
+  move:(y:number,finish?:boolean)=>void
+  cancel:()=>void
+}
+
+const QueueTrack=memo(function QueueTrack({song,id,compact,active,playing,index,raised,commands}:{
+  song:LX.Music.MusicInfo,id:string,compact:boolean,active:boolean,playing:boolean,index:number,
+  raised:boolean,commands:MutableRefObject<Commands>
+}){
+  return <>
+    <SongRow item={song} compact={compact} queue playing={playing} active={active}
+      onPlay={()=>commands.current.play(id)}/>
+    {active ? <View style={{width:44}}/> :
+      <Action title="移出队列" icon="remove-circle-outline" size={18} press={()=>commands.current.remove(id)}/>}
+    <Handle index={index} raised={raised} commands={commands}/>
+  </>
+})
+
+function Handle({index,raised,commands}:{index:number,raised:boolean,commands:MutableRefObject<Commands>}){
+  const theme=useTheme()
+  return <View accessible accessibilityLabel="拖动排序" style={{height:48,width:44,justifyContent:'center',alignItems:'center'}}
+    onStartShouldSetResponder={()=>true}
+    onResponderGrant={e=>commands.current.began(index,e.nativeEvent.pageY)}
+    onResponderMove={e=>commands.current.move(e.nativeEvent.pageY)}
+    onResponderRelease={e=>commands.current.move(e.nativeEvent.pageY,true)}
+    onResponderTerminationRequest={()=>false} onResponderTerminate={()=>commands.current.cancel()}>
+    <Glyph name="reorder-three-outline" size={24} color={theme[raised?'c-primary':'c-font-label']}/>
+  </View>
+}
 function QueueCell({index,style,onLayout,onFocusCapture,children}:CellRendererProps<unknown>){
-  const raised=useContext(DraggedRow)===index
-  return <View onLayout={onLayout} {...{onFocusCapture}} style={[style,{zIndex:raised?2:0}]}>{children}</View>
+  const dragging=useContext(DraggedRow)
+  const height=useContext(SlotHeight)
+  const previous=useRef({index,dragging})
+  const [shift]=useState(()=>new Animated.Value(0))
+  useLayoutEffect(()=>{
+    const last=previous.current
+    previous.current={index,dragging}
+    const delta=last.index-index
+    // A manual drag has already animated the neighbouring slots.
+    if(!height || dragging>=0 || last.dragging>=0 || !delta){
+      if(delta || dragging>=0 || !height)shift.setValue(0)
+      return
+    }
+    shift.setValue(Math.sign(delta)*height)
+    const settle=Animated.timing(shift,{...transitions.enter,toValue:0,useNativeDriver:true,isInteraction:false})
+    settle.start()
+    return ()=>settle.stop()
+  },[index,dragging,height,shift])
+  return <Animated.View onLayout={onLayout} {...{onFocusCapture}} style={[style,{zIndex:dragging===index?2:0,transform:[{translateY:shift}]}]}>{children}</Animated.View>
 }
 
 export default function Queue({close,onReady}:{close:()=>void,onReady?:(ready:boolean)=>void}) {
   const theme = useTheme()
   const toast = useNotice()
   const [confirm, ask] = useState(false)
-  const {current,playerListId,items,songs,editing,clear,revise,reorderLater,removeLater,
-    moveTempToFront,clearTempPlayeList}=useQueue(close,ask)
+  const dismiss=useContext(SheetDismiss) ?? close
+  const {currentId,playerListId,items,songs,editing,clear,revise,reorderLater,removeLater,
+    moveTempToFront,clearTempPlayeList}=useQueue(dismiss,ask)
   const rows = useMemo(() => [
     ...items.map(item => ({ kind: 'later' as const, item })),
     ...songs.map(item => ({ kind: 'song' as const, item })),
@@ -48,7 +99,7 @@ export default function Queue({close,onReady}:{close:()=>void,onReady?:(ready:bo
   const playing = usePlaying()
   const mode = playModes[useSettingValue('player.togglePlayMethod')]
   const cycle = () => cyclePlayMode(settingState,updateSetting,toast)
-  const index = rows.findIndex(r=>r.kind==='song' && ('progress' in r.item?r.item.metadata.musicInfo.id:r.item.id)===current.id)
+  const index = useMemo(()=>rows.findIndex(r=>r.kind==='song' && r.item.id===currentId),[rows,currentId])
   const {width,height:screenHeight,fontScale}=useWindowDimensions()
   const compact=width/fontScale<420
   const rowHeight=queueRowHeight(fontScale)
@@ -57,13 +108,14 @@ export default function Queue({close,onReady}:{close:()=>void,onReady?:(ready:bo
   const scrollY=useRef(0)
   const [initial]=useState(()=>({index,start:queueStart(index,screenHeight*0.7,rowHeight)}))
   const located=useRef(false)
+  const tapped=useRef<string>()
   useLayoutEffect(()=>{
     if(!height || !onReady)return
     const frame=requestAnimationFrame(()=>onReady(true))
     return ()=>cancelAnimationFrame(frame)
   },[height,onReady])
   const [flash]=useState(()=>new Animated.Value(0))
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if (!height) return
     if(!located.current){
       located.current=true
@@ -71,12 +123,16 @@ export default function Queue({close,onReady}:{close:()=>void,onReady?:(ready:bo
       // a second scroll or a highlight pulse during the sheet entrance.
       if(initial.index===index)return
     }
-    if (manual || index<0) return
+    const selected=!!currentId && tapped.current===currentId
+    tapped.current=undefined
+    if (index<0 || (manual && !selected)) return
     const layout=queueLayout(index,items.length,rowHeight)
     const end=queueLayout(rows.length-1,items.length,rowHeight)
-    const offset=Math.max(0,Math.min(end.offset+end.length-height,layout.offset+layout.length-rowHeight-height/3))
+    const visible=layout.offset+layout.length-rowHeight>=scrollY.current && layout.offset+layout.length<=scrollY.current+height
+    const offset=selected && visible ? scrollY.current : Math.max(0,Math.min(end.offset+end.length-height,layout.offset+layout.length-rowHeight-height/3))
     const distance=offset-scrollY.current
     if(!motion){
+      if(!distance)return
       ref.current?.scrollToOffset({offset,animated:false})
       return
     }
@@ -91,11 +147,11 @@ export default function Queue({close,onReady}:{close:()=>void,onReady?:(ready:bo
         Animated.timing(flash,{...transitions.enter,duration:520,toValue:0,useNativeDriver:true,isInteraction:false}),
     ])
     const frame=requestAnimationFrame(()=>{
-      ref.current?.scrollToOffset({offset,animated:true})
+      if(distance)ref.current?.scrollToOffset({offset,animated:true})
       pulse.start()
     })
     return ()=>{cancelAnimationFrame(frame);pulse.stop();flash.setValue(0)}
-  },[index,height,manual,items.length,rows.length,rowHeight,motion,flash])
+  },[index,currentId,height,manual,items.length,rows.length,rowHeight,motion,flash])
   const edgeFrame=useRef<number>()
   const edgeTime=useRef<number>()
   const stopEdge=()=>{
@@ -187,14 +243,17 @@ export default function Queue({close,onReady}:{close:()=>void,onReady?:(ready:bo
       shadowColor:'#080910',transform:[{translateY:dragOffset}]}
     return {...base,transform:[{translateY:dragOffset.interpolate(queueShift(i-raised,rowHeight))}]}
   }
-  const handle=(i:number)=><View accessible accessibilityLabel="拖动排序" style={{height:48,width:44,justifyContent:'center',alignItems:'center'}}
-    onStartShouldSetResponder={()=>true}
-    onResponderGrant={e=>began(i,e.nativeEvent.pageY)}
-    onResponderMove={e=>move(e.nativeEvent.pageY)}
-    onResponderRelease={e=>move(e.nativeEvent.pageY,true)}
-    onResponderTerminationRequest={()=>false} onResponderTerminate={cancel}>
-    <Glyph name="reorder-three-outline" size={24} color={theme[i===raised?'c-primary':'c-font-label']}/>
-  </View>
+  const actions:Commands={
+    began,move,cancel,
+    play:id=>{
+      if(!playerListId || editing.current || drag.current)return
+      tapped.current=id
+      void playSelection(playerListId,id).finally(()=>{if(tapped.current===id)tapped.current=undefined})
+    },
+    remove:id=>{browse(true);void revise(id)},
+  }
+  const commands=useRef(actions)
+  useLayoutEffect(()=>{commands.current=actions})
   const button = (name: string, onPress: () => void) => (
     <TouchableOpacity accessibilityRole="button" style={{ paddingHorizontal: 4, minWidth:40,alignItems:"center", minHeight: 44, justifyContent: 'center' }} onPress={onPress}>
       <Text size={14} color={theme['c-primary-font-active']}>{name}</Text>
@@ -207,19 +266,20 @@ export default function Queue({close,onReady}:{close:()=>void,onReady?:(ready:bo
       <Action title={'播放模式，'+mode.label} icon={mode.icon} press={cycle} />
       {manual && index>=0 && <Action title="定位当前歌曲" icon="locate-outline" press={()=>browse(false)}/>}
       {!!rows.length && <Action title="清空播放队列" icon="trash-2" press={()=>ask(true)}/>}
-      <Action title="关闭队列" icon="x" press={close}/>
+      <Action title="关闭队列" icon="x" press={dismiss}/>
     </View>
     <Dialog danger title="清空播放队列？" icon="trash-2" visible={confirm} dismiss={()=>ask(false)}>
       <Label muted lines={0}>将停止播放并清空当前队列，原歌单会保留。</Label>
       <View style={[inline,{gap:12}]}><DialogButton label="取消" press={()=>ask(false)}/><DialogButton label="清空" icon="trash-2" danger press={()=>{void clear()}}/></View>
     </Dialog>
+    <SlotHeight.Provider value={motion?rowHeight:0}>
     <DraggedRow.Provider value={raised}>
     <FlatList initialScrollIndex={initial.start} CellRendererComponent={QueueCell} removeClippedSubviews={false} scrollEnabled={dragging<0} extraData={raised} ref={ref} getItemLayout={(_,i)=>queueLayout(i,items.length,rowHeight)} onLayout={e=>measure(e.nativeEvent.layout.height)} onScroll={e=>{if(!drag.current)scrollY.current=e.nativeEvent.contentOffset.y}} scrollEventThrottle={16} onScrollBeginDrag={()=>browse(true)} style={{ flex: 1 }} contentContainerStyle={{ paddingLeft:18,paddingRight:14 }} data={rows} initialNumToRender={10} maxToRenderPerBatch={8} windowSize={7}
       keyExtractor={row=>row.kind==='song'?'song-'+row.item.id:laterKey(row.item)}
       ListHeaderComponent={<View>
         {!!items.length && <View style={[inline,{height:46,justifyContent:'space-between'}]}><Label muted>稍后播放 · {items.length}</Label>{button('清空稍后播放',clearTempPlayeList)}</View>}
       </View>}
-      ListEmptyComponent={!current.id ? <Text color={theme['c-font-label']}>队列为空</Text> : null}
+      ListEmptyComponent={!currentId ? <Text color={theme['c-font-label']}>队列为空</Text> : null}
       renderItem={({ item: row, index }) => {
         if (row.kind === 'song') {
           const item = row.item
@@ -227,10 +287,10 @@ export default function Queue({close,onReady}:{close:()=>void,onReady?:(ready:bo
           return <View>
             {items.length > 0 && index === items.length && <View style={{height:44,justifyContent:"center"}}><Label muted>当前列表 · {songs.length}</Label></View>}
             <Animated.View style={rowStyle(index)}>
-              {current.id===song.id && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{opacity:flash,borderRadius:14,backgroundColor:theme['c-primary-alpha-800']}]}/>}
-              <SongRow item={song} compact={compact} queue playing={playing} active={current.id === song.id}
-              onPlay={() => { if (playerListId) void playSelection(playerListId, item.id) }} />
-            {current.id!==song.id && <Action title="移出队列" icon="remove-circle-outline" size={18} press={()=>{void revise(item.id)}}/>}{handle(index)}</Animated.View>
+              {currentId===item.id && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{opacity:flash,borderRadius:14,backgroundColor:theme['c-primary-alpha-800']}]}/>}
+              <QueueTrack song={song} id={item.id} compact={compact} active={currentId===item.id}
+                playing={currentId===item.id && playing} index={index} raised={index===raised} commands={commands}/>
+            </Animated.View>
           </View>
         }
         const item = row.item
@@ -244,11 +304,12 @@ export default function Queue({close,onReady}:{close:()=>void,onReady?:(ready:bo
             {button('移除', () => {
               removeLater(item)
             })}
-            {handle(index)}
+            <Handle index={index} raised={index===raised} commands={commands}/>
           </Animated.View>
         )
       }} />
     </DraggedRow.Provider>
+    </SlotHeight.Provider>
     </>
   )
 }

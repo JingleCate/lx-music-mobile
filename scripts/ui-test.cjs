@@ -250,7 +250,7 @@ console.log('Settings separators: empty, single, conditional and grouped rows pa
     '@/core/common':{updateSetting:patch=>{mode=patch['player.togglePlayMethod']}},
     '@/store/setting/hook':{useSettingValue:()=>mode},'./playMode':load('src/Chengyin/playMode'),
     '@/core/list':{getListMusics:async()=>[]},
-    '@/store/player/hook':{useStatusText:()=>'',usePlayerMusicInfo:()=>({id:'track'}),
+    '@/store/player/hook':{useStatusText:()=>'',usePlayerTrackId:()=>'track',usePlayerMusicInfo:()=>({id:'track'}),
       useProgress:()=>{const [now,set]=React.useState(0);tick=set;return {nowPlayTime:now,maxPlayTime:180}}},
     'react-native-pager-view':{default:native.View},
   }
@@ -525,7 +525,7 @@ async function verifyLibraryDetail(){
     './catalog':load('src/Chengyin/catalog'),'./logic':load('src/Chengyin/logic'),
     './library':{useLibraryValue:k=>k==='platform'?'wy':undefined,platforms:[]},
     './notice':{useNotice:()=>hidden},'./usePlaying':{usePlaying:()=>false},
-    '@/store/common/hook':{useStatusbarHeight:()=>24},'@/store/player/hook':{usePlayerMusicInfo:()=>({})},
+    '@/store/common/hook':{useStatusbarHeight:()=>24},'@/store/player/hook':{usePlayerTrackId:()=>null},
     '@/core/songlist':{getSortList:()=>[{id:1}],getList:async()=>({list:Array.from({length:8},(_,i)=>({name:'list',id:String(i)}))}),getListDetail:async()=>({total:1,list:[{id:'a',meta:{}}]})},
     '@/core/leaderboard':{getBoardsList:async()=>{homeReads++;return Array.from({length:14},(_,i)=>({name:'Test',id:'wy__'+(i+1)}))},
       getListDetail:async(id,page)=>{
@@ -599,4 +599,85 @@ async function verifyLibraryDetail(){
     console.log('Library detail, pagination, failure recovery and end of list passed')
   } finally {render(null);await flush()}
 }
-verifyRetainedLibrary().then(verifyLibraryDetail).catch(error=>{console.error(error);process.exitCode=1})
+async function verifyPlayerSelectors(){
+  const before=global.state_event
+  const events=global.state_event=new (require('node:events').EventEmitter)()
+  const state={musicInfo:{id:'a'},playInfo:{playerListId:'first'}}
+  const hooks={}
+  const source=ts.transpileModule(fs.readFileSync('src/store/player/hook.ts','utf8'),{
+    compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
+  }).outputText
+  new Function('exports','require',source)(hooks,id=>id==='react'?React:{default:state})
+  const renders=[]
+  function ListSelection(){
+    renders.push([hooks.usePlayerListId(),hooks.usePlayerTrackId()])
+    return null
+  }
+  const flush=()=>new Promise(resolve=>setImmediate(resolve))
+  try{
+    render(e(ListSelection));await flush()
+    state.musicInfo.pic='new'
+    events.emit('playerMusicInfoChanged',state.musicInfo)
+    state.playInfo.playIndex=2
+    events.emit('playInfoChanged',state.playInfo)
+    await flush()
+    assert.equal(renders.length,1)
+    state.musicInfo.id='b'
+    events.emit('playerMusicInfoChanged',state.musicInfo)
+    await flush()
+    state.playInfo.playerListId='second'
+    events.emit('playInfoChanged',state.playInfo)
+    await flush()
+    assert.deepEqual(renders,[['first','a'],['first','b'],['second','b']])
+    console.log('Player selectors skip artwork and index updates, retain song and list changes')
+  }finally{render(null);await flush();global.state_event=before}
+}
+async function verifySongMenu(){
+  const flush=async()=>{for(let i=0;i<3;i++)await new Promise(resolve=>setImmediate(resolve))}
+  const menu={},buttons=new Map(),deleted=[],added=[]
+  const track=songs[4]
+  const data={love:[],first:[track],second:[]}
+  const previous=global.app_event
+  global.app_event=new (require('node:events').EventEmitter)()
+  const wrap=p=>p.children
+  const imports={...mocks,'react-native':{...native,ScrollView:wrap},'./Entrance':{Page:wrap},
+    './ui':{Sheet:wrap,Dialog:wrap,SheetDismiss:React.createContext(null),
+      DialogButton:p=>{buttons.set(p.label,{onPress:p.press});return null}},
+    './gluestack':{Button:p=>{
+      const label=p.accessibilityLabel??p.children[1].props.children.props.children
+      buttons.set(label,p)
+      return null
+    }},
+    './notice':{useNotice:()=>hidden},'@/store/setting/hook':{useSettingValue:()=>0},
+    '@/store/list/hook':{useMyList:()=>Object.keys(data).map(id=>({id,name:id}))},
+    '@/core/list':{getListMusics:async id=>data[id],removeListMusics:async(id,ids)=>deleted.push([id,ids]),
+      addListMusics:async(id,tracks)=>added.push([id,tracks])}}
+  const source=ts.transpileModule(fs.readFileSync('src/Chengyin/SongMenu.tsx','utf8'),{
+    fileName:'SongMenu.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
+  }).outputText
+  new Function('exports','require',source)(menu,id=>imports[id])
+  const press=async label=>{buttons.get(label).onPress({stopPropagation(){}});await flush()}
+  try{
+    render(e(menu.SongMenuHost,null,e(menu.default,{song:track,listId:'first'})))
+    await press('歌曲更多操作')
+    await press('加入歌单')
+    assert.equal(buttons.get('first').accessibilityState.selected,true)
+    assert.equal(buttons.get('first').disabled,true)
+    assert.equal(buttons.get('second').disabled,false)
+    await press('second')
+    assert.deepEqual(added,[['second',[track]]])
+    await press('歌曲更多操作')
+    await press('从此歌单移除')
+    await press('取消')
+    assert.equal(deleted.length,0)
+    await press('从此歌单移除')
+    await press('移除')
+    assert.deepEqual(deleted,[['first',[track.id]]])
+    buttons.clear()
+    render(e(menu.SongMenuHost,null,e(menu.default,{song:track})))
+    await press('歌曲更多操作')
+    assert.equal(buttons.has('从此歌单移除'),false)
+    console.log('Playlist membership, add, cancel and scoped removal passed')
+  }finally{render(null);await flush();global.app_event=previous}
+}
+verifyRetainedLibrary().then(verifyLibraryDetail).then(verifySongMenu).then(verifyPlayerSelectors).catch(error=>{console.error(error);process.exitCode=1})

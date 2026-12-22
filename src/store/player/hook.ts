@@ -1,6 +1,18 @@
 import { isActive } from '@/utils/tools'
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore, useEffect, useState } from 'react'
 import state, { type InitState } from './state'
+
+// Keep retained lists independent of cover, lyric and play-index updates.
+function subscribeTrack(update:()=>void){
+  global.state_event.on('playerMusicInfoChanged',update)
+  return ()=>{global.state_event.off('playerMusicInfoChanged',update)}
+}
+function subscribeList(update:()=>void){
+  global.state_event.on('playInfoChanged',update)
+  return ()=>{global.state_event.off('playInfoChanged',update)}
+}
+export const usePlayerTrackId=()=>useSyncExternalStore(subscribeTrack,()=>state.musicInfo.id)
+export const usePlayerListId=()=>useSyncExternalStore(subscribeList,()=>state.playInfo.playerListId)
 
 export const usePlayerMusicInfo = () => {
   const [value, update] = useState(state.musicInfo)

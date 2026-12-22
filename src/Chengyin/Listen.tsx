@@ -7,7 +7,7 @@ import { Keyboard, ScrollView, View } from 'react-native'
 import { createList, getListMusics, removeUserList, updateUserList } from '@/core/list'
 import { useTheme } from '@/store/theme/hook'
 import { useMyList } from '@/store/list/hook'
-import { usePlayInfo } from '@/store/player/hook'
+import { usePlayerListId } from '@/store/player/hook'
 import { getList } from '@/core/player/playInfo'
 import { useNotice } from './notice'
 import { change, useLibraryValue } from './library'
@@ -37,7 +37,7 @@ export default function Listen({select, recent,recentPic,capture}: {recentPic?:s
 
   const [busy, wait] = useState(false)
   const [summaries, update] = useState<Record<string,{count:number,pic?:string|null,second?:string|null}>>({})
-  const {playerListId} = usePlayInfo()
+  const playerListId = usePlayerListId()
   const [count, setCount] = useState(0)
   useEffect(()=>{
     let live = true

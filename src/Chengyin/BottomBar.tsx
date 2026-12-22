@@ -12,7 +12,7 @@ import { usePlaying } from './usePlaying'
 import { type LayoutRectangle, View, Animated, Pressable } from 'react-native'
 import { useMemo, useRef, useEffect, useId, useState } from 'react'
 import { useLibraryValue } from './library'
-import { useProgress, usePlayerMusicInfo, useStatusText } from '@/store/player/hook'
+import { usePlayerTrackId, useProgress, usePlayerMusicInfo, useStatusText } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
 import { useKeyboard } from '@/utils/hooks'
 import { playNext, playPrev, togglePlay } from './playback'
@@ -86,9 +86,9 @@ export default function BottomBar({ tab, go, openPlayer, measure }: {
   const dockId='dock'+useId().replace(/[^a-z0-9]/gi,'')
   const { keyboardShown } = useKeyboard()
   const theme = useTheme()
-  const music = usePlayerMusicInfo()
+  const currentId = usePlayerTrackId()
   const motion=useLibraryValue('motion')
-  const hasMini=tab!==3 && !!music.id
+  const hasMini=tab!==3 && !!currentId
   const offset=useSharedValue(0)
   const drag=useAnimatedStyle(()=>({transform:[{translateX:offset.value}]}))
   const opacity=useRef(new Animated.Value(1)).current
@@ -98,7 +98,7 @@ export default function BottomBar({ tab, go, openPlayer, measure }: {
     const fade=Animated.timing(opacity,{toValue:1,...transitions.enter,useNativeDriver:true})
     fade.start()
     return ()=>fade.stop()
-  },[music.id,motion,opacity])
+  },[currentId,motion,opacity])
   const gesture=useMemo(()=>Gesture.Pan().maxPointers(1).minDistance(12)
     .onUpdate(event=>{
       if(motion)offset.value=Math.abs(event.translationX)>Math.abs(event.translationY)?Math.min(38,Math.max(-38,event.translationX/3)):0

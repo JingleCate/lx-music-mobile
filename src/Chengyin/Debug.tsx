@@ -95,7 +95,7 @@ export default function Debug({ compact = false }) {
         [State.Connecting, '连接中'], [State.Ready, '就绪'], [State.Stopped, '停止'], [State.None, '空闲'],
       ])
       snapshot([
-        '锁屏歌词  '+sessionStatus.message,
+        '流体云歌词  '+sessionStatus.message,
         '原生状态  ' + (state.status === 'fulfilled' ? names.get(state.value) ?? '未知' : '读取失败'),
         '缓冲位置  ' + (buffered.status === 'fulfilled' ? buffered.value.toFixed(1) + ' 秒' : '读取失败'),
         '播放器音量  ' + (gain.status === 'fulfilled' ? Math.round(gain.value * 100) + '%' : '读取失败'),

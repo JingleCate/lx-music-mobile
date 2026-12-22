@@ -3,7 +3,7 @@ import Light from './Light'
 import { Surface, Button } from './gluestack'
 import type { PropsWithChildren } from 'react'
 import Glyph, { IconTile } from './Glyph'
-import { Children, Fragment, isValidElement, useState, useRef, useEffect, type ReactNode } from 'react'
+import { createContext, Children, Fragment, isValidElement, useState, useRef, useEffect, type ReactNode } from 'react'
 import { useLibraryValue } from './library'
 import { Animated, useWindowDimensions, PanResponder, StyleSheet, View, Text, ScrollView, KeyboardAvoidingView, ActivityIndicator, processColor } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
@@ -115,6 +115,8 @@ const styles = StyleSheet.create({
   tall: { height: '76%' },
 })
 
+export const SheetDismiss=createContext<(()=>void)|null>(null)
+
 export function Sheet({children, close, back, queue, cover, ready=true}:PropsWithChildren<{ready?:boolean,close:()=>void,back?:()=>void,queue?:boolean,cover?:string|null}>) {
   const t = useTheme()
   const motion = useLibraryValue('motion')
@@ -158,7 +160,7 @@ export function Sheet({children, close, back, queue, cover, ready=true}:PropsWit
       <Animated.View onLayout={e=>{measure(Math.max(1,e.nativeEvent.layout.height))}} style={{height:queue?'70%':undefined,maxHeight:'82%',paddingBottom:space.section,...glass(t.isDark),elevation:4,borderTopLeftRadius:radius.modal,borderTopRightRadius:radius.modal,transform:[{translateY:motion?offset.interpolate({inputRange:[0,1],outputRange:[0,panelHeight || height]}):0}]}}>
         <Light modal cover={cover} topOnly radius={radius.modal}/>
         <View {...pan.panHandlers} style={{height:28,alignItems:'center',justifyContent:'center'}}><View style={{width:38,height:4,borderRadius:2,backgroundColor:t.isDark?'#ffffff27':'#15182422'}}/></View>
-        {children}
+        <SheetDismiss.Provider value={finish}>{children}</SheetDismiss.Provider>
       </Animated.View>
     </View>
   </Surface>

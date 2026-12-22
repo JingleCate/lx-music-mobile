@@ -235,7 +235,7 @@ export default function Preferences({active}:{active:boolean}) {
       <View style={line}><SettingTitle title="显示翻译" icon="language-outline"/><Toggle label="显示翻译" value={translation} onChange={v=>updateSetting({'player.isShowLyricTranslation':v})}/></View>
       <View style={line}><SettingTitle title="歌词时间轴" icon="captions"/><Toggle label="歌词时间轴" value={timeline} onChange={v=>updateSetting({'playDetail.isShowLyricProgressSetting':v})}/></View>
       <View style={{paddingVertical:8}}>
-        <View style={line}><SettingTitle title="锁屏歌词" icon="lock"/><Toggle label="锁屏歌词" value={lockLyrics} onChange={value=>updateSetting({'player.lockScreenLyrics':value})}/></View>
+        <View style={line}><SettingTitle title="流体云歌词" icon="lock"/><Toggle label="流体云歌词" value={lockLyrics} onChange={value=>updateSetting({'player.lockScreenLyrics':value})}/></View>
         <View style={{paddingLeft:44,paddingBottom:4}}><Label muted size={13} lines={0}>将带时间轴的歌词共享给系统和可读取媒体信息的应用。显示效果取决于系统支持。</Label></View>
       </View>
     </SettingRows></View>

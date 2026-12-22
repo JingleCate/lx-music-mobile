@@ -3,13 +3,13 @@ import { Sheet } from './ui'
 import { Button } from './gluestack'
 import { SongMenuHost } from './SongMenu'
 import Glyph from './Glyph'
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { View } from 'react-native'
 import { Label } from './Controls'
 import { useTheme } from '@/store/theme/hook'
 import Queue from './Queue'
 
-export default function QueueButton({ card, compact, count }: { count?:number, card?: boolean, compact?: boolean }) {
+function QueueButton({ card, compact, count }: { count?:number, card?: boolean, compact?: boolean }) {
   const [visible, setVisible] = useState(false)
   const theme = useTheme()
   const [ready,setReady]=useState(false)
@@ -30,3 +30,5 @@ export default function QueueButton({ card, compact, count }: { count?:number, c
     </>
   )
 }
+
+export default memo(QueueButton)

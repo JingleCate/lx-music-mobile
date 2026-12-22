@@ -7,7 +7,7 @@ import Glyph from './Glyph'
 import { useEffect, useMemo, useId, useRef, useState } from 'react'
 import { Animated, FlatList, View, useWindowDimensions } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
-import { usePlayerMusicInfo } from '@/store/player/hook'
+import { usePlayerTrackId } from '@/store/player/hook'
 import { addTempPlayList } from '@/core/player/tempPlayList'
 import { LIST_IDS } from '@/config/constant'
 import { usePlaying } from './usePlaying'
@@ -45,7 +45,7 @@ export default function Collection<T extends Track>({info, trackScroll, heroOpac
   const t = useTheme()
   const shade='back'+useId().replace(/[^a-z0-9]/gi,'')
   const toast = useNotice()
-  const current = usePlayerMusicInfo()
+  const currentId = usePlayerTrackId()
   const playing = usePlaying()
   const top = useStatusbarHeight()
   const [expanded, expand] = useState(false)
@@ -147,8 +147,8 @@ export default function Collection<T extends Track>({info, trackScroll, heroOpac
       ListEmptyComponent={null}
       keyExtractor={item=>item?'song:'+item.id:'controls'}
       renderItem={({item,index})=>item===null ? <View>{toolbar}</View> : <View style={row}>
-        <View style={{width:32}}><Label numeric size={12} active={item.id===current.id || (!!info.chart && index<=3)} muted>{String(index).padStart(2,'0')}</Label></View>
-        <SongRow item={item} active={item.id===current.id} playing={playing} onPlay={()=>play(item)}/>
+        <View style={{width:32}}><Label numeric size={12} active={item.id===currentId || (!!info.chart && index<=3)} muted>{String(index).padStart(2,'0')}</Label></View>
+        <SongRow listId={listId} item={item} active={item.id===currentId} playing={playing} onPlay={()=>play(item)}/>
       </View>}
       ListFooterComponent={busy && (appending || !tracks.length)?<ListStatus busy icon="music" message="加载中"/>:retry?<ListStatus icon="refresh-cw" message="加载失败" action="重试" onPress={retry}/>:!tracks.length?<ListStatus icon="music" message="暂无歌曲" action={empty?'搜索歌曲':undefined} onPress={empty}/>:null}
     />
