@@ -1,5 +1,13 @@
 # 澄音更新记录
 
+## [0.4.3](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.4.3) · Android ARM64
+
+- 自建歌单中的歌曲可从「更多」菜单直接移除，其他歌单不受影响。
+- 「加入歌单」会标记已加入的歌单，避免重复添加。
+- 缩短切歌等待，减少队列重绘，优化歌曲移除、置顶和面板收起动效。
+- 「锁屏歌词」更名为「流体云歌词」，保留原有开关设置。
+- 从 v0.3.4 或更早版本升级时会清空旧版收藏，保留喜欢的歌和自建歌单。
+
 ## [0.4.2](https://github.com/JingleCate/lx-music-mobile/releases/tag/v0.4.2) · Android ARM64
 
 - 修正部分设备上歌单缩略图在转场时偏上的问题。

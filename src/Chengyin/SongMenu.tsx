@@ -1,6 +1,6 @@
 import { qualityTags } from './logic'
 import { Page } from './Entrance'
-import { Sheet, SheetDismiss, Dialog, DialogButton } from './ui'
+import { Sheet, SheetDismiss } from './ui'
 import { Button } from './gluestack'
 import { memo, useEffect, useState, useCallback, useRef, createContext, useContext, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
@@ -90,7 +90,6 @@ export function SongMenuHost({ children, queue=false }: { children: ReactNode, q
   const t = useTheme()
   const [target, select] = useState<Song>()
   const [source,setSource]=useState<string>()
-  const [confirm,ask]=useState(false)
   const [liked, like] = useState(false)
   const [choose, browse] = useState(false)
   const [busy, wait] = useState(false)
@@ -98,7 +97,7 @@ export function SongMenuHost({ children, queue=false }: { children: ReactNode, q
   const playlist=lists.find(list=>list.id===source)
   const position = useSettingValue('list.addMusicLocationType')
   const request = useRef(0)
-  const close = () => { request.current++; ask(false); select(undefined); browse(false) }
+  const close = () => { request.current++; select(undefined); browse(false) }
   const open = useCallback(async({ song, origin, listId }: Selection) => {
     const token = ++request.current
     try {
@@ -160,18 +159,11 @@ export function SongMenuHost({ children, queue=false }: { children: ReactNode, q
                 toast('已加入播放队列')
               })}
               {entry('playlist','加入歌单',() => lists.length ? browse(true) : toast('请先在聆听页新建歌单'))}
-              {playlist && entry('remove-circle-outline','从此歌单移除',()=>ask(true))}
+              {playlist && entry('remove-circle-outline','从此歌单移除',()=>{void save(playlist.id,true)})}
             </>}
             </Page>
           </ScrollView>
         </View>
-        {playlist && confirm && <Dialog visible danger icon="remove-circle-outline" title="从歌单移除？" dismiss={()=>ask(false)}>
-          <Label lines={3}>将「{target.name}」从「{playlist.name}」移除，其他歌单不受影响。</Label>
-          <View style={[row,{gap:12}]}>
-            <DialogButton label="取消" press={()=>ask(false)}/>
-            <DialogButton danger label="移除" press={()=>{ask(false);void save(playlist.id,true)}}/>
-          </View>
-        </Dialog>}
     </Sheet>}
   </MenuContext.Provider>
 }

@@ -641,8 +641,7 @@ async function verifySongMenu(){
   global.app_event=new (require('node:events').EventEmitter)()
   const wrap=p=>p.children
   const imports={...mocks,'react-native':{...native,ScrollView:wrap},'./Entrance':{Page:wrap},
-    './ui':{Sheet:wrap,Dialog:wrap,SheetDismiss:React.createContext(null),
-      DialogButton:p=>{buttons.set(p.label,{onPress:p.press});return null}},
+    './ui':{Sheet:wrap,SheetDismiss:React.createContext(null)},
     './gluestack':{Button:p=>{
       const label=p.accessibilityLabel??p.children[1].props.children.props.children
       buttons.set(label,p)
@@ -668,16 +667,12 @@ async function verifySongMenu(){
     assert.deepEqual(added,[['second',[track]]])
     await press('歌曲更多操作')
     await press('从此歌单移除')
-    await press('取消')
-    assert.equal(deleted.length,0)
-    await press('从此歌单移除')
-    await press('移除')
     assert.deepEqual(deleted,[['first',[track.id]]])
     buttons.clear()
     render(e(menu.SongMenuHost,null,e(menu.default,{song:track})))
     await press('歌曲更多操作')
     assert.equal(buttons.has('从此歌单移除'),false)
-    console.log('Playlist membership, add, cancel and scoped removal passed')
+    console.log('Playlist membership, add and one-tap scoped removal passed')
   }finally{render(null);await flush();global.app_event=previous}
 }
 verifyRetainedLibrary().then(verifyLibraryDetail).then(verifySongMenu).then(verifyPlayerSelectors).catch(error=>{console.error(error);process.exitCode=1})
